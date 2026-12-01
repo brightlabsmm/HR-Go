@@ -3,6 +3,7 @@ import { PlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { useNavigate, useSearchParams } from "react-router"
 
+import { notifyApiError } from "@/app/api/feedback"
 import { ConfirmDialog } from "@/components/common/confirm-dialog"
 import {
   createDataTableColumns,
@@ -10,19 +11,18 @@ import {
   DataTableActions,
 } from "@/components/common/data-table"
 import { FilterBar } from "@/components/common/filter-bar"
-import { FilterSelect } from "@/components/common/filter-select"
 import { ListCard } from "@/components/common/list-card"
 import { MotionStack } from "@/components/common/motion-stack"
 import { PageEmptyState } from "@/components/common/page-empty-state"
 import { PageHeader } from "@/components/common/page-header"
 import { Pagination } from "@/components/common/pagination"
+import { SearchBox } from "@/components/common/search-box"
 import { StatusBadge } from "@/components/common/status-badge"
 import { TableSkeleton } from "@/components/common/table-skeleton"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { PAGE_PARAM, PAGE_SIZE_PARAM } from "@/constants/pagination"
-import { notifyApiError } from "@/app/api/feedback"
+import { useListTableParams } from "@/shared/hooks/use-list-table-params"
 import { usePermissions } from "@/shared/hooks/use-permissions"
 import { useBranchesQuery } from "@/shared/queries/branch.query"
 import { useDepartmentsQuery } from "@/shared/queries/department.query"
@@ -30,7 +30,10 @@ import {
   useDeleteEmployeeMutation,
   useEmployeesQuery,
 } from "@/shared/queries/employee.query"
+import { usePositionsQuery } from "@/shared/queries/position.query"
+import { useRolesQuery } from "@/shared/queries/role.query"
 import { toast } from "@/shared/stores/toast.store"
+import { SELECT_FILTER_OPS } from "@/util/column-filter"
 import { formatDate } from "@/util/format-date"
 import { getInitials } from "@/util/initials"
 import { parsePageParam, parsePageSizeParam } from "@/util/pagination"
@@ -38,7 +41,7 @@ import { parsePageParam, parsePageSizeParam } from "@/util/pagination"
 import type { Employee } from "@/shared/services/employee.service"
 
 const column = createDataTableColumns<Employee>()
-const FILTER_KEYS = ["status", "branch", "department", "q"] as const
+const SEARCH_PARAM = "search"
 
 export function EmployeeListPage() {
   const { t, i18n } = useTranslation("employees")
@@ -50,79 +53,61 @@ export function EmployeeListPage() {
   const canUpdate = can("org.employee.update")
   const canDelete = can("org.employee.delete")
 
-  const status = searchParams.get("status") ?? undefined
-  const branchId = searchParams.get("branch") ?? undefined
-  const departmentId = searchParams.get("department") ?? undefined
-  const search = searchParams.get("q") ?? undefined
+  const {
+    sorting,
+    setSorting,
+    filters,
+    applyColumnDialog,
+    hasFilters: hasColumnFilters,
+    listSortParams,
+    listFilterParams,
+  } = useListTableParams()
 
-  const hasFilters = FILTER_KEYS.some((key) => searchParams.has(key))
+  const search = searchParams.get(SEARCH_PARAM) ?? ""
+  const hasFilters = Boolean(search || hasColumnFilters)
   const page = parsePageParam(searchParams.get(PAGE_PARAM))
   const limit = parsePageSizeParam(searchParams.get(PAGE_SIZE_PARAM))
 
   const employeesQuery = useEmployeesQuery({
     page,
     limit,
-    status,
-    branchId,
-    departmentId,
-    search,
+    search: search || undefined,
+    ...listSortParams,
+    ...listFilterParams,
   })
 
   const branchesQuery = useBranchesQuery({ limit: 100 })
   const departmentsQuery = useDepartmentsQuery({ limit: 100 })
+  const positionsQuery = usePositionsQuery({ limit: 100 })
+  const rolesQuery = useRolesQuery()
   const deleteMutation = useDeleteEmployeeMutation()
 
   const [target, setTarget] = useState<Employee | null>(null)
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const rows = employeesQuery.data?.items ?? []
   const total = employeesQuery.data?.meta.totalItems ?? 0
   const isUnfilteredEmpty = employeesQuery.isSuccess && !hasFilters && total === 0
 
-  const isAllSelected = rows.length > 0 && rows.every((r) => selectedIds.has(r.id))
-  const isSomeSelected = rows.some((r) => selectedIds.has(r.id))
-
-  function toggleSelectAll() {
-    if (isAllSelected) {
-      setSelectedIds(new Set())
-    } else {
-      setSelectedIds(new Set(rows.map((r) => r.id)))
-    }
-  }
-
-  function toggleSelectRow(id: string) {
-    setSelectedIds((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) {
-        next.delete(id)
-      } else {
-        next.add(id)
-      }
-      return next
-    })
-  }
-
-  function patch(key: string, value: string | null) {
+  function setSearch(value: string) {
     const next = new URLSearchParams(searchParams)
-    if (!value || value === "all") {
-      next.delete(key)
+    if (!value) {
+      next.delete(SEARCH_PARAM)
     } else {
-      next.set(key, value)
+      next.set(SEARCH_PARAM, value)
     }
     next.delete(PAGE_PARAM)
     setSearchParams(next)
   }
 
   function resetFilters() {
-    const next = new URLSearchParams(searchParams)
-    for (const key of FILTER_KEYS) {
-      next.delete(key)
+    const next = new URLSearchParams()
+    const limitValue = searchParams.get(PAGE_SIZE_PARAM)
+    if (limitValue) {
+      next.set(PAGE_SIZE_PARAM, limitValue)
     }
-    next.delete(PAGE_PARAM)
     setSearchParams(next)
   }
 
-  const statusItems = [
-    { value: "all", label: t("all_status") },
+  const statusOptions = [
     { value: "ACTIVE", label: t("status.ACTIVE") },
     { value: "PROBATION", label: t("status.PROBATION") },
     { value: "SUSPENDED", label: t("status.SUSPENDED") },
@@ -130,63 +115,38 @@ export function EmployeeListPage() {
     { value: "RESIGNED", label: t("status.RESIGNED") },
   ]
 
-  const branchItems = [
-    { value: "all", label: t("all_branches") },
-    ...(branchesQuery.data?.items ?? []).map((b) => ({
-      value: b.id,
-      label: b.branchName,
-    })),
-  ]
+  const branchOptions = (branchesQuery.data?.items ?? []).map((b) => ({
+    value: b.id,
+    label: b.branchName,
+  }))
 
-  const departmentItems = [
-    { value: "all", label: t("all_departments") },
-    ...(departmentsQuery.data?.items ?? []).map((d) => ({
-      value: d.id,
-      label: d.departmentName,
-    })),
-  ]
+  const departmentOptions = (departmentsQuery.data?.items ?? []).map((d) => ({
+    value: d.id,
+    label: d.departmentName,
+  }))
+
+  const positionOptions = (positionsQuery.data?.items ?? []).map((p) => ({
+    value: p.id,
+    label: p.positionName,
+  }))
+
+  const roleOptions = (rolesQuery.data ?? []).map((r) => ({
+    value: r.id,
+    label: r.roleName,
+  }))
 
   const columns = column.columns([
-    column.display({
-      id: "select",
-      header: () => (
-        <div className="flex items-center justify-center pl-1">
-          <input
-            type="checkbox"
-            className="size-4 cursor-pointer rounded border-border accent-primary"
-            checked={isAllSelected}
-            ref={(input) => {
-              if (input) {
-                input.indeterminate = !isAllSelected && isSomeSelected
-              }
-            }}
-            onChange={toggleSelectAll}
-            aria-label={t("select_all")}
-          />
-        </div>
-      ),
-      enableSorting: false,
-      enableHiding: false,
-      meta: { align: "start" },
-      cell: ({ row }) => (
-        <div
-          className="flex items-center justify-center pl-1"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <input
-            type="checkbox"
-            className="size-4 cursor-pointer rounded border-border accent-primary"
-            checked={selectedIds.has(row.original.id)}
-            onChange={() => toggleSelectRow(row.original.id)}
-            aria-label={t("select_row", { name: row.original.fullName })}
-          />
-        </div>
-      ),
-    }),
     column.accessor("fullName", {
       id: "name",
       header: t("columns.name"),
-      enableSorting: false,
+      enableSorting: true,
+      meta: {
+        filter: {
+          field: "name",
+          valueType: "text",
+          defaultOp: "ilike",
+        },
+      },
       cell: ({ row }) => (
         <div className="flex items-center gap-3">
           <Avatar className="size-8">
@@ -210,7 +170,14 @@ export function EmployeeListPage() {
     column.accessor("employeeCode", {
       id: "code",
       header: t("columns.code"),
-      enableSorting: false,
+      enableSorting: true,
+      meta: {
+        filter: {
+          field: "code",
+          valueType: "text",
+          defaultOp: "ilike",
+        },
+      },
       cell: ({ getValue }) => (
         <span className="font-mono text-small-2 text-muted-foreground">
           {getValue()}
@@ -218,33 +185,84 @@ export function EmployeeListPage() {
       ),
     }),
     column.accessor("branchName", {
+      id: "branchId",
       header: t("columns.branch"),
       enableSorting: false,
+      meta: {
+        filter: {
+          field: "branchId",
+          valueType: "select",
+          ops: SELECT_FILTER_OPS,
+          defaultOp: "eq",
+          options: branchOptions,
+        },
+      },
       cell: ({ getValue }) => getValue() || "—",
     }),
     column.accessor("departmentName", {
+      id: "departmentId",
       header: t("columns.department"),
       enableSorting: false,
+      meta: {
+        filter: {
+          field: "departmentId",
+          valueType: "select",
+          ops: SELECT_FILTER_OPS,
+          defaultOp: "eq",
+          options: departmentOptions,
+        },
+      },
       cell: ({ getValue }) => getValue() || "—",
     }),
     column.accessor("positionTitle", {
+      id: "positionId",
       header: t("columns.position"),
       enableSorting: false,
+      meta: {
+        filter: {
+          field: "positionId",
+          valueType: "select",
+          ops: SELECT_FILTER_OPS,
+          defaultOp: "eq",
+          options: positionOptions,
+        },
+      },
       cell: ({ getValue }) => getValue() || "—",
     }),
     column.accessor("roleName", {
+      id: "roleId",
       header: t("columns.role"),
       enableSorting: false,
+      meta: {
+        filter: {
+          field: "roleId",
+          valueType: "select",
+          ops: SELECT_FILTER_OPS,
+          defaultOp: "eq",
+          options: roleOptions,
+        },
+      },
       cell: ({ getValue }) => getValue() || "—",
     }),
     column.accessor("employmentStatus", {
+      id: "status",
       header: t("columns.status"),
-      enableSorting: false,
+      enableSorting: true,
+      meta: {
+        filter: {
+          field: "status",
+          valueType: "select",
+          ops: SELECT_FILTER_OPS,
+          defaultOp: "eq",
+          options: statusOptions,
+        },
+      },
       cell: ({ getValue }) => <StatusBadge status={getValue()} />,
     }),
     column.accessor("dateOfJoining", {
+      id: "dateOfJoining",
       header: t("columns.joined"),
-      enableSorting: false,
+      enableSorting: true,
       cell: ({ getValue }) => {
         const val = getValue()
         return val ? formatDate(val, i18n.language) : "—"
@@ -286,7 +304,7 @@ export function EmployeeListPage() {
 
   function renderBody() {
     if (employeesQuery.isPending) {
-      return <TableSkeleton columns={7} />
+      return <TableSkeleton columns={9} />
     }
 
     if (isUnfilteredEmpty) {
@@ -321,6 +339,10 @@ export function EmployeeListPage() {
         data={rows}
         getRowId={(employee) => employee.id}
         label={t("title")}
+        sorting={sorting}
+        onSortingChange={setSorting}
+        columnFilters={filters}
+        onColumnDialogApply={applyColumnDialog}
         onRowClick={(employee) => void navigate(`/employees/${employee.id}`)}
       />
     )
@@ -335,61 +357,23 @@ export function EmployeeListPage() {
       />
       <ListCard
         toolbar={
-          <div className="flex flex-col gap-3">
-            <FilterBar hasFilters={hasFilters} onReset={resetFilters}>
-              <div className="w-64">
-                <Input
-                  placeholder={t("search_placeholder")}
-                  value={search ?? ""}
-                  onChange={(e) => patch("q", e.target.value || null)}
-                  className="h-9"
-                />
-              </div>
-              <FilterSelect
-                items={statusItems}
-                value={status ?? "all"}
-                label={t("all_status")}
-                onValueChange={(val) => patch("status", val)}
-                className="w-40"
-              />
-              <FilterSelect
-                items={branchItems}
-                value={branchId ?? "all"}
-                label={t("all_branches")}
-                onValueChange={(val) => patch("branch", val)}
-                className="w-44"
-              />
-              <FilterSelect
-                items={departmentItems}
-                value={departmentId ?? "all"}
-                label={t("all_departments")}
-                onValueChange={(val) => patch("department", val)}
-                className="w-48"
-              />
-            </FilterBar>
-            {selectedIds.size > 0 && (
-              <div className="flex items-center justify-between rounded-lg border border-primary/20 bg-primary/5 px-3.5 py-2 text-xs text-foreground">
-                <span className="font-medium">
-                  {t("selected", { count: selectedIds.size })}
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 px-2 text-xs"
-                  onClick={() => setSelectedIds(new Set())}
-                >
-                  {t("clear_selection")}
-                </Button>
-              </div>
-            )}
-          </div>
+          <FilterBar hasFilters={hasFilters} onReset={resetFilters}>
+            <SearchBox
+              value={search}
+              onValueChange={setSearch}
+              placeholder={t("search_placeholder")}
+              className="w-[22rem] max-w-full shrink-0"
+            />
+            <span className="text-small-2 text-muted-foreground">
+              {tCommon("table.filter_hint")}
+            </span>
+          </FilterBar>
         }
         footer={
           isUnfilteredEmpty ? null : (
             <Pagination
               meta={employeesQuery.data?.meta}
-              isDisabled={employeesQuery.isPending}
+              isDisabled={employeesQuery.isPending && !employeesQuery.data}
             />
           )
         }
