@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"time"
 
@@ -16,20 +17,31 @@ import (
 
 type Repository interface {
 	ValidateEmployee(ctx context.Context, orgID, employeeID string) (bool, error)
+	ValidateWorkflow(ctx context.Context, orgID, workflowID string) (bool, error)
+	WorkflowStepCount(ctx context.Context, orgID, workflowID string) (int, error)
+
 	ListLeaveTypes(ctx context.Context, orgID string, q request.ListLeaveTypesQuery, activeOnly bool) ([]models.LeaveType, int64, error)
 	FindLeaveTypeByID(ctx context.Context, orgID, id string) (*models.LeaveType, error)
 	FindLeaveRuleByType(ctx context.Context, leaveTypeID string) (*models.LeaveRule, error)
+	ListLeaveRules(ctx context.Context, orgID string, q request.ListLeaveRulesQuery) ([]models.LeaveRule, int64, error)
 	CreateLeaveTypeWithRule(ctx context.Context, lt *models.LeaveType, rule *models.LeaveRule) error
 	UpdateLeaveType(ctx context.Context, lt *models.LeaveType) error
+	SoftDeleteLeaveType(ctx context.Context, orgID, id string) error
+	UpsertLeaveRule(ctx context.Context, rule *models.LeaveRule) error
 
 	EnsureEmployeeBalancesForYear(ctx context.Context, orgID, employeeID string, year int) error
+	AllocateBalancesForYear(ctx context.Context, orgID string, year int, employeeID, leaveTypeID *string, allocatedDaysOverride *float64) (int, int, error)
 	ListBalances(ctx context.Context, orgID string, q request.ListLeaveBalancesQuery) ([]models.LeaveBalance, int64, error)
 	FindBalance(ctx context.Context, orgID, employeeID, leaveTypeID string, year int) (*models.LeaveBalance, error)
 	ApplyBalanceAdjustment(ctx context.Context, orgID, employeeID, leaveTypeID string, year int, days float64, reason string, actorID *string) (*models.LeaveBalance, error)
+	ListAdjustments(ctx context.Context, orgID string, q request.ListLeaveAdjustmentsQuery) ([]models.LeaveAdjustment, int64, error)
 
 	ListRequests(ctx context.Context, orgID string, q request.ListLeaveRequestsQuery) ([]models.LeaveRequest, int64, error)
 	FindRequestByID(ctx context.Context, orgID, id string) (*models.LeaveRequest, error)
+	ListRequestApprovals(ctx context.Context, orgID, requestID string) ([]models.LeaveApproval, error)
 	CreateRequestWithReserve(ctx context.Context, req *models.LeaveRequest, reserveBalanceID *string) error
+	CreateManualApprovedRequestTx(ctx context.Context, orgID string, lr *models.LeaveRequest, approval *models.LeaveApproval, balanceYear int, requiresBalance bool) error
+	UpdateRejectedRequestTx(ctx context.Context, orgID string, lr *models.LeaveRequest, reserveBalanceID *string) error
 	ReviewRequestTx(ctx context.Context, orgID string, lr *models.LeaveRequest, approval *models.LeaveApproval, balanceYear int, requiresBalance bool) error
 	CancelRequestTx(ctx context.Context, orgID string, lr *models.LeaveRequest, balanceYear int, requiresBalance bool) error
 }
@@ -49,6 +61,25 @@ func (r *repo) ValidateEmployee(ctx context.Context, orgID, employeeID string) (
 		Where("id = ? AND organization_id = ? AND deleted_at IS NULL", employeeID, orgID).
 		Count(&count).Error
 	return count > 0, err
+}
+
+func (r *repo) ValidateWorkflow(ctx context.Context, orgID, workflowID string) (bool, error) {
+	var count int64
+	err := r.db.WithContext(ctx).
+		Table("approval_workflows").
+		Where("id = ? AND organization_id = ? AND deleted_at IS NULL", workflowID, orgID).
+		Count(&count).Error
+	return count > 0, err
+}
+
+func (r *repo) WorkflowStepCount(ctx context.Context, orgID, workflowID string) (int, error) {
+	var count int64
+	err := r.db.WithContext(ctx).
+		Table("approval_workflow_steps s").
+		Joins("JOIN approval_workflows w ON w.id = s.workflow_id").
+		Where("s.workflow_id = ? AND w.organization_id = ? AND w.deleted_at IS NULL AND w.is_active = TRUE", workflowID, orgID).
+		Count(&count).Error
+	return int(count), err
 }
 
 func (r *repo) ListLeaveTypes(ctx context.Context, orgID string, q request.ListLeaveTypesQuery, activeOnly bool) ([]models.LeaveType, int64, error) {
@@ -114,11 +145,67 @@ func (r *repo) FindLeaveTypeByID(ctx context.Context, orgID, id string) (*models
 
 func (r *repo) FindLeaveRuleByType(ctx context.Context, leaveTypeID string) (*models.LeaveRule, error) {
 	var rule models.LeaveRule
-	err := r.db.WithContext(ctx).Where("leave_type_id = ?", leaveTypeID).Take(&rule).Error
+	err := r.db.WithContext(ctx).
+		Table("leave_rules lr").
+		Select("lr.*, lt.code AS leave_type_code, lt.name AS leave_type_name").
+		Joins("JOIN leave_types lt ON lt.id = lr.leave_type_id").
+		Where("lr.leave_type_id = ?", leaveTypeID).
+		Take(&rule).Error
 	if err != nil {
 		return nil, err
 	}
 	return &rule, nil
+}
+
+func (r *repo) ListLeaveRules(ctx context.Context, orgID string, q request.ListLeaveRulesQuery) ([]models.LeaveRule, int64, error) {
+	tx := r.db.WithContext(ctx).
+		Table("leave_rules lr").
+		Select("lr.*, lt.code AS leave_type_code, lt.name AS leave_type_name").
+		Joins("JOIN leave_types lt ON lt.id = lr.leave_type_id").
+		Where("lr.organization_id = ? AND lt.deleted_at IS NULL", orgID)
+
+	if q.LeaveTypeID != "" {
+		tx = tx.Where("lr.leave_type_id = ?", q.LeaveTypeID)
+	}
+	if term := strings.TrimSpace(q.Q); term != "" {
+		like := "%" + strings.ToLower(term) + "%"
+		tx = tx.Where("(LOWER(COALESCE(lr.rule_name, '')) LIKE ? OR LOWER(lt.name) LIKE ? OR LOWER(lt.code) LIKE ?)", like, like, like)
+	}
+
+	ruleCols := map[string]string{
+		"leavetypeid":    "lr.leave_type_id",
+		"leave_type_id":  "lr.leave_type_id",
+		"leavetypecode":  "lt.code",
+		"leavetypename":  "lt.name",
+		"rulename":       "lr.rule_name",
+		"accrualtype":    "lr.accrual_type",
+		"minnoticedays":  "lr.min_notice_days",
+		"carryoverlimit": "lr.carry_over_limit",
+		"createdat":      "lr.created_at",
+		"updatedat":      "lr.updated_at",
+	}
+	tx = filtering.Apply(tx, q.Filter, filtering.Options{Allowed: ruleCols})
+
+	var total int64
+	if err := tx.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	page := q.Page
+	if page <= 0 {
+		page = 1
+	}
+	pageSize := q.PageSize
+	if pageSize <= 0 || pageSize > 100 {
+		pageSize = 20
+	}
+
+	var items []models.LeaveRule
+	err := sorting.Apply(tx, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      ruleCols,
+		Default:      "lt.name ASC",
+		DefaultOrder: "ASC",
+	}).Offset((page - 1) * pageSize).Limit(pageSize).Scan(&items).Error
+	return items, total, err
 }
 
 func (r *repo) CreateLeaveTypeWithRule(ctx context.Context, lt *models.LeaveType, rule *models.LeaveRule) error {
@@ -128,12 +215,40 @@ func (r *repo) CreateLeaveTypeWithRule(ctx context.Context, lt *models.LeaveType
 		}
 		rule.OrganizationID = lt.OrganizationID
 		rule.LeaveTypeID = lt.ID
+		if len(rule.RuleConfig) == 0 {
+			rule.RuleConfig = json.RawMessage(`{}`)
+		}
 		return tx.Create(rule).Error
 	})
 }
 
 func (r *repo) UpdateLeaveType(ctx context.Context, lt *models.LeaveType) error {
 	return r.db.WithContext(ctx).Save(lt).Error
+}
+
+func (r *repo) SoftDeleteLeaveType(ctx context.Context, orgID, id string) error {
+	now := time.Now().UTC()
+	res := r.db.WithContext(ctx).
+		Model(&models.LeaveType{}).
+		Where("id = ? AND organization_id = ? AND deleted_at IS NULL", id, orgID).
+		Updates(map[string]any{"deleted_at": now, "status": "INACTIVE", "updated_at": now})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
+func (r *repo) UpsertLeaveRule(ctx context.Context, rule *models.LeaveRule) error {
+	if len(rule.RuleConfig) == 0 {
+		rule.RuleConfig = json.RawMessage(`{}`)
+	}
+	if rule.ID == "" {
+		return r.db.WithContext(ctx).Create(rule).Error
+	}
+	return r.db.WithContext(ctx).Save(rule).Error
 }
 
 func (r *repo) EnsureEmployeeBalancesForYear(ctx context.Context, orgID, employeeID string, year int) error {
@@ -168,6 +283,79 @@ func (r *repo) EnsureEmployeeBalancesForYear(ctx context.Context, orgID, employe
 		}
 	}
 	return nil
+}
+
+func (r *repo) AllocateBalancesForYear(ctx context.Context, orgID string, year int, employeeID, leaveTypeID *string, allocatedDaysOverride *float64) (int, int, error) {
+	var employeeIDs []string
+	if employeeID != nil && strings.TrimSpace(*employeeID) != "" {
+		employeeIDs = []string{strings.TrimSpace(*employeeID)}
+	} else {
+		if err := r.db.WithContext(ctx).
+			Table("employee_identities").
+			Where("organization_id = ? AND deleted_at IS NULL AND UPPER(employment_status) = 'ACTIVE'", orgID).
+			Pluck("id", &employeeIDs).Error; err != nil {
+			return 0, 0, err
+		}
+	}
+
+	var types []models.LeaveType
+	typeTx := r.db.WithContext(ctx).Where("organization_id = ? AND deleted_at IS NULL AND status = 'ACTIVE'", orgID)
+	if leaveTypeID != nil && strings.TrimSpace(*leaveTypeID) != "" {
+		typeTx = typeTx.Where("id = ?", strings.TrimSpace(*leaveTypeID))
+	}
+	if err := typeTx.Find(&types).Error; err != nil {
+		return 0, 0, err
+	}
+
+	if len(employeeIDs) == 0 || len(types) == 0 {
+		return len(employeeIDs), 0, nil
+	}
+
+	affected := 0
+	now := time.Now().UTC()
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		for _, empID := range employeeIDs {
+			for _, t := range types {
+				alloc := t.AnnualAllowance
+				if allocatedDaysOverride != nil {
+					alloc = *allocatedDaysOverride
+				}
+				var existing models.LeaveBalance
+				findErr := tx.Where("organization_id = ? AND employee_id = ? AND leave_type_id = ? AND balance_year = ?", orgID, empID, t.ID, year).
+					Take(&existing).Error
+				if findErr == gorm.ErrRecordNotFound {
+					b := models.LeaveBalance{
+						OrganizationID: orgID,
+						EmployeeID:     empID,
+						LeaveTypeID:    t.ID,
+						BalanceYear:    year,
+						AllocatedDays:  alloc,
+						UsedDays:       0,
+						PendingDays:    0,
+						RemainingDays:  alloc,
+						CreatedAt:      now,
+						UpdatedAt:      now,
+					}
+					if err := tx.Create(&b).Error; err != nil {
+						return err
+					}
+					affected++
+				} else if findErr != nil {
+					return findErr
+				} else if allocatedDaysOverride != nil {
+					existing.AllocatedDays = alloc
+					existing.RemainingDays = existing.AllocatedDays - existing.UsedDays - existing.PendingDays
+					existing.UpdatedAt = now
+					if err := tx.Save(&existing).Error; err != nil {
+						return err
+					}
+					affected++
+				}
+			}
+		}
+		return nil
+	})
+	return len(employeeIDs), affected, err
 }
 
 func (r *repo) ListBalances(ctx context.Context, orgID string, q request.ListLeaveBalancesQuery) ([]models.LeaveBalance, int64, error) {
@@ -290,6 +478,74 @@ func (r *repo) ApplyBalanceAdjustment(ctx context.Context, orgID, employeeID, le
 	return &updated, nil
 }
 
+func (r *repo) ListAdjustments(ctx context.Context, orgID string, q request.ListLeaveAdjustmentsQuery) ([]models.LeaveAdjustment, int64, error) {
+	tx := r.db.WithContext(ctx).
+		Table("leave_adjustments la").
+		Select(`la.*,
+			e.employee_code,
+			TRIM(e.first_name || ' ' || e.last_name) AS employee_name,
+			lt.code AS leave_type_code,
+			lt.name AS leave_type_name,
+			COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), oa.identifier, '') AS adjusted_by_name`).
+		Joins("JOIN employee_identities e ON e.id = la.employee_id").
+		Joins("JOIN leave_types lt ON lt.id = la.leave_type_id").
+		Joins("LEFT JOIN organization_accounts oa ON oa.id = la.adjusted_by_account_id").
+		Joins("LEFT JOIN employee_identities u ON u.id = oa.employee_id").
+		Where("la.organization_id = ?", orgID)
+
+	if q.EmployeeID != "" {
+		tx = tx.Where("la.employee_id = ?", q.EmployeeID)
+	}
+	if q.LeaveTypeID != "" {
+		tx = tx.Where("la.leave_type_id = ?", q.LeaveTypeID)
+	}
+	if q.From != "" {
+		tx = tx.Where("la.created_at >= ?", q.From)
+	}
+	if q.To != "" {
+		tx = tx.Where("la.created_at <= ?", q.To+" 23:59:59")
+	}
+	if term := strings.TrimSpace(q.Q); term != "" {
+		like := "%" + strings.ToLower(term) + "%"
+		tx = tx.Where(
+			"(LOWER(e.employee_code) LIKE ? OR LOWER(TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, ''))) LIKE ? OR LOWER(lt.name) LIKE ? OR LOWER(la.reason) LIKE ?)",
+			like, like, like, like,
+		)
+	}
+
+	adjCols := map[string]string{
+		"employeeid":     "la.employee_id",
+		"employeecode":   "e.employee_code",
+		"leavetypeid":    "la.leave_type_id",
+		"leavetypename":  "lt.name",
+		"adjustmentdays": "la.adjustment_days",
+		"createdat":      "la.created_at",
+		"created_at":     "la.created_at",
+	}
+	tx = filtering.Apply(tx, q.Filter, filtering.Options{Allowed: adjCols})
+
+	var total int64
+	if err := tx.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	page := q.Page
+	if page <= 0 {
+		page = 1
+	}
+	pageSize := q.PageSize
+	if pageSize <= 0 || pageSize > 100 {
+		pageSize = 20
+	}
+
+	var items []models.LeaveAdjustment
+	err := sorting.Apply(tx, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      adjCols,
+		Default:      "la.created_at DESC",
+		DefaultOrder: "DESC",
+	}).Offset((page - 1) * pageSize).Limit(pageSize).Scan(&items).Error
+	return items, total, err
+}
+
 func (r *repo) ListRequests(ctx context.Context, orgID string, q request.ListLeaveRequestsQuery) ([]models.LeaveRequest, int64, error) {
 	tx := r.db.WithContext(ctx).
 		Table("leave_requests lr").
@@ -312,6 +568,9 @@ func (r *repo) ListRequests(ctx context.Context, orgID string, q request.ListLea
 	}
 	if q.LeaveTypeID != "" {
 		tx = tx.Where("lr.leave_type_id = ?", q.LeaveTypeID)
+	}
+	if q.Source != "" {
+		tx = tx.Where("LOWER(lr.source) = LOWER(?)", q.Source)
 	}
 	if q.From != "" {
 		tx = tx.Where("lr.end_date >= ?", q.From)
@@ -343,6 +602,7 @@ func (r *repo) ListRequests(ctx context.Context, orgID string, q request.ListLea
 		"requesteddays": "lr.requested_days",
 		"status":        "lr.request_status",
 		"requeststatus": "lr.request_status",
+		"source":        "lr.source",
 		"createdat":     "lr.created_at",
 		"created_at":    "lr.created_at",
 	}
@@ -379,15 +639,30 @@ func (r *repo) FindRequestByID(ctx context.Context, orgID, id string) (*models.L
 			e.employee_code,
 			TRIM(e.first_name || ' ' || e.last_name) AS employee_name,
 			lt.name AS leave_type_name,
-			lt.code AS leave_type_code`).
+			lt.code AS leave_type_code,
+			la.remarks AS decision_notes`).
 		Joins("JOIN employee_identities e ON e.id = lr.employee_id").
 		Joins("JOIN leave_types lt ON lt.id = lr.leave_type_id").
+		Joins("LEFT JOIN LATERAL (SELECT remarks FROM leave_approvals WHERE leave_request_id = lr.id ORDER BY decided_at DESC LIMIT 1) la ON TRUE").
 		Where("lr.id = ? AND lr.organization_id = ?", id, orgID).
 		Take(&lr).Error
 	if err != nil {
 		return nil, err
 	}
 	return &lr, nil
+}
+
+func (r *repo) ListRequestApprovals(ctx context.Context, orgID, requestID string) ([]models.LeaveApproval, error) {
+	var items []models.LeaveApproval
+	err := r.db.WithContext(ctx).
+		Table("leave_approvals la").
+		Select("la.*, COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), oa.identifier, '') AS approver_name").
+		Joins("LEFT JOIN organization_accounts oa ON oa.id = la.approver_account_id").
+		Joins("LEFT JOIN employee_identities u ON u.id = oa.employee_id").
+		Where("la.organization_id = ? AND la.leave_request_id = ?", orgID, requestID).
+		Order("la.decided_at ASC").
+		Scan(&items).Error
+	return items, err
 }
 
 func (r *repo) CreateRequestWithReserve(ctx context.Context, req *models.LeaveRequest, reserveBalanceID *string) error {
@@ -410,14 +685,76 @@ func (r *repo) CreateRequestWithReserve(ctx context.Context, req *models.LeaveRe
 	})
 }
 
+func (r *repo) CreateManualApprovedRequestTx(ctx context.Context, orgID string, lr *models.LeaveRequest, approval *models.LeaveApproval, balanceYear int, requiresBalance bool) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		now := time.Now().UTC()
+		if err := tx.Create(lr).Error; err != nil {
+			return err
+		}
+		approval.LeaveRequestID = lr.ID
+		if err := tx.Create(approval).Error; err != nil {
+			return err
+		}
+		if requiresBalance {
+			var bal models.LeaveBalance
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+				Where("organization_id = ? AND employee_id = ? AND leave_type_id = ? AND balance_year = ?", orgID, lr.EmployeeID, lr.LeaveTypeID, balanceYear).
+				Take(&bal).Error; err == nil {
+				bal.UsedDays += lr.RequestedDays
+				bal.RemainingDays = bal.AllocatedDays - bal.UsedDays - bal.PendingDays
+				bal.UpdatedAt = now
+				if err := tx.Save(&bal).Error; err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+}
+
+func (r *repo) UpdateRejectedRequestTx(ctx context.Context, orgID string, lr *models.LeaveRequest, reserveBalanceID *string) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		now := time.Now().UTC()
+		if reserveBalanceID != nil {
+			var bal models.LeaveBalance
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+				Where("id = ?", *reserveBalanceID).
+				Take(&bal).Error; err != nil {
+				return err
+			}
+			bal.PendingDays += lr.RequestedDays
+			bal.RemainingDays = bal.AllocatedDays - bal.UsedDays - bal.PendingDays
+			bal.UpdatedAt = now
+			if err := tx.Save(&bal).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Table("leave_requests").
+			Where("id = ? AND organization_id = ?", lr.ID, orgID).
+			Updates(map[string]any{
+				"leave_type_id":      lr.LeaveTypeID,
+				"start_date":         lr.StartDate,
+				"end_date":           lr.EndDate,
+				"is_half_day":        lr.IsHalfDay,
+				"requested_days":     lr.RequestedDays,
+				"reason":             lr.Reason,
+				"request_status":     lr.RequestStatus,
+				"revision_count":     lr.RevisionCount,
+				"current_step_order": lr.CurrentStepOrder,
+				"updated_at":         now,
+			}).Error
+	})
+}
+
 func (r *repo) ReviewRequestTx(ctx context.Context, orgID string, lr *models.LeaveRequest, approval *models.LeaveApproval, balanceYear int, requiresBalance bool) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		now := time.Now().UTC()
 		if err := tx.Table("leave_requests").
 			Where("id = ? AND organization_id = ?", lr.ID, orgID).
 			Updates(map[string]any{
-				"request_status": lr.RequestStatus,
-				"updated_at":     now,
+				"request_status":     lr.RequestStatus,
+				"current_step_order": lr.CurrentStepOrder,
+				"updated_at":         now,
 			}).Error; err != nil {
 			return err
 		}
@@ -426,7 +763,7 @@ func (r *repo) ReviewRequestTx(ctx context.Context, orgID string, lr *models.Lea
 			return err
 		}
 
-		if requiresBalance {
+		if requiresBalance && (lr.RequestStatus == "APPROVED" || lr.RequestStatus == "REJECTED") {
 			var bal models.LeaveBalance
 			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 				Where("organization_id = ? AND employee_id = ? AND leave_type_id = ? AND balance_year = ?", orgID, lr.EmployeeID, lr.LeaveTypeID, balanceYear).
