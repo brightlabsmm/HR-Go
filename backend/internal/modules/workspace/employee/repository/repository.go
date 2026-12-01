@@ -11,7 +11,9 @@ import (
 
 	"hrgo/backend/internal/modules/workspace/employee/models"
 	"hrgo/backend/internal/modules/workspace/employee/request"
-	"hrgo/backend/internal/shared/security"
+	"hrgo/backend/internal/modules/workspace/employee/response"
+	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/sorting"
 )
 
 type Repository interface {
@@ -21,11 +23,16 @@ type Repository interface {
 	FindByCode(ctx context.Context, orgID, code string) (*models.Employee, error)
 	FindByEmail(ctx context.Context, orgID, email string) (*models.Employee, error)
 	List(ctx context.Context, orgID string, q request.ListEmployeesQuery) ([]models.Employee, int64, error)
-	Update(ctx context.Context, emp *models.Employee, profile *models.EmployeeProfile, roleID *string) error
+	GetSummary(ctx context.Context, orgID, branchID string) (*response.EmployeeSummaryResponse, error)
+	Update(ctx context.Context, emp *models.Employee, profile *models.EmployeeProfile, roleID *string, fallbackPassHash string) error
 	SoftDelete(ctx context.Context, orgID, id string) error
 	GetProfile(ctx context.Context, orgID, employeeID string) (*models.EmployeeProfile, error)
 	AddPositionHistory(ctx context.Context, history *models.EmployeePositionHistory) error
 	ListPositionHistory(ctx context.Context, orgID, employeeID string) ([]models.EmployeePositionHistory, error)
+	ValidateBranch(ctx context.Context, orgID, branchID string) (bool, error)
+	ValidateDepartment(ctx context.Context, orgID, departmentID string) (bool, error)
+	ValidatePosition(ctx context.Context, orgID, positionID string) (bool, error)
+	ValidateRole(ctx context.Context, orgID, roleID string) (bool, error)
 }
 
 type repository struct {
@@ -70,7 +77,9 @@ func (r *repository) Create(ctx context.Context, emp *models.Employee, profile *
 			}
 
 			if assignedRoleID != "" {
-				_ = tx.Exec("INSERT INTO org_user_roles (account_id, role_id) VALUES (?, ?) ON CONFLICT DO NOTHING", account.ID, assignedRoleID).Error
+				if err := tx.Exec("INSERT INTO org_user_roles (account_id, role_id) VALUES (?, ?) ON CONFLICT DO NOTHING", account.ID, assignedRoleID).Error; err != nil {
+					return err
+				}
 			}
 		}
 		if emp.PositionID != nil && *emp.PositionID != "" {
@@ -83,7 +92,9 @@ func (r *repository) Create(ctx context.Context, emp *models.Employee, profile *
 			if emp.DateOfJoining != nil {
 				history.EffectiveDate = *emp.DateOfJoining
 			}
-			_ = tx.Create(&history).Error
+			if err := tx.Create(&history).Error; err != nil {
+				return err
+			}
 		}
 		return nil
 	})
@@ -118,11 +129,11 @@ func (r *repository) GetNextEmployeeCode(ctx context.Context, orgID string) (str
 func (r *repository) FindByID(ctx context.Context, orgID, id string) (*models.Employee, error) {
 	var emp models.Employee
 	err := r.db.WithContext(ctx).Table("employee_identities e").
-		Select("e.*, b.name as branch_name, d.name as department_name, p.name as position_title, r.role_id, r.role_name, r.role_code").
+		Select("e.*, b.name as branch_name, d.name as department_name, p.name as position_title, oa.id as account_id, oa.status as account_status, oa.last_login_at, r.role_id, r.role_name, r.role_code").
 		Joins("LEFT JOIN branches b ON b.id = e.branch_id").
 		Joins("LEFT JOIN departments d ON d.id = e.department_id").
 		Joins("LEFT JOIN positions p ON p.id = e.position_id").
-		Joins("LEFT JOIN organization_accounts oa ON oa.employee_id = e.id AND oa.organization_id = e.organization_id").
+		Joins("LEFT JOIN LATERAL (SELECT id, status, last_login_at FROM organization_accounts WHERE employee_id = e.id AND organization_id = e.organization_id ORDER BY (status = 'ACTIVE') DESC, created_at DESC LIMIT 1) oa ON true").
 		Joins("LEFT JOIN LATERAL (SELECT our.role_id, r.name AS role_name, r.code AS role_code FROM org_user_roles our JOIN org_roles r ON r.id = our.role_id WHERE our.account_id = oa.id ORDER BY our.role_id ASC LIMIT 1) r ON true").
 		Where("e.id = ? AND e.organization_id = ? AND e.deleted_at IS NULL", id, orgID).
 		First(&emp).Error
@@ -165,11 +176,11 @@ func (r *repository) FindByEmail(ctx context.Context, orgID, email string) (*mod
 
 func (r *repository) List(ctx context.Context, orgID string, q request.ListEmployeesQuery) ([]models.Employee, int64, error) {
 	query := r.db.WithContext(ctx).Table("employee_identities e").
-		Select("e.*, b.name as branch_name, d.name as department_name, p.name as position_title, r.role_id, r.role_name, r.role_code").
+		Select("e.*, b.name as branch_name, d.name as department_name, p.name as position_title, oa.id as account_id, oa.status as account_status, oa.last_login_at, r.role_id, r.role_name, r.role_code").
 		Joins("LEFT JOIN branches b ON b.id = e.branch_id").
 		Joins("LEFT JOIN departments d ON d.id = e.department_id").
 		Joins("LEFT JOIN positions p ON p.id = e.position_id").
-		Joins("LEFT JOIN organization_accounts oa ON oa.employee_id = e.id AND oa.organization_id = e.organization_id").
+		Joins("LEFT JOIN LATERAL (SELECT id, status, last_login_at FROM organization_accounts WHERE employee_id = e.id AND organization_id = e.organization_id ORDER BY (status = 'ACTIVE') DESC, created_at DESC LIMIT 1) oa ON true").
 		Joins("LEFT JOIN LATERAL (SELECT our.role_id, r.name AS role_name, r.code AS role_code FROM org_user_roles our JOIN org_roles r ON r.id = our.role_id WHERE our.account_id = oa.id ORDER BY our.role_id ASC LIMIT 1) r ON true").
 		Where("e.organization_id = ? AND e.deleted_at IS NULL", orgID)
 
@@ -190,6 +201,30 @@ func (r *repository) List(ctx context.Context, orgID string, q request.ListEmplo
 		query = query.Where("(LOWER(e.employee_code) LIKE ? OR LOWER(e.first_name) LIKE ? OR LOWER(e.last_name) LIKE ? OR LOWER(e.email) LIKE ?)", search, search, search, search)
 	}
 
+	employeeFilterCols := map[string]string{
+		"name":              "TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, ''))",
+		"code":              "e.employee_code",
+		"employeecode":      "e.employee_code",
+		"employee_code":     "e.employee_code",
+		"email":             "e.email",
+		"branchid":          "e.branch_id",
+		"branch_id":         "e.branch_id",
+		"departmentid":      "e.department_id",
+		"department_id":     "e.department_id",
+		"positionid":        "e.position_id",
+		"position_id":       "e.position_id",
+		"roleid":            "r.role_id",
+		"role_id":           "r.role_id",
+		"status":            "e.employment_status",
+		"employmentstatus":  "e.employment_status",
+		"employment_status": "e.employment_status",
+		"dateofjoining":     "e.date_of_joining",
+		"date_of_joining":   "e.date_of_joining",
+		"createdat":         "e.created_at",
+		"created_at":        "e.created_at",
+	}
+	query = filtering.Apply(query, q.Filter, filtering.Options{Allowed: employeeFilterCols})
+
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err
@@ -206,14 +241,39 @@ func (r *repository) List(ctx context.Context, orgID string, q request.ListEmplo
 	offset := (page - 1) * pageSize
 
 	var items []models.Employee
-	if err := query.Order("e.created_at DESC").Offset(offset).Limit(pageSize).Scan(&items).Error; err != nil {
+	if err := sorting.Apply(query, q.SortBy, q.Orders(), sorting.Options{
+		Allowed: map[string]string{
+			"name":              "LOWER(TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, '')))",
+			"code":              "e.employee_code",
+			"employeecode":      "e.employee_code",
+			"employee_code":     "e.employee_code",
+			"branch":            "b.name",
+			"branchname":        "b.name",
+			"department":        "d.name",
+			"departmentname":    "d.name",
+			"position":          "p.name",
+			"positiontitle":     "p.name",
+			"role":              "r.role_name",
+			"rolename":          "r.role_name",
+			"status":            "e.employment_status",
+			"employmentstatus":  "e.employment_status",
+			"employment_status": "e.employment_status",
+			"dateofjoining":     "e.date_of_joining",
+			"date_of_joining":   "e.date_of_joining",
+			"joined":            "e.date_of_joining",
+			"createdat":         "e.created_at",
+			"created_at":        "e.created_at",
+		},
+		Default:      "e.created_at DESC",
+		DefaultOrder: "DESC",
+	}).Offset(offset).Limit(pageSize).Scan(&items).Error; err != nil {
 		return nil, 0, err
 	}
 
 	return items, total, nil
 }
 
-func (r *repository) Update(ctx context.Context, emp *models.Employee, profile *models.EmployeeProfile, roleID *string) error {
+func (r *repository) Update(ctx context.Context, emp *models.Employee, profile *models.EmployeeProfile, roleID *string, fallbackPassHash string) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(emp).Error; err != nil {
 			return err
@@ -241,20 +301,20 @@ func (r *repository) Update(ctx context.Context, emp *models.Employee, profile *
 		}
 		if roleID != nil && *roleID != "" {
 			var account models.OrganizationAccount
-			err := tx.Where("employee_id = ? AND organization_id = ?", emp.ID, emp.OrganizationID).First(&account).Error
+			err := tx.Where("employee_id = ? AND organization_id = ?", emp.ID, emp.OrganizationID).
+				Order("created_at DESC").
+				First(&account).Error
 			if err != nil {
 				if errors.Is(err, gorm.ErrRecordNotFound) {
 					ident := strings.TrimSpace(emp.EmployeeCode)
 					if ident == "" {
 						ident = emp.ID
 					}
-					tempPass := "Temp@Pass123!"
-					hash, _ := security.HashPassword(tempPass)
 					account = models.OrganizationAccount{
 						OrganizationID:     emp.OrganizationID,
 						EmployeeID:         emp.ID,
 						Identifier:         ident,
-						PasswordHash:       hash,
+						PasswordHash:       fallbackPassHash,
 						Status:             "ACTIVE",
 						MustChangePassword: true,
 					}
@@ -265,8 +325,23 @@ func (r *repository) Update(ctx context.Context, emp *models.Employee, profile *
 					return err
 				}
 			}
-			_ = tx.Exec("DELETE FROM org_user_roles WHERE account_id = ?", account.ID).Error
-			_ = tx.Exec("INSERT INTO org_user_roles (account_id, role_id) VALUES (?, ?) ON CONFLICT DO NOTHING", account.ID, *roleID).Error
+			var existingRoleID string
+			_ = tx.Table("org_user_roles").
+				Select("role_id").
+				Where("account_id = ?", account.ID).
+				Order("role_id ASC").
+				Limit(1).
+				Scan(&existingRoleID).Error
+			if existingRoleID != *roleID {
+				if existingRoleID != "" {
+					if err := tx.Exec("DELETE FROM org_user_roles WHERE account_id = ? AND role_id = ?", account.ID, existingRoleID).Error; err != nil {
+						return err
+					}
+				}
+				if err := tx.Exec("INSERT INTO org_user_roles (account_id, role_id) VALUES (?, ?) ON CONFLICT DO NOTHING", account.ID, *roleID).Error; err != nil {
+					return err
+				}
+			}
 		}
 		return nil
 	})
@@ -274,13 +349,73 @@ func (r *repository) Update(ctx context.Context, emp *models.Employee, profile *
 
 func (r *repository) SoftDelete(ctx context.Context, orgID, id string) error {
 	now := time.Now().UTC()
-	return r.db.WithContext(ctx).Model(&models.Employee{}).
-		Where("id = ? AND organization_id = ? AND deleted_at IS NULL", id, orgID).
-		Updates(map[string]any{
-			"deleted_at":        now,
-			"employment_status": "TERMINATED",
-			"updated_at":        now,
-		}).Error
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&models.Employee{}).
+			Where("id = ? AND organization_id = ? AND deleted_at IS NULL", id, orgID).
+			Updates(map[string]any{
+				"deleted_at":        now,
+				"employment_status": "TERMINATED",
+				"updated_at":        now,
+			}).Error; err != nil {
+			return err
+		}
+
+		var accountIDs []string
+		if err := tx.Table("organization_accounts").
+			Where("organization_id = ? AND employee_id = ?", orgID, id).
+			Pluck("id", &accountIDs).Error; err != nil {
+			return err
+		}
+		if len(accountIDs) > 0 {
+			if err := tx.Model(&models.OrganizationAccount{}).
+				Where("organization_id = ? AND id IN ?", orgID, accountIDs).
+				Updates(map[string]any{
+					"status":     "INACTIVE",
+					"updated_at": now,
+				}).Error; err != nil {
+				return err
+			}
+			if err := tx.Exec(
+				"UPDATE workspace_sessions SET revoked_at = ?, revoked_reason = ? WHERE organization_id = ? AND account_id IN ? AND revoked_at IS NULL",
+				now, "Employee deleted or terminated", orgID, accountIDs,
+			).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (r *repository) ValidateBranch(ctx context.Context, orgID, branchID string) (bool, error) {
+	var count int64
+	err := r.db.WithContext(ctx).Table("branches").
+		Where("id = ? AND organization_id = ? AND status = 'ACTIVE'", branchID, orgID).
+		Count(&count).Error
+	return count > 0, err
+}
+
+func (r *repository) ValidateDepartment(ctx context.Context, orgID, departmentID string) (bool, error) {
+	var count int64
+	err := r.db.WithContext(ctx).Table("departments").
+		Where("id = ? AND organization_id = ? AND status = 'ACTIVE'", departmentID, orgID).
+		Count(&count).Error
+	return count > 0, err
+}
+
+func (r *repository) ValidatePosition(ctx context.Context, orgID, positionID string) (bool, error) {
+	var count int64
+	err := r.db.WithContext(ctx).Table("positions").
+		Where("id = ? AND organization_id = ? AND status = 'ACTIVE'", positionID, orgID).
+		Count(&count).Error
+	return count > 0, err
+}
+
+func (r *repository) ValidateRole(ctx context.Context, orgID, roleID string) (bool, error) {
+	var count int64
+	err := r.db.WithContext(ctx).Table("org_roles").
+		Where("id = ? AND (organization_id = ? OR organization_id IS NULL)", roleID, orgID).
+		Count(&count).Error
+	return count > 0, err
 }
 
 func (r *repository) GetProfile(ctx context.Context, orgID, employeeID string) (*models.EmployeeProfile, error) {
@@ -311,4 +446,278 @@ func (r *repository) ListPositionHistory(ctx context.Context, orgID, employeeID 
 		Order("h.effective_date DESC, h.created_at DESC").
 		Scan(&items).Error
 	return items, err
+}
+
+func appendUnassignedBucket(items []response.WorkforceCountItem, total, active int64) []response.WorkforceCountItem {
+	if total <= 0 {
+		return items
+	}
+	return append(items, response.WorkforceCountItem{
+		Label:       "Unassigned",
+		Count:       total,
+		ActiveCount: active,
+	})
+}
+
+func (r *repository) GetSummary(ctx context.Context, orgID, branchID string) (*response.EmployeeSummaryResponse, error) {
+	summary := &response.EmployeeSummaryResponse{
+		ByBranch:       []response.WorkforceCountItem{},
+		ByDepartment:   []response.WorkforceCountItem{},
+		ByPosition:     []response.WorkforceCountItem{},
+		ByShift:        []response.WorkforceCountItem{},
+		ByStatus:       []response.WorkforceCountItem{},
+		ByContractType: []response.WorkforceCountItem{},
+	}
+	if branchID != "" {
+		summary.BranchID = &branchID
+	}
+
+	var empTotals struct {
+		Total  int64
+		Active int64
+	}
+	empTotalsTx := r.db.WithContext(ctx).Table("employee_identities").
+		Select(`COUNT(*) AS total, COUNT(*) FILTER (WHERE UPPER(employment_status) = 'ACTIVE') AS active`).
+		Where("organization_id = ? AND deleted_at IS NULL", orgID)
+	if branchID != "" {
+		empTotalsTx = empTotalsTx.Where("branch_id = ?", branchID)
+	}
+	if err := empTotalsTx.Scan(&empTotals).Error; err != nil {
+		return nil, err
+	}
+	summary.TotalEmployees = empTotals.Total
+	summary.ActiveEmployees = empTotals.Active
+	summary.InactiveEmployees = empTotals.Total - empTotals.Active
+
+	if err := r.db.WithContext(ctx).Table("branches").
+		Where("organization_id = ? AND status = 'ACTIVE'", orgID).
+		Count(&summary.BranchCount).Error; err != nil {
+		return nil, err
+	}
+
+	deptCountTx := r.db.WithContext(ctx).Table("departments").
+		Where("organization_id = ? AND status = 'ACTIVE'", orgID)
+	if branchID != "" {
+		deptCountTx = deptCountTx.Where("branch_id = ? OR branch_id IS NULL", branchID)
+	}
+	if err := deptCountTx.Count(&summary.DepartmentCount).Error; err != nil {
+		return nil, err
+	}
+
+	posCountTx := r.db.WithContext(ctx).Table("positions p").
+		Joins("LEFT JOIN departments d ON d.id = p.department_id").
+		Where("p.organization_id = ? AND p.status = 'ACTIVE'", orgID)
+	if branchID != "" {
+		posCountTx = posCountTx.Where("d.branch_id = ? OR d.branch_id IS NULL", branchID)
+	}
+	if err := posCountTx.Count(&summary.PositionCount).Error; err != nil {
+		return nil, err
+	}
+
+	shiftCountTx := r.db.WithContext(ctx).Table("shifts").
+		Where("organization_id = ? AND status = 'ACTIVE' AND deleted_at IS NULL", orgID)
+	if branchID != "" {
+		shiftCountTx = shiftCountTx.Where("branch_id = ? OR branch_id IS NULL", branchID)
+	}
+	if err := shiftCountTx.Count(&summary.ShiftCount).Error; err != nil {
+		return nil, err
+	}
+
+	// By Branch (always shows all active branches for comparison)
+	if err := r.db.WithContext(ctx).Table("branches b").
+		Select(`b.id AS id, b.code AS code, b.name AS label,
+			COUNT(e.id) AS count,
+			COUNT(e.id) FILTER (WHERE UPPER(e.employment_status) = 'ACTIVE') AS active_count`).
+		Joins("LEFT JOIN employee_identities e ON e.branch_id = b.id AND e.organization_id = ? AND e.deleted_at IS NULL", orgID).
+		Where("b.organization_id = ? AND b.status = 'ACTIVE'", orgID).
+		Group("b.id, b.code, b.name").
+		Order("count DESC, b.name ASC").
+		Scan(&summary.ByBranch).Error; err != nil {
+		return nil, err
+	}
+	if branchID == "" {
+		var unBranch struct {
+			Total  int64
+			Active int64
+		}
+		if err := r.db.WithContext(ctx).Table("employee_identities").
+			Select(`COUNT(*) AS total, COUNT(*) FILTER (WHERE UPPER(employment_status) = 'ACTIVE') AS active`).
+			Where("organization_id = ? AND deleted_at IS NULL AND branch_id IS NULL", orgID).
+			Scan(&unBranch).Error; err != nil {
+			return nil, err
+		}
+		summary.ByBranch = appendUnassignedBucket(summary.ByBranch, unBranch.Total, unBranch.Active)
+	}
+
+	// By Department
+	deptJoinCond := "e.department_id = d.id AND e.organization_id = ? AND e.deleted_at IS NULL"
+	deptJoinArgs := []any{orgID}
+	if branchID != "" {
+		deptJoinCond += " AND e.branch_id = ?"
+		deptJoinArgs = append(deptJoinArgs, branchID)
+	}
+	deptTx := r.db.WithContext(ctx).Table("departments d").
+		Select(`d.id AS id, d.code AS code, d.name AS label,
+			COUNT(e.id) AS count,
+			COUNT(e.id) FILTER (WHERE UPPER(e.employment_status) = 'ACTIVE') AS active_count`).
+		Joins("LEFT JOIN employee_identities e ON "+deptJoinCond, deptJoinArgs...).
+		Where("d.organization_id = ? AND d.status = 'ACTIVE'", orgID)
+	if branchID != "" {
+		deptTx = deptTx.Where("d.branch_id = ? OR d.branch_id IS NULL", branchID)
+	}
+	if err := deptTx.Group("d.id, d.code, d.name").Order("count DESC, d.name ASC").Scan(&summary.ByDepartment).Error; err != nil {
+		return nil, err
+	}
+	var unDept struct {
+		Total  int64
+		Active int64
+	}
+	unDeptTx := r.db.WithContext(ctx).Table("employee_identities").
+		Select(`COUNT(*) AS total, COUNT(*) FILTER (WHERE UPPER(employment_status) = 'ACTIVE') AS active`).
+		Where("organization_id = ? AND deleted_at IS NULL AND department_id IS NULL", orgID)
+	if branchID != "" {
+		unDeptTx = unDeptTx.Where("branch_id = ?", branchID)
+	}
+	if err := unDeptTx.Scan(&unDept).Error; err != nil {
+		return nil, err
+	}
+	summary.ByDepartment = appendUnassignedBucket(summary.ByDepartment, unDept.Total, unDept.Active)
+
+	// By Position
+	posJoinCond := "e.position_id = p.id AND e.organization_id = ? AND e.deleted_at IS NULL"
+	posJoinArgs := []any{orgID}
+	if branchID != "" {
+		posJoinCond += " AND e.branch_id = ?"
+		posJoinArgs = append(posJoinArgs, branchID)
+	}
+	posTx := r.db.WithContext(ctx).Table("positions p").
+		Select(`p.id AS id, p.code AS code, p.name AS label,
+			COUNT(e.id) AS count,
+			COUNT(e.id) FILTER (WHERE UPPER(e.employment_status) = 'ACTIVE') AS active_count`).
+		Joins("LEFT JOIN departments d ON d.id = p.department_id").
+		Joins("LEFT JOIN employee_identities e ON "+posJoinCond, posJoinArgs...).
+		Where("p.organization_id = ? AND p.status = 'ACTIVE'", orgID)
+	if branchID != "" {
+		posTx = posTx.Where("d.branch_id = ? OR d.branch_id IS NULL", branchID)
+	}
+	if err := posTx.Group("p.id, p.code, p.name").Order("count DESC, p.name ASC").Scan(&summary.ByPosition).Error; err != nil {
+		return nil, err
+	}
+	var unPos struct {
+		Total  int64
+		Active int64
+	}
+	unPosTx := r.db.WithContext(ctx).Table("employee_identities").
+		Select(`COUNT(*) AS total, COUNT(*) FILTER (WHERE UPPER(employment_status) = 'ACTIVE') AS active`).
+		Where("organization_id = ? AND deleted_at IS NULL AND position_id IS NULL", orgID)
+	if branchID != "" {
+		unPosTx = unPosTx.Where("branch_id = ?", branchID)
+	}
+	if err := unPosTx.Scan(&unPos).Error; err != nil {
+		return nil, err
+	}
+	summary.ByPosition = appendUnassignedBucket(summary.ByPosition, unPos.Total, unPos.Active)
+
+	// By Current Active Shift Assignment
+	empBranchClause := ""
+	shiftArgs := []any{orgID, orgID}
+	if branchID != "" {
+		empBranchClause = " AND e.branch_id = ?"
+		shiftArgs = append(shiftArgs, branchID)
+	}
+	shiftArgs = append(shiftArgs, orgID)
+	shiftSQL := `
+		WITH current_assignments AS (
+			SELECT DISTINCT ON (employee_id) employee_id, shift_id
+			FROM employee_shift_assignments
+			WHERE organization_id = ?
+			  AND status = 'ACTIVE'
+			  AND deleted_at IS NULL
+			  AND effective_from <= CURRENT_DATE
+			  AND (effective_to IS NULL OR effective_to >= CURRENT_DATE)
+			ORDER BY employee_id, effective_from DESC, created_at DESC
+		)
+		SELECT s.id AS id, NULL::text AS code, s.shift_name AS label,
+			COUNT(e.id) AS count,
+			COUNT(e.id) FILTER (WHERE UPPER(e.employment_status) = 'ACTIVE') AS active_count
+		FROM shifts s
+		LEFT JOIN current_assignments ca ON ca.shift_id = s.id
+		LEFT JOIN employee_identities e ON e.id = ca.employee_id AND e.organization_id = ? AND e.deleted_at IS NULL` + empBranchClause + `
+		WHERE s.organization_id = ? AND s.status = 'ACTIVE' AND s.deleted_at IS NULL`
+	if branchID != "" {
+		shiftSQL += " AND (s.branch_id = ? OR s.branch_id IS NULL)"
+		shiftArgs = append(shiftArgs, branchID)
+	}
+	shiftSQL += " GROUP BY s.id, s.shift_name ORDER BY count DESC, s.shift_name ASC"
+	if err := r.db.WithContext(ctx).Raw(shiftSQL, shiftArgs...).Scan(&summary.ByShift).Error; err != nil {
+		return nil, err
+	}
+
+	unShiftArgs := []any{orgID, orgID}
+	unShiftSQL := `
+		WITH current_assignments AS (
+			SELECT DISTINCT ON (employee_id) employee_id, shift_id
+			FROM employee_shift_assignments
+			WHERE organization_id = ?
+			  AND status = 'ACTIVE'
+			  AND deleted_at IS NULL
+			  AND effective_from <= CURRENT_DATE
+			  AND (effective_to IS NULL OR effective_to >= CURRENT_DATE)
+			ORDER BY employee_id, effective_from DESC, created_at DESC
+		)
+		SELECT COUNT(*) AS total,
+			COUNT(*) FILTER (WHERE UPPER(e.employment_status) = 'ACTIVE') AS active
+		FROM employee_identities e
+		LEFT JOIN current_assignments ca ON ca.employee_id = e.id
+		WHERE e.organization_id = ? AND e.deleted_at IS NULL AND ca.shift_id IS NULL`
+	if branchID != "" {
+		unShiftSQL += " AND e.branch_id = ?"
+		unShiftArgs = append(unShiftArgs, branchID)
+	}
+	var unShift struct {
+		Total  int64
+		Active int64
+	}
+	if err := r.db.WithContext(ctx).Raw(unShiftSQL, unShiftArgs...).Scan(&unShift).Error; err != nil {
+		return nil, err
+	}
+	summary.ByShift = appendUnassignedBucket(summary.ByShift, unShift.Total, unShift.Active)
+
+	// By Employment Status
+	statusTx := r.db.WithContext(ctx).Table("employee_identities").
+		Select(`UPPER(employment_status) AS label, COUNT(*) AS count,
+			COUNT(*) FILTER (WHERE UPPER(employment_status) = 'ACTIVE') AS active_count`).
+		Where("organization_id = ? AND deleted_at IS NULL", orgID)
+	if branchID != "" {
+		statusTx = statusTx.Where("branch_id = ?", branchID)
+	}
+	if err := statusTx.Group("UPPER(employment_status)").Order("count DESC, label ASC").Scan(&summary.ByStatus).Error; err != nil {
+		return nil, err
+	}
+
+	// By Active Contract Type
+	contractArgs := []any{orgID, orgID}
+	contractSQL := `
+		WITH active_contracts AS (
+			SELECT DISTINCT ON (employee_id) employee_id, contract_type
+			FROM employment_contracts
+			WHERE organization_id = ? AND contract_status = 'ACTIVE'
+			ORDER BY employee_id, start_date DESC, created_at DESC
+		)
+		SELECT COALESCE(NULLIF(UPPER(c.contract_type), ''), 'NONE') AS label,
+			COUNT(*) AS count,
+			COUNT(*) FILTER (WHERE UPPER(e.employment_status) = 'ACTIVE') AS active_count
+		FROM employee_identities e
+		LEFT JOIN active_contracts c ON c.employee_id = e.id
+		WHERE e.organization_id = ? AND e.deleted_at IS NULL`
+	if branchID != "" {
+		contractSQL += " AND e.branch_id = ?"
+		contractArgs = append(contractArgs, branchID)
+	}
+	contractSQL += " GROUP BY label ORDER BY count DESC, label ASC"
+	if err := r.db.WithContext(ctx).Raw(contractSQL, contractArgs...).Scan(&summary.ByContractType).Error; err != nil {
+		return nil, err
+	}
+
+	return summary, nil
 }

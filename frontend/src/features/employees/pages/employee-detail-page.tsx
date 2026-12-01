@@ -1,7 +1,7 @@
 import { useState } from "react"
-import { CalendarIcon, PencilIcon, Trash2Icon, UserCheckIcon } from "lucide-react"
+import { CalendarIcon, PencilIcon, Trash2Icon, UserCheckIcon, CheckCircleIcon, ShieldOffIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { useNavigate, useParams } from "react-router"
+import { Link, useNavigate, useParams } from "react-router"
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog"
 import { DetailActionButton } from "@/components/common/detail-action-button"
@@ -32,6 +32,8 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { usePermissions } from "@/shared/hooks/use-permissions"
+import { EmployeeLifecycleSections } from "@/features/employees/components/employee-lifecycle-sections"
+import { useCurrentUserQuery } from "@/shared/queries/auth.query"
 import {
   useChangePositionMutation,
   useDeleteEmployeeMutation,
@@ -44,8 +46,13 @@ import {
   useEmployeeShiftAssignmentsQuery,
   useShiftsQuery,
 } from "@/shared/queries/shift.query"
+import {
+  useDeactivateUserMutation,
+  useReactivateUserMutation,
+} from "@/shared/queries/user.query"
 import { toast } from "@/shared/stores/toast.store"
-import { formatDate } from "@/util/format-date"
+import { notifyApiError } from "@/app/api/feedback"
+import { formatDate, formatDateTime, formatLocalDateInput } from "@/util/format-date"
 import { getInitials } from "@/util/initials"
 
 export function EmployeeDetailPage() {
@@ -56,6 +63,7 @@ export function EmployeeDetailPage() {
 
   const employeeQuery = useEmployeeQuery(id)
   const employee = employeeQuery.data
+  const meQuery = useCurrentUserQuery()
 
   const positionHistoryQuery = usePositionHistoryQuery(id)
   const shiftAssignmentsQuery = useEmployeeShiftAssignmentsQuery(id)
@@ -66,14 +74,27 @@ export function EmployeeDetailPage() {
   const canUpdate = can("org.employee.update")
   const canDelete = can("org.employee.delete")
   const canAssignShift = can("org.shift.assign")
+  const canManageAccount = can("org.user.deactivate") || can("org.role.assign")
 
   const deleteMutation = useDeleteEmployeeMutation()
   const changePositionMutation = useChangePositionMutation()
   const assignShiftMutation = useAssignShiftMutation()
+  const deactivateAccountMutation = useDeactivateUserMutation()
+  const reactivateAccountMutation = useReactivateUserMutation()
 
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [showPositionDialog, setShowPositionDialog] = useState(false)
   const [showShiftDialog, setShowShiftDialog] = useState(false)
+  const [showDeactivateAccountDialog, setShowDeactivateAccountDialog] =
+    useState(false)
+  const [showReactivateAccountDialog, setShowReactivateAccountDialog] =
+    useState(false)
+
+  const isSelfAccount = Boolean(
+    employee?.accountId && meQuery.data?.id === employee.accountId
+  )
+  const isAccountInactive =
+    (employee?.accountStatus ?? "").toUpperCase() === "INACTIVE"
 
   // Position change state
   const [newPositionId, setNewPositionId] = useState("")
@@ -85,13 +106,16 @@ export function EmployeeDetailPage() {
   const [shiftEffectiveFrom, setShiftEffectiveFrom] = useState("")
   const [shiftEffectiveTo, setShiftEffectiveTo] = useState("")
   const [shiftReason, setShiftReason] = useState("")
+  const shiftDateOrderError = Boolean(
+    shiftEffectiveTo && shiftEffectiveFrom && shiftEffectiveTo < shiftEffectiveFrom
+  )
 
   if (!employee && employeeQuery.isFetched) {
     return (
       <NotFoundState
         backTo="/employees"
         backLabel={t("title")}
-        description="Employee not found."
+        description={t("not_found")}
       />
     )
   }
@@ -102,9 +126,45 @@ export function EmployeeDetailPage() {
     { label: t("columns.code"), value: employee?.employeeCode, mono: true },
     { label: t("form.email"), value: employee?.email || "—" },
     { label: t("form.phone"), value: employee?.phone || "—" },
-    { label: t("columns.branch"), value: employee?.branchName || "—" },
-    { label: t("columns.department"), value: employee?.departmentName || "—" },
-    { label: t("columns.position"), value: employee?.positionTitle || "—" },
+    {
+      label: t("columns.branch"),
+      value: employee?.branchId ? (
+        <Link
+          to={`/branches/${employee.branchId}`}
+          className="text-primary hover:underline"
+        >
+          {employee.branchName || employee.branchId}
+        </Link>
+      ) : (
+        employee?.branchName || "—"
+      ),
+    },
+    {
+      label: t("columns.department"),
+      value: employee?.departmentId ? (
+        <Link
+          to={`/departments/${employee.departmentId}`}
+          className="text-primary hover:underline"
+        >
+          {employee.departmentName || employee.departmentId}
+        </Link>
+      ) : (
+        employee?.departmentName || "—"
+      ),
+    },
+    {
+      label: t("columns.position"),
+      value: employee?.positionId ? (
+        <Link
+          to={`/positions/${employee.positionId}`}
+          className="text-primary hover:underline"
+        >
+          {employee.positionTitle || employee.positionId}
+        </Link>
+      ) : (
+        employee?.positionTitle || "—"
+      ),
+    },
     { label: t("form.role", { defaultValue: "Role" }), value: employee?.roleName || "—" },
     {
       label: t("columns.joined"),
@@ -125,14 +185,14 @@ export function EmployeeDetailPage() {
         ? formatDate(employee.profile.dateOfBirth, i18n.language)
         : "—",
     },
-    { label: t("form.gender"), value: employee?.profile?.gender || "—" },
+    { label: t("form.gender"), value: employee?.profile?.gender ? t(`gender.${employee.profile.gender}`, { defaultValue: employee.profile.gender }) : "—" },
     {
       label: t("form.nationality"),
       value: employee?.profile?.nationality || "—",
     },
     {
       label: t("form.marital_status"),
-      value: employee?.profile?.maritalStatus || "—",
+      value: employee?.profile?.maritalStatus ? t(`marital_status.${employee.profile.maritalStatus}`, { defaultValue: employee.profile.maritalStatus }) : "—",
     },
     {
       label: t("form.emergency_contact"),
@@ -141,6 +201,27 @@ export function EmployeeDetailPage() {
     {
       label: t("form.address"),
       value: employee?.profile?.address || "—",
+    },
+  ]
+
+  const accessItems = [
+    {
+      label: t("form.role"),
+      value: employee?.roleName || "—",
+    },
+    {
+      label: t("columns.account_status"),
+      value: employee?.accountStatus ? (
+        <StatusBadge status={employee.accountStatus} />
+      ) : (
+        "—"
+      ),
+    },
+    {
+      label: t("columns.last_login_at"),
+      value: employee?.lastLoginAt
+        ? formatDateTime(employee.lastLoginAt, i18n.language)
+        : "—",
     },
   ]
 
@@ -153,7 +234,7 @@ export function EmployeeDetailPage() {
             size="sm"
             onClick={() => {
               setNewPositionId(employee.positionId ?? "")
-              setEffectiveDate(new Date().toISOString().split("T")[0])
+              setEffectiveDate(formatLocalDateInput(new Date()))
               setPositionRemarks("")
               setShowPositionDialog(true)
             }}
@@ -173,7 +254,7 @@ export function EmployeeDetailPage() {
           size="sm"
           onClick={() => {
             setNewShiftId("")
-            setShiftEffectiveFrom(new Date().toISOString().split("T")[0])
+            setShiftEffectiveFrom(formatLocalDateInput(new Date()))
             setShiftEffectiveTo("")
             setShiftReason("")
             setShowShiftDialog(true)
@@ -182,6 +263,26 @@ export function EmployeeDetailPage() {
           <CalendarIcon className="size-4" />
           {t("assign_shift.button")}
         </Button>
+      )}
+      {canManageAccount && employee?.accountId && !isSelfAccount && isAccountInactive && (
+        <DetailActionButton
+          tone="success"
+          loading={reactivateAccountMutation.isPending}
+          onClick={() => setShowReactivateAccountDialog(true)}
+        >
+          <CheckCircleIcon />
+          {t("account.reactivate")}
+        </DetailActionButton>
+      )}
+      {canManageAccount && employee?.accountId && !isSelfAccount && !isAccountInactive && (
+        <DetailActionButton
+          tone="destructive"
+          loading={deactivateAccountMutation.isPending}
+          onClick={() => setShowDeactivateAccountDialog(true)}
+        >
+          <ShieldOffIcon />
+          {t("account.deactivate")}
+        </DetailActionButton>
       )}
       {canDelete && employee && (
         <DetailActionButton
@@ -240,6 +341,13 @@ export function EmployeeDetailPage() {
               </section>
 
               <section className="border-t border-hair pt-6">
+                <h2 className="mb-6 text-body-2 font-semibold text-foreground">
+                  {t("sections.access")}
+                </h2>
+                <DetailList columns={2} items={accessItems} />
+              </section>
+
+              <section className="border-t border-hair pt-6">
                 <div className="mb-4 flex items-center justify-between">
                   <h2 className="text-body-2 font-semibold text-foreground">
                     {t("sections.position_history")}
@@ -247,24 +355,24 @@ export function EmployeeDetailPage() {
                 </div>
                 {positionHistoryList.length === 0 ? (
                   <p className="text-small-2 text-muted-foreground">
-                    No position changes recorded yet.
+                    {t("history.empty")}
                   </p>
                 ) : (
                   <div className="overflow-hidden rounded-md border border-hair">
                     <table className="w-full text-small-2">
                       <thead className="bg-subtle border-b border-hair text-left font-medium text-muted-foreground">
                         <tr>
-                          <th className="p-3">Previous Position</th>
-                          <th className="p-3">New Position</th>
-                          <th className="p-3">Effective Date</th>
-                          <th className="p-3">Remarks</th>
+                          <th className="p-3">{t("history.old_position")}</th>
+                          <th className="p-3">{t("history.new_position")}</th>
+                          <th className="p-3">{t("history.effective_date")}</th>
+                          <th className="p-3">{t("history.remarks")}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-hair">
                         {positionHistoryList.map((hist) => (
                           <tr key={hist.id} className="hover:bg-subtle/50">
                             <td className="p-3 text-muted-foreground">
-                              {hist.oldPositionTitle || "Initial Position"}
+                              {hist.oldPositionTitle || t("history.initial")}
                             </td>
                             <td className="p-3 font-medium text-foreground">
                               {hist.newPositionTitle}
@@ -291,18 +399,18 @@ export function EmployeeDetailPage() {
                 </div>
                 {shiftAssignmentsList.length === 0 ? (
                   <p className="text-small-2 text-muted-foreground">
-                    No custom shift assignments. Following default workspace shift schedule.
+                    {t("shifts.empty")}
                   </p>
                 ) : (
                   <div className="overflow-hidden rounded-md border border-hair">
                     <table className="w-full text-small-2">
                       <thead className="bg-subtle border-b border-hair text-left font-medium text-muted-foreground">
                         <tr>
-                          <th className="p-3">Shift</th>
-                          <th className="p-3">Working Hours</th>
-                          <th className="p-3">Effective From</th>
-                          <th className="p-3">Effective To</th>
-                          <th className="p-3">Status</th>
+                          <th className="p-3">{t("shifts.shift")}</th>
+                          <th className="p-3">{t("shifts.working_hours")}</th>
+                          <th className="p-3">{t("shifts.effective_from")}</th>
+                          <th className="p-3">{t("shifts.effective_to")}</th>
+                          <th className="p-3">{t("shifts.status")}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-hair">
@@ -320,7 +428,7 @@ export function EmployeeDetailPage() {
                             <td className="p-3 text-muted-foreground">
                               {sa.effectiveTo
                                 ? formatDate(sa.effectiveTo, i18n.language)
-                                : "Ongoing"}
+                                : t("shifts.ongoing")}
                             </td>
                             <td className="p-3">
                               <StatusBadge status={sa.status} />
@@ -334,6 +442,7 @@ export function EmployeeDetailPage() {
               </section>
             </>
           )}
+          {employee && <EmployeeLifecycleSections employeeId={employee.id} />}
         </div>
       </div>
 
@@ -358,7 +467,7 @@ export function EmployeeDetailPage() {
                 onValueChange={(val) => setNewPositionId(val ?? "")}
               >
                 <SelectTrigger id="pos-select" className="mt-1 w-full">
-                  <SelectValue placeholder="Select position">
+                  <SelectValue placeholder={t("change_position.position_placeholder")}>
                     {positionsQuery.data?.items?.find((p) => p.id === newPositionId)
                       ? `${positionsQuery.data.items.find((p) => p.id === newPositionId)!.positionName} (${positionsQuery.data.items.find((p) => p.id === newPositionId)!.positionCode})`
                       : undefined}
@@ -388,7 +497,7 @@ export function EmployeeDetailPage() {
               <Textarea
                 id="pos-remarks"
                 className="mt-1"
-                placeholder="Reason or notes regarding position change..."
+                placeholder={t("change_position.remarks_placeholder")}
                 value={positionRemarks}
                 onChange={(e) => setPositionRemarks(e.target.value)}
               />
@@ -419,6 +528,7 @@ export function EmployeeDetailPage() {
                       setShowPositionDialog(false)
                       toast.success(t("change_position.success"))
                     },
+                    onError: (err) => notifyApiError(err),
                   }
                 )
               }}
@@ -450,7 +560,7 @@ export function EmployeeDetailPage() {
                 onValueChange={(val) => setNewShiftId(val ?? "")}
               >
                 <SelectTrigger id="shift-select" className="mt-1 w-full">
-                  <SelectValue placeholder="Select shift schedule">
+                  <SelectValue placeholder={t("assign_shift.shift_placeholder")}>
                     {shiftsQuery.data?.items?.find((s) => s.id === newShiftId)
                       ? `${shiftsQuery.data.items.find((s) => s.id === newShiftId)!.shiftName} (${shiftsQuery.data.items.find((s) => s.id === newShiftId)!.startTime} - ${shiftsQuery.data.items.find((s) => s.id === newShiftId)!.endTime})`
                       : undefined}
@@ -484,13 +594,18 @@ export function EmployeeDetailPage() {
                 value={shiftEffectiveTo}
                 onChange={(e) => setShiftEffectiveTo(e.target.value)}
               />
+              {shiftDateOrderError && (
+                <p className="mt-1 text-xs text-destructive">
+                  {t("assign_shift.errors.effective_to_order")}
+                </p>
+              )}
             </div>
             <div>
               <Label htmlFor="shift-reason">{t("assign_shift.reason")}</Label>
               <Input
                 id="shift-reason"
                 className="mt-1"
-                placeholder="Optional notes or reason..."
+                placeholder={t("assign_shift.reason_placeholder")}
                 value={shiftReason}
                 onChange={(e) => setShiftReason(e.target.value)}
               />
@@ -505,8 +620,9 @@ export function EmployeeDetailPage() {
             </Button>
             <Button
               loading={assignShiftMutation.isPending}
-              disabled={!newShiftId || !shiftEffectiveFrom}
+              disabled={!newShiftId || !shiftEffectiveFrom || shiftDateOrderError}
               onClick={() => {
+                if (shiftDateOrderError) return
                 assignShiftMutation.mutate(
                   {
                     employeeId: id,
@@ -520,6 +636,7 @@ export function EmployeeDetailPage() {
                       setShowShiftDialog(false)
                       toast.success(t("assign_shift.success"))
                     },
+                    onError: (err) => notifyApiError(err),
                   }
                 )
               }}
@@ -529,6 +646,56 @@ export function EmployeeDetailPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Deactivate / Reactivate Account Dialogs */}
+      <ConfirmDialog
+        open={showDeactivateAccountDialog}
+        title={t("account.deactivate_title", { name })}
+        description={t("account.deactivate_description", { name })}
+        confirmLabel={t("account.deactivate_confirm")}
+        confirmVariant="destructive"
+        isPending={deactivateAccountMutation.isPending}
+        onOpenChange={(open) => {
+          if (!open) setShowDeactivateAccountDialog(false)
+        }}
+        onConfirm={() => {
+          if (!employee?.accountId) return
+          deactivateAccountMutation.mutate(employee.accountId, {
+            onSuccess: () => {
+              setShowDeactivateAccountDialog(false)
+              toast.success(t("account.deactivate_success"))
+            },
+            onError: (err) => {
+              setShowDeactivateAccountDialog(false)
+              notifyApiError(err)
+            },
+          })
+        }}
+      />
+
+      <ConfirmDialog
+        open={showReactivateAccountDialog}
+        title={t("account.reactivate_title", { name })}
+        description={t("account.reactivate_description", { name })}
+        confirmLabel={t("account.reactivate_confirm")}
+        isPending={reactivateAccountMutation.isPending}
+        onOpenChange={(open) => {
+          if (!open) setShowReactivateAccountDialog(false)
+        }}
+        onConfirm={() => {
+          if (!employee?.accountId) return
+          reactivateAccountMutation.mutate(employee.accountId, {
+            onSuccess: () => {
+              setShowReactivateAccountDialog(false)
+              toast.success(t("account.reactivate_success"))
+            },
+            onError: (err) => {
+              setShowReactivateAccountDialog(false)
+              notifyApiError(err)
+            },
+          })
+        }}
+      />
 
       {/* Delete Employee Confirm Dialog */}
       <ConfirmDialog
@@ -549,7 +716,10 @@ export function EmployeeDetailPage() {
               toast.success(t("delete.success"))
               void navigate("/employees")
             },
-            onError: () => setShowDeleteDialog(false),
+            onError: (err) => {
+              setShowDeleteDialog(false)
+              notifyApiError(err)
+            },
           })
         }}
       />

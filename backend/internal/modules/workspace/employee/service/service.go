@@ -21,6 +21,7 @@ type Service interface {
 	Create(ctx context.Context, orgID string, req request.CreateEmployeeRequest) (*response.EmployeeResponse, *apperrors.Error)
 	GetByID(ctx context.Context, orgID, id string) (*response.EmployeeResponse, *apperrors.Error)
 	List(ctx context.Context, orgID string, q request.ListEmployeesQuery) (*response.EmployeeListResponse, *apperrors.Error)
+	GetSummary(ctx context.Context, orgID, branchID string) (*response.EmployeeSummaryResponse, *apperrors.Error)
 	Update(ctx context.Context, orgID, id string, req request.UpdateEmployeeRequest) (*response.EmployeeResponse, *apperrors.Error)
 	Delete(ctx context.Context, orgID, id string) *apperrors.Error
 	GetPositionHistory(ctx context.Context, orgID, id string) ([]response.PositionHistoryResponse, *apperrors.Error)
@@ -168,6 +169,10 @@ func (s *service) Create(ctx context.Context, orgID string, req request.CreateEm
 
 	if len(validationIssues) > 0 {
 		return nil, apperrors.ValidationFailed(validationIssues)
+	}
+
+	if err := s.validateOrgReferences(ctx, orgID, req.BranchID, req.DepartmentID, req.PositionID, req.RoleID); err != nil {
+		return nil, err
 	}
 
 	// Check code uniqueness
@@ -454,7 +459,24 @@ func (s *service) Update(ctx context.Context, orgID, id string, req request.Upda
 		return nil, apperrors.ValidationFailed(validationIssues)
 	}
 
-	if err := s.repo.Update(ctx, emp, profile, req.RoleID); err != nil {
+	if err := s.validateOrgReferences(ctx, orgID, req.BranchID, req.DepartmentID, req.PositionID, req.RoleID); err != nil {
+		return nil, err
+	}
+
+	var fallbackHash string
+	if req.RoleID != nil && *req.RoleID != "" {
+		tempPass, passErr := generateTemporaryPassword()
+		if passErr != nil {
+			return nil, apperrors.Internal()
+		}
+		hash, hashErr := security.HashPassword(tempPass)
+		if hashErr != nil {
+			return nil, apperrors.Internal()
+		}
+		fallbackHash = hash
+	}
+
+	if err := s.repo.Update(ctx, emp, profile, req.RoleID, fallbackHash); err != nil {
 		return nil, apperrors.Internal()
 	}
 
@@ -516,6 +538,10 @@ func (s *service) ChangePosition(ctx context.Context, orgID, id string, req requ
 		})
 	}
 
+	if err := s.validateOrgReferences(ctx, orgID, nil, nil, &req.NewPositionID, nil); err != nil {
+		return nil, err
+	}
+
 	history := models.EmployeePositionHistory{
 		OrganizationID: orgID,
 		EmployeeID:     emp.ID,
@@ -530,7 +556,7 @@ func (s *service) ChangePosition(ctx context.Context, orgID, id string, req requ
 	}
 
 	emp.PositionID = &req.NewPositionID
-	if err := s.repo.Update(ctx, emp, nil, nil); err != nil {
+	if err := s.repo.Update(ctx, emp, nil, nil, ""); err != nil {
 		return nil, apperrors.Internal()
 	}
 
@@ -543,4 +569,69 @@ func (s *service) ChangePosition(ctx context.Context, orgID, id string, req requ
 	profile, _ := s.repo.GetProfile(ctx, orgID, id)
 	res := mapper.ToEmployeeResponse(updatedEmp, profile)
 	return &res, nil
+}
+
+func (s *service) GetSummary(ctx context.Context, orgID, branchID string) (*response.EmployeeSummaryResponse, *apperrors.Error) {
+	trimmedBranchID := strings.TrimSpace(branchID)
+	if trimmedBranchID != "" {
+		ok, err := s.repo.ValidateBranch(ctx, orgID, trimmedBranchID)
+		if err != nil {
+			return nil, apperrors.Internal()
+		}
+		if !ok {
+			return nil, apperrors.ValidationFailed([]apperrors.FieldIssue{
+				{Field: "branchId", Message: "Selected branch was not found in this organization or is inactive."},
+			})
+		}
+	}
+
+	res, err := s.repo.GetSummary(ctx, orgID, trimmedBranchID)
+	if err != nil {
+		return nil, apperrors.Internal()
+	}
+	return res, nil
+}
+
+func (s *service) validateOrgReferences(ctx context.Context, orgID string, branchID, departmentID, positionID, roleID *string) *apperrors.Error {
+	var issues []apperrors.FieldIssue
+	if branchID != nil && strings.TrimSpace(*branchID) != "" {
+		ok, err := s.repo.ValidateBranch(ctx, orgID, strings.TrimSpace(*branchID))
+		if err != nil {
+			return apperrors.Internal()
+		}
+		if !ok {
+			issues = append(issues, apperrors.FieldIssue{Field: "branchId", Message: "Selected branch was not found in this organization or is inactive."})
+		}
+	}
+	if departmentID != nil && strings.TrimSpace(*departmentID) != "" {
+		ok, err := s.repo.ValidateDepartment(ctx, orgID, strings.TrimSpace(*departmentID))
+		if err != nil {
+			return apperrors.Internal()
+		}
+		if !ok {
+			issues = append(issues, apperrors.FieldIssue{Field: "departmentId", Message: "Selected department was not found in this organization or is inactive."})
+		}
+	}
+	if positionID != nil && strings.TrimSpace(*positionID) != "" {
+		ok, err := s.repo.ValidatePosition(ctx, orgID, strings.TrimSpace(*positionID))
+		if err != nil {
+			return apperrors.Internal()
+		}
+		if !ok {
+			issues = append(issues, apperrors.FieldIssue{Field: "positionId", Message: "Selected position was not found in this organization or is inactive."})
+		}
+	}
+	if roleID != nil && strings.TrimSpace(*roleID) != "" {
+		ok, err := s.repo.ValidateRole(ctx, orgID, strings.TrimSpace(*roleID))
+		if err != nil {
+			return apperrors.Internal()
+		}
+		if !ok {
+			issues = append(issues, apperrors.FieldIssue{Field: "roleId", Message: "Selected role is not available in this organization."})
+		}
+	}
+	if len(issues) > 0 {
+		return apperrors.ValidationFailed(issues)
+	}
+	return nil
 }

@@ -27,6 +27,10 @@ export const HomePage = pageLoader(
   () => import("@/features/home/pages/home-page"),
   "HomePage"
 )
+export const BranchListPage = pageLoader(
+  () => import("@/features/branches/pages/branch-list-page"),
+  "BranchListPage"
+)
 export const BranchCreatePage = pageLoader(
   () => import("@/features/branches/pages/branch-create-page"),
   "BranchCreatePage"
@@ -167,4 +171,24 @@ export const HolidayEditPage = pageLoader(
 export const AttendanceListPage = pageLoader(
   () => import("@/features/attendance/pages/attendance-list-page"),
   "AttendanceListPage"
+)
+
+export const AttendanceImportPage = pageLoader(
+  () => import("@/features/attendance-imports/pages/attendance-import-page"),
+  "AttendanceImportPage"
+)
+
+export const AuditLogListPage = pageLoader(
+  () => import("@/features/audit-logs/pages/audit-log-list-page"),
+  "AuditLogListPage"
+)
+
+export const LeaveListPage = pageLoader(
+  () => import("@/features/leave/pages/leave-list-page"),
+  "LeaveListPage"
+)
+
+export const OvertimeListPage = pageLoader(
+  () => import("@/features/overtime/pages/overtime-list-page"),
+  "OvertimeListPage"
 )

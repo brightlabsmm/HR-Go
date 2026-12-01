@@ -3,13 +3,17 @@ import {
   Building2Icon,
   CalendarCheckIcon,
   CalendarDaysIcon,
+  CalendarOffIcon,
   ClockIcon,
   ContactRoundIcon,
+  FileSpreadsheetIcon,
   GitBranchIcon,
+  HistoryIcon,
+  LayoutDashboardIcon,
   NetworkIcon,
   ShieldIcon,
+  TimerIcon,
   UserRoundIcon,
-  UsersIcon,
 } from "lucide-react"
 
 import type { PortalNavItem } from "@/portals/types"
@@ -18,6 +22,12 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
   {
     to: "/",
     end: true,
+    labelKey: "nav.dashboard",
+    groupKey: "nav_groups.overview",
+    icon: LayoutDashboardIcon,
+  },
+  {
+    to: "/branches",
     labelKey: "nav.branches",
     groupKey: "nav_groups.structure",
     icon: GitBranchIcon,
@@ -82,6 +92,14 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
     ],
   },
   {
+    to: "/attendance/imports",
+    labelKey: "nav.attendance_imports",
+    groupKey: "nav_groups.attendance",
+    icon: FileSpreadsheetIcon,
+    matchPrefix: "/attendance/imports",
+    permissions: ["org.attendance.read", "org.attendance.create"],
+  },
+  {
     to: "/shifts",
     labelKey: "nav.shifts",
     groupKey: "nav_groups.attendance",
@@ -109,12 +127,20 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
     ],
   },
   {
-    to: "/users",
-    labelKey: "nav.users",
-    groupKey: "nav_groups.people",
-    icon: UsersIcon,
-    matchPrefix: "/users",
-    permissions: ["org.user.read", "org.role.read", "org.role.assign"],
+    to: "/leave",
+    labelKey: "nav.leave",
+    groupKey: "nav_groups.attendance",
+    icon: CalendarOffIcon,
+    matchPrefix: "/leave",
+    permissions: ["org.leave.read", "org.leave.approve", "org.leave.manage"],
+  },
+  {
+    to: "/overtime",
+    labelKey: "nav.overtime",
+    groupKey: "nav_groups.attendance",
+    icon: TimerIcon,
+    matchPrefix: "/overtime",
+    permissions: ["org.overtime.read", "org.overtime.approve", "org.overtime.manage"],
   },
   {
     to: "/roles",
@@ -123,6 +149,14 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
     icon: ShieldIcon,
     matchPrefix: "/roles",
     permissions: ["org.role.read", "org.role.assign"],
+  },
+  {
+    to: "/audit-logs",
+    labelKey: "nav.audit_logs",
+    groupKey: "nav_groups.organization",
+    icon: HistoryIcon,
+    matchPrefix: "/audit-logs",
+    permissions: ["org.audit.read"],
   },
   {
     to: "/settings",
