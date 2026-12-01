@@ -92,7 +92,7 @@ export function AppLayout() {
           ref={mainRef}
           className="min-h-0 flex-1 overflow-auto px-4 py-10 pb-14 md:px-12"
         >
-          <div className="w-full md:h-full">
+          <div className="w-full md:h-full bg-card">
             <motion.div
               key={location.pathname}
               className="md:h-full"

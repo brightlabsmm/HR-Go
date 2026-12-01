@@ -12,6 +12,8 @@ import (
 	"hrgo/backend/internal/modules/workspace/employee/models"
 	"hrgo/backend/internal/modules/workspace/employee/request"
 	"hrgo/backend/internal/modules/workspace/employee/response"
+	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/sorting"
 )
 
 type Repository interface {
@@ -199,6 +201,30 @@ func (r *repository) List(ctx context.Context, orgID string, q request.ListEmplo
 		query = query.Where("(LOWER(e.employee_code) LIKE ? OR LOWER(e.first_name) LIKE ? OR LOWER(e.last_name) LIKE ? OR LOWER(e.email) LIKE ?)", search, search, search, search)
 	}
 
+	employeeFilterCols := map[string]string{
+		"name":              "TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, ''))",
+		"code":              "e.employee_code",
+		"employeecode":      "e.employee_code",
+		"employee_code":     "e.employee_code",
+		"email":             "e.email",
+		"branchid":          "e.branch_id",
+		"branch_id":         "e.branch_id",
+		"departmentid":      "e.department_id",
+		"department_id":     "e.department_id",
+		"positionid":        "e.position_id",
+		"position_id":       "e.position_id",
+		"roleid":            "r.role_id",
+		"role_id":           "r.role_id",
+		"status":            "e.employment_status",
+		"employmentstatus":  "e.employment_status",
+		"employment_status": "e.employment_status",
+		"dateofjoining":     "e.date_of_joining",
+		"date_of_joining":   "e.date_of_joining",
+		"createdat":         "e.created_at",
+		"created_at":        "e.created_at",
+	}
+	query = filtering.Apply(query, q.Filter, filtering.Options{Allowed: employeeFilterCols})
+
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err
@@ -215,7 +241,32 @@ func (r *repository) List(ctx context.Context, orgID string, q request.ListEmplo
 	offset := (page - 1) * pageSize
 
 	var items []models.Employee
-	if err := query.Order("e.created_at DESC").Offset(offset).Limit(pageSize).Scan(&items).Error; err != nil {
+	if err := sorting.Apply(query, q.SortBy, q.Orders(), sorting.Options{
+		Allowed: map[string]string{
+			"name":              "LOWER(TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, '')))",
+			"code":              "e.employee_code",
+			"employeecode":      "e.employee_code",
+			"employee_code":     "e.employee_code",
+			"branch":            "b.name",
+			"branchname":        "b.name",
+			"department":        "d.name",
+			"departmentname":    "d.name",
+			"position":          "p.name",
+			"positiontitle":     "p.name",
+			"role":              "r.role_name",
+			"rolename":          "r.role_name",
+			"status":            "e.employment_status",
+			"employmentstatus":  "e.employment_status",
+			"employment_status": "e.employment_status",
+			"dateofjoining":     "e.date_of_joining",
+			"date_of_joining":   "e.date_of_joining",
+			"joined":            "e.date_of_joining",
+			"createdat":         "e.created_at",
+			"created_at":        "e.created_at",
+		},
+		Default:      "e.created_at DESC",
+		DefaultOrder: "DESC",
+	}).Offset(offset).Limit(pageSize).Scan(&items).Error; err != nil {
 		return nil, 0, err
 	}
 
