@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -9,18 +10,20 @@ import (
 
 	"hrgo/backend/internal/modules/workspace/leave/models"
 	"hrgo/backend/internal/modules/workspace/leave/request"
+	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/sorting"
 )
 
 type Repository interface {
 	ValidateEmployee(ctx context.Context, orgID, employeeID string) (bool, error)
-	ListLeaveTypes(ctx context.Context, orgID string, activeOnly bool) ([]models.LeaveType, error)
+	ListLeaveTypes(ctx context.Context, orgID string, q request.ListLeaveTypesQuery, activeOnly bool) ([]models.LeaveType, int64, error)
 	FindLeaveTypeByID(ctx context.Context, orgID, id string) (*models.LeaveType, error)
 	FindLeaveRuleByType(ctx context.Context, leaveTypeID string) (*models.LeaveRule, error)
 	CreateLeaveTypeWithRule(ctx context.Context, lt *models.LeaveType, rule *models.LeaveRule) error
 	UpdateLeaveType(ctx context.Context, lt *models.LeaveType) error
 
 	EnsureEmployeeBalancesForYear(ctx context.Context, orgID, employeeID string, year int) error
-	ListBalances(ctx context.Context, orgID string, q request.ListLeaveBalancesQuery) ([]models.LeaveBalance, error)
+	ListBalances(ctx context.Context, orgID string, q request.ListLeaveBalancesQuery) ([]models.LeaveBalance, int64, error)
 	FindBalance(ctx context.Context, orgID, employeeID, leaveTypeID string, year int) (*models.LeaveBalance, error)
 	ApplyBalanceAdjustment(ctx context.Context, orgID, employeeID, leaveTypeID string, year int, days float64, reason string, actorID *string) (*models.LeaveBalance, error)
 
@@ -48,14 +51,54 @@ func (r *repo) ValidateEmployee(ctx context.Context, orgID, employeeID string) (
 	return count > 0, err
 }
 
-func (r *repo) ListLeaveTypes(ctx context.Context, orgID string, activeOnly bool) ([]models.LeaveType, error) {
-	tx := r.db.WithContext(ctx).Where("organization_id = ? AND deleted_at IS NULL", orgID)
+func (r *repo) ListLeaveTypes(ctx context.Context, orgID string, q request.ListLeaveTypesQuery, activeOnly bool) ([]models.LeaveType, int64, error) {
+	tx := r.db.WithContext(ctx).Model(&models.LeaveType{}).Where("organization_id = ? AND deleted_at IS NULL", orgID)
 	if activeOnly {
 		tx = tx.Where("status = 'ACTIVE'")
+	} else if status := strings.TrimSpace(q.Status); status != "" {
+		tx = tx.Where("LOWER(status) = LOWER(?)", status)
 	}
+	if q.IsPaid != nil {
+		tx = tx.Where("is_paid = ?", *q.IsPaid)
+	}
+	if term := strings.TrimSpace(q.Q); term != "" {
+		like := "%" + strings.ToLower(term) + "%"
+		tx = tx.Where("(LOWER(code) LIKE ? OR LOWER(name) LIKE ?)", like, like)
+	}
+
+	typeCols := map[string]string{
+		"code":            "code",
+		"name":            "name",
+		"ispaid":          "is_paid",
+		"is_paid":         "is_paid",
+		"requiresbalance": "requires_balance",
+		"annualallowance": "annual_allowance",
+		"status":          "status",
+		"createdat":       "created_at",
+		"created_at":      "created_at",
+	}
+	tx = filtering.Apply(tx, q.Filter, filtering.Options{Allowed: typeCols})
+
+	var total int64
+	if err := tx.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	page := q.Page
+	if page <= 0 {
+		page = 1
+	}
+	pageSize := q.PageSize
+	if pageSize <= 0 || pageSize > 100 {
+		pageSize = 20
+	}
+
 	var items []models.LeaveType
-	err := tx.Order("name ASC").Find(&items).Error
-	return items, err
+	err := sorting.Apply(tx, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      typeCols,
+		Default:      "name ASC",
+		DefaultOrder: "ASC",
+	}).Offset((page - 1) * pageSize).Limit(pageSize).Find(&items).Error
+	return items, total, err
 }
 
 func (r *repo) FindLeaveTypeByID(ctx context.Context, orgID, id string) (*models.LeaveType, error) {
@@ -127,7 +170,7 @@ func (r *repo) EnsureEmployeeBalancesForYear(ctx context.Context, orgID, employe
 	return nil
 }
 
-func (r *repo) ListBalances(ctx context.Context, orgID string, q request.ListLeaveBalancesQuery) ([]models.LeaveBalance, error) {
+func (r *repo) ListBalances(ctx context.Context, orgID string, q request.ListLeaveBalancesQuery) ([]models.LeaveBalance, int64, error) {
 	tx := r.db.WithContext(ctx).
 		Table("leave_balances lb").
 		Select(`lb.*,
@@ -143,13 +186,61 @@ func (r *repo) ListBalances(ctx context.Context, orgID string, q request.ListLea
 	if q.EmployeeID != "" {
 		tx = tx.Where("lb.employee_id = ?", q.EmployeeID)
 	}
+	if q.LeaveTypeID != "" {
+		tx = tx.Where("lb.leave_type_id = ?", q.LeaveTypeID)
+	}
 	if q.Year > 0 {
 		tx = tx.Where("lb.balance_year = ?", q.Year)
 	}
+	if term := strings.TrimSpace(q.Q); term != "" {
+		like := "%" + strings.ToLower(term) + "%"
+		tx = tx.Where(
+			"(LOWER(e.employee_code) LIKE ? OR LOWER(TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, ''))) LIKE ? OR LOWER(lt.name) LIKE ? OR LOWER(lt.code) LIKE ?)",
+			like, like, like, like,
+		)
+	}
+
+	balanceCols := map[string]string{
+		"employeeid":    "lb.employee_id",
+		"employee_id":   "lb.employee_id",
+		"employeecode":  "e.employee_code",
+		"employeename":  "TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, ''))",
+		"leavetypeid":   "lb.leave_type_id",
+		"leave_type_id": "lb.leave_type_id",
+		"leavetypecode": "lt.code",
+		"leavetypename": "lt.name",
+		"year":          "lb.balance_year",
+		"balanceyear":   "lb.balance_year",
+		"balance_year":  "lb.balance_year",
+		"allocateddays": "lb.allocated_days",
+		"useddays":      "lb.used_days",
+		"pendingdays":   "lb.pending_days",
+		"remainingdays": "lb.remaining_days",
+		"createdat":     "lb.created_at",
+	}
+	tx = filtering.Apply(tx, q.Filter, filtering.Options{Allowed: balanceCols})
+
+	var total int64
+	if err := tx.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	page := q.Page
+	if page <= 0 {
+		page = 1
+	}
+	pageSize := q.PageSize
+	if pageSize <= 0 || pageSize > 100 {
+		pageSize = 20
+	}
 
 	var items []models.LeaveBalance
-	err := tx.Order("lt.name ASC").Scan(&items).Error
-	return items, err
+	err := sorting.Apply(tx, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      balanceCols,
+		Default:      "lt.name ASC",
+		DefaultOrder: "ASC",
+	}).Offset((page - 1) * pageSize).Limit(pageSize).Scan(&items).Error
+	return items, total, err
 }
 
 func (r *repo) FindBalance(ctx context.Context, orgID, employeeID, leaveTypeID string, year int) (*models.LeaveBalance, error) {
@@ -214,11 +305,48 @@ func (r *repo) ListRequests(ctx context.Context, orgID string, q request.ListLea
 		Where("lr.organization_id = ?", orgID)
 
 	if q.Status != "" {
-		tx = tx.Where("lr.request_status = ?", q.Status)
+		tx = tx.Where("LOWER(lr.request_status) = LOWER(?)", q.Status)
 	}
 	if q.EmployeeID != "" {
 		tx = tx.Where("lr.employee_id = ?", q.EmployeeID)
 	}
+	if q.LeaveTypeID != "" {
+		tx = tx.Where("lr.leave_type_id = ?", q.LeaveTypeID)
+	}
+	if q.From != "" {
+		tx = tx.Where("lr.end_date >= ?", q.From)
+	}
+	if q.To != "" {
+		tx = tx.Where("lr.start_date <= ?", q.To)
+	}
+	if term := strings.TrimSpace(q.Q); term != "" {
+		like := "%" + strings.ToLower(term) + "%"
+		tx = tx.Where(
+			"(LOWER(e.employee_code) LIKE ? OR LOWER(TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, ''))) LIKE ? OR LOWER(lt.name) LIKE ? OR LOWER(lr.reason) LIKE ?)",
+			like, like, like, like,
+		)
+	}
+
+	reqCols := map[string]string{
+		"employeeid":    "lr.employee_id",
+		"employee_id":   "lr.employee_id",
+		"employeecode":  "e.employee_code",
+		"employeename":  "TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, ''))",
+		"leavetypeid":   "lr.leave_type_id",
+		"leave_type_id": "lr.leave_type_id",
+		"leavetypecode": "lt.code",
+		"leavetypename": "lt.name",
+		"startdate":     "lr.start_date",
+		"start_date":    "lr.start_date",
+		"enddate":       "lr.end_date",
+		"end_date":      "lr.end_date",
+		"requesteddays": "lr.requested_days",
+		"status":        "lr.request_status",
+		"requeststatus": "lr.request_status",
+		"createdat":     "lr.created_at",
+		"created_at":    "lr.created_at",
+	}
+	tx = filtering.Apply(tx, q.Filter, filtering.Options{Allowed: reqCols})
 
 	var total int64
 	if err := tx.Count(&total).Error; err != nil {
@@ -230,12 +358,16 @@ func (r *repo) ListRequests(ctx context.Context, orgID string, q request.ListLea
 		page = 1
 	}
 	pageSize := q.PageSize
-	if pageSize <= 0 {
+	if pageSize <= 0 || pageSize > 100 {
 		pageSize = 20
 	}
 
 	var items []models.LeaveRequest
-	err := tx.Order("lr.created_at DESC").Offset((page - 1) * pageSize).Limit(pageSize).Scan(&items).Error
+	err := sorting.Apply(tx, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      reqCols,
+		Default:      "lr.created_at DESC",
+		DefaultOrder: "DESC",
+	}).Offset((page - 1) * pageSize).Limit(pageSize).Scan(&items).Error
 	return items, total, err
 }
 

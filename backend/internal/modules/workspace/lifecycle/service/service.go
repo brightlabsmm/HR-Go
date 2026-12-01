@@ -17,20 +17,20 @@ import (
 )
 
 type Service interface {
-	ListContracts(ctx context.Context, orgID, employeeID string) ([]response.ContractResponse, *apperrors.Error)
+	ListContracts(ctx context.Context, orgID, employeeID string, q request.ListContractsQuery) ([]response.ContractResponse, int64, *apperrors.Error)
 	CreateContract(ctx context.Context, orgID, employeeID string, req request.CreateContractRequest, auditCtx audit.RecordInput) (*response.ContractResponse, *apperrors.Error)
 	UpdateContract(ctx context.Context, orgID, employeeID, contractID string, req request.UpdateContractRequest, auditCtx audit.RecordInput) (*response.ContractResponse, *apperrors.Error)
 	DeleteContract(ctx context.Context, orgID, employeeID, contractID string, auditCtx audit.RecordInput) *apperrors.Error
 
-	ListDocuments(ctx context.Context, orgID, employeeID string) ([]response.DocumentResponse, *apperrors.Error)
+	ListDocuments(ctx context.Context, orgID, employeeID string, q request.ListDocumentsQuery) ([]response.DocumentResponse, int64, *apperrors.Error)
 	CreateDocument(ctx context.Context, orgID, employeeID string, req request.CreateDocumentRequest, auditCtx audit.RecordInput) (*response.DocumentResponse, *apperrors.Error)
 	DeleteDocument(ctx context.Context, orgID, employeeID, documentID string, auditCtx audit.RecordInput) *apperrors.Error
 
-	ListServiceYears(ctx context.Context, orgID, employeeID string) ([]response.ServiceYearResponse, *apperrors.Error)
+	ListServiceYears(ctx context.Context, orgID, employeeID string, q request.ListServiceYearsQuery) ([]response.ServiceYearResponse, int64, *apperrors.Error)
 	RecalculateServiceYear(ctx context.Context, orgID, employeeID string, req request.RecalculateServiceYearRequest, auditCtx audit.RecordInput) (*response.ServiceYearResponse, *apperrors.Error)
 
-	ListExitRecords(ctx context.Context, orgID, employeeID string) ([]response.ExitRecordResponse, *apperrors.Error)
-	ListHistories(ctx context.Context, orgID, employeeID string) ([]response.EmployeeHistoryResponse, *apperrors.Error)
+	ListExitRecords(ctx context.Context, orgID, employeeID string, q request.ListExitRecordsQuery) ([]response.ExitRecordResponse, int64, *apperrors.Error)
+	ListHistories(ctx context.Context, orgID, employeeID string, q request.ListHistoriesQuery) ([]response.EmployeeHistoryResponse, int64, *apperrors.Error)
 	RecordExit(ctx context.Context, orgID, employeeID, actorAccountID string, req request.RecordExitRequest, auditCtx audit.RecordInput) (*response.ExitRecordResponse, *apperrors.Error)
 }
 
@@ -54,19 +54,19 @@ func (s *svc) ensureEmployee(ctx context.Context, orgID, employeeID string) *app
 	return nil
 }
 
-func (s *svc) ListContracts(ctx context.Context, orgID, employeeID string) ([]response.ContractResponse, *apperrors.Error) {
+func (s *svc) ListContracts(ctx context.Context, orgID, employeeID string, q request.ListContractsQuery) ([]response.ContractResponse, int64, *apperrors.Error) {
 	if appErr := s.ensureEmployee(ctx, orgID, employeeID); appErr != nil {
-		return nil, appErr
+		return nil, 0, appErr
 	}
-	rows, err := s.repo.ListContracts(ctx, orgID, employeeID)
+	rows, total, err := s.repo.ListContracts(ctx, orgID, employeeID, q)
 	if err != nil {
-		return nil, apperrors.Internal()
+		return nil, 0, apperrors.Internal()
 	}
 	out := make([]response.ContractResponse, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, toContractResp(r))
 	}
-	return out, nil
+	return out, total, nil
 }
 
 func (s *svc) CreateContract(ctx context.Context, orgID, employeeID string, req request.CreateContractRequest, auditCtx audit.RecordInput) (*response.ContractResponse, *apperrors.Error) {
@@ -177,19 +177,19 @@ func (s *svc) DeleteContract(ctx context.Context, orgID, employeeID, contractID 
 	return nil
 }
 
-func (s *svc) ListDocuments(ctx context.Context, orgID, employeeID string) ([]response.DocumentResponse, *apperrors.Error) {
+func (s *svc) ListDocuments(ctx context.Context, orgID, employeeID string, q request.ListDocumentsQuery) ([]response.DocumentResponse, int64, *apperrors.Error) {
 	if appErr := s.ensureEmployee(ctx, orgID, employeeID); appErr != nil {
-		return nil, appErr
+		return nil, 0, appErr
 	}
-	rows, err := s.repo.ListDocuments(ctx, orgID, employeeID)
+	rows, total, err := s.repo.ListDocuments(ctx, orgID, employeeID, q)
 	if err != nil {
-		return nil, apperrors.Internal()
+		return nil, 0, apperrors.Internal()
 	}
 	out := make([]response.DocumentResponse, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, toDocResp(r))
 	}
-	return out, nil
+	return out, total, nil
 }
 
 func (s *svc) CreateDocument(ctx context.Context, orgID, employeeID string, req request.CreateDocumentRequest, auditCtx audit.RecordInput) (*response.DocumentResponse, *apperrors.Error) {
@@ -236,19 +236,19 @@ func (s *svc) DeleteDocument(ctx context.Context, orgID, employeeID, documentID 
 	return nil
 }
 
-func (s *svc) ListServiceYears(ctx context.Context, orgID, employeeID string) ([]response.ServiceYearResponse, *apperrors.Error) {
+func (s *svc) ListServiceYears(ctx context.Context, orgID, employeeID string, q request.ListServiceYearsQuery) ([]response.ServiceYearResponse, int64, *apperrors.Error) {
 	if appErr := s.ensureEmployee(ctx, orgID, employeeID); appErr != nil {
-		return nil, appErr
+		return nil, 0, appErr
 	}
-	rows, err := s.repo.ListServiceYears(ctx, orgID, employeeID)
+	rows, total, err := s.repo.ListServiceYears(ctx, orgID, employeeID, q)
 	if err != nil {
-		return nil, apperrors.Internal()
+		return nil, 0, apperrors.Internal()
 	}
 	out := make([]response.ServiceYearResponse, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, toServiceYearResp(r))
 	}
-	return out, nil
+	return out, total, nil
 }
 
 func (s *svc) RecalculateServiceYear(ctx context.Context, orgID, employeeID string, req request.RecalculateServiceYearRequest, auditCtx audit.RecordInput) (*response.ServiceYearResponse, *apperrors.Error) {
@@ -302,28 +302,28 @@ func (s *svc) RecalculateServiceYear(ctx context.Context, orgID, employeeID stri
 	return &res, nil
 }
 
-func (s *svc) ListExitRecords(ctx context.Context, orgID, employeeID string) ([]response.ExitRecordResponse, *apperrors.Error) {
+func (s *svc) ListExitRecords(ctx context.Context, orgID, employeeID string, q request.ListExitRecordsQuery) ([]response.ExitRecordResponse, int64, *apperrors.Error) {
 	if appErr := s.ensureEmployee(ctx, orgID, employeeID); appErr != nil {
-		return nil, appErr
+		return nil, 0, appErr
 	}
-	rows, err := s.repo.ListExitRecords(ctx, orgID, employeeID)
+	rows, total, err := s.repo.ListExitRecords(ctx, orgID, employeeID, q)
 	if err != nil {
-		return nil, apperrors.Internal()
+		return nil, 0, apperrors.Internal()
 	}
 	out := make([]response.ExitRecordResponse, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, toExitResp(r))
 	}
-	return out, nil
+	return out, total, nil
 }
 
-func (s *svc) ListHistories(ctx context.Context, orgID, employeeID string) ([]response.EmployeeHistoryResponse, *apperrors.Error) {
+func (s *svc) ListHistories(ctx context.Context, orgID, employeeID string, q request.ListHistoriesQuery) ([]response.EmployeeHistoryResponse, int64, *apperrors.Error) {
 	if appErr := s.ensureEmployee(ctx, orgID, employeeID); appErr != nil {
-		return nil, appErr
+		return nil, 0, appErr
 	}
-	rows, err := s.repo.ListHistories(ctx, orgID, employeeID)
+	rows, total, err := s.repo.ListHistories(ctx, orgID, employeeID, q)
 	if err != nil {
-		return nil, apperrors.Internal()
+		return nil, 0, apperrors.Internal()
 	}
 	out := make([]response.EmployeeHistoryResponse, 0, len(rows))
 	for _, r := range rows {
@@ -339,7 +339,7 @@ func (s *svc) ListHistories(ctx context.Context, orgID, employeeID string) ([]re
 			CreatedByAccountID: r.CreatedByAccountID,
 		})
 	}
-	return out, nil
+	return out, total, nil
 }
 
 func (s *svc) RecordExit(ctx context.Context, orgID, employeeID, actorAccountID string, req request.RecordExitRequest, auditCtx audit.RecordInput) (*response.ExitRecordResponse, *apperrors.Error) {

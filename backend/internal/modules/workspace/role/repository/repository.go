@@ -85,10 +85,27 @@ func (r *repository) ListPermissions(ctx context.Context, q request.ListPermissi
 	if q.Grouping != "" {
 		db = db.Where("grouping = ?", q.Grouping)
 	}
-	if q.Search != "" {
-		like := "%" + q.Search + "%"
+	term := q.Search
+	if term == "" {
+		term = q.Q
+	}
+	if term != "" {
+		like := "%" + term + "%"
 		db = db.Where("code ILIKE ? OR description ILIKE ?", like, like)
 	}
+
+	permCols := map[string]string{
+		"code":        "code",
+		"scope":       "scope",
+		"grouping":    "grouping",
+		"resource":    "resource",
+		"action":      "action",
+		"description": "description",
+		"createdat":   "created_at",
+		"created_at":  "created_at",
+	}
+	db = filtering.Apply(db, q.Filter, filtering.Options{Allowed: permCols})
+
 	var total int64
 	if err := db.Count(&total).Error; err != nil {
 		return nil, 0, err
@@ -103,7 +120,11 @@ func (r *repository) ListPermissions(ctx context.Context, q request.ListPermissi
 	}
 	offset := (page - 1) * pageSize
 	var perms []models.Permission
-	err := db.Order("grouping ASC, resource ASC, action ASC").
+	err := sorting.Apply(db, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      permCols,
+		Default:      "grouping ASC, resource ASC, action ASC",
+		DefaultOrder: "ASC",
+	}).
 		Limit(pageSize).
 		Offset(offset).
 		Find(&perms).Error

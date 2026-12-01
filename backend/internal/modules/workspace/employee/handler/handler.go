@@ -142,13 +142,19 @@ func (h *Handler) GetPositionHistory(c *gin.Context) {
 	}
 
 	id := c.Param("id")
-	res, appErr := h.svc.GetPositionHistory(c.Request.Context(), claims.OrganizationID, id)
+	var q request.ListPositionHistoryQuery
+	if err := c.ShouldBindQuery(&q); err != nil {
+		responses.Fail(c, apperrors.BadRequest("Invalid query parameters."))
+		return
+	}
+
+	items, page, pageSize, total, appErr := h.svc.GetPositionHistory(c.Request.Context(), claims.OrganizationID, id, q)
 	if appErr != nil {
 		responses.Fail(c, appErr)
 		return
 	}
 
-	responses.OK(c, res)
+	responses.Page(c, items, page, pageSize, total)
 }
 
 func (h *Handler) ChangePosition(c *gin.Context) {

@@ -10,6 +10,8 @@ import (
 
 	"hrgo/backend/internal/modules/workspace/shift/models"
 	"hrgo/backend/internal/modules/workspace/shift/request"
+	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/sorting"
 )
 
 type Repository interface {
@@ -26,8 +28,8 @@ type Repository interface {
 	FindAssignmentByID(ctx context.Context, orgID, id string) (*models.EmployeeShiftAssignment, error)
 	FindCurrentAssignmentByEmployee(ctx context.Context, orgID, employeeID string, date time.Time) (*models.EmployeeShiftAssignment, error)
 	ListAssignments(ctx context.Context, orgID string, q request.ListAssignmentsQuery) ([]models.EmployeeShiftAssignment, int64, error)
-	ListEmployeeAssignments(ctx context.Context, orgID, employeeID string) ([]models.EmployeeShiftAssignment, error)
-	ListAssignmentHistory(ctx context.Context, orgID, employeeID string) ([]models.EmployeeShiftAssignmentHistory, error)
+	ListEmployeeAssignments(ctx context.Context, orgID, employeeID string, q request.ListAssignmentsQuery) ([]models.EmployeeShiftAssignment, int64, error)
+	ListAssignmentHistory(ctx context.Context, orgID, employeeID string, q request.ListAssignmentHistoryQuery) ([]models.EmployeeShiftAssignmentHistory, int64, error)
 }
 
 type repository struct {
@@ -75,6 +77,27 @@ func (r *repository) ListShifts(ctx context.Context, orgID string, q request.Lis
 		query = query.Where("LOWER(s.shift_name) LIKE ?", search)
 	}
 
+	shiftCols := map[string]string{
+		"name":          "s.shift_name",
+		"shiftname":     "s.shift_name",
+		"shift_name":    "s.shift_name",
+		"branchid":      "s.branch_id",
+		"branch_id":     "s.branch_id",
+		"branchname":    "b.name",
+		"starttime":     "s.start_time",
+		"start_time":    "s.start_time",
+		"endtime":       "s.end_time",
+		"end_time":      "s.end_time",
+		"breakminutes":  "s.break_minutes",
+		"break_minutes": "s.break_minutes",
+		"status":        "s.status",
+		"isdefault":     "s.is_default",
+		"is_default":    "s.is_default",
+		"createdat":     "s.created_at",
+		"created_at":    "s.created_at",
+	}
+	query = filtering.Apply(query, q.Filter, filtering.Options{Allowed: shiftCols})
+
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err
@@ -91,7 +114,11 @@ func (r *repository) ListShifts(ctx context.Context, orgID string, q request.Lis
 	offset := (page - 1) * pageSize
 
 	var items []models.Shift
-	if err := query.Order("s.is_default DESC, s.shift_name ASC").Offset(offset).Limit(pageSize).Scan(&items).Error; err != nil {
+	if err := sorting.Apply(query, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      shiftCols,
+		Default:      "s.is_default DESC, s.shift_name ASC",
+		DefaultOrder: "ASC",
+	}).Offset(offset).Limit(pageSize).Scan(&items).Error; err != nil {
 		return nil, 0, err
 	}
 
@@ -234,6 +261,34 @@ func (r *repository) ListAssignments(ctx context.Context, orgID string, q reques
 	if q.Status != "" {
 		query = query.Where("LOWER(a.status) = LOWER(?)", q.Status)
 	}
+	if term := strings.TrimSpace(q.Q); term != "" {
+		like := "%" + strings.ToLower(term) + "%"
+		query = query.Where(
+			"(LOWER(e.employee_code) LIKE ? OR LOWER(TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, ''))) LIKE ? OR LOWER(s.shift_name) LIKE ?)",
+			like, like, like,
+		)
+	}
+
+	assignCols := map[string]string{
+		"employeeid":     "a.employee_id",
+		"employee_id":    "a.employee_id",
+		"employeecode":   "e.employee_code",
+		"employee_code":  "e.employee_code",
+		"employeename":   "TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, ''))",
+		"employee_name":  "TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, ''))",
+		"shiftid":        "a.shift_id",
+		"shift_id":       "a.shift_id",
+		"shiftname":      "s.shift_name",
+		"shift_name":     "s.shift_name",
+		"effectivefrom":  "a.effective_from",
+		"effective_from": "a.effective_from",
+		"effectiveto":    "a.effective_to",
+		"effective_to":   "a.effective_to",
+		"status":         "a.status",
+		"createdat":      "a.created_at",
+		"created_at":     "a.created_at",
+	}
+	query = filtering.Apply(query, q.Filter, filtering.Options{Allowed: assignCols})
 
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
@@ -251,33 +306,77 @@ func (r *repository) ListAssignments(ctx context.Context, orgID string, q reques
 	offset := (page - 1) * pageSize
 
 	var items []models.EmployeeShiftAssignment
-	if err := query.Order("a.effective_from DESC, a.created_at DESC").Offset(offset).Limit(pageSize).Scan(&items).Error; err != nil {
+	if err := sorting.Apply(query, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      assignCols,
+		Default:      "a.effective_from DESC, a.created_at DESC",
+		DefaultOrder: "DESC",
+	}).Offset(offset).Limit(pageSize).Scan(&items).Error; err != nil {
 		return nil, 0, err
 	}
 
 	return items, total, nil
 }
 
-func (r *repository) ListEmployeeAssignments(ctx context.Context, orgID, employeeID string) ([]models.EmployeeShiftAssignment, error) {
-	var items []models.EmployeeShiftAssignment
-	err := r.db.WithContext(ctx).Table("employee_shift_assignments a").
-		Select("a.*, e.employee_code, (e.first_name || ' ' || e.last_name) as employee_name, s.shift_name, s.start_time, s.end_time").
-		Joins("JOIN employee_identities e ON e.id = a.employee_id").
-		Joins("JOIN shifts s ON s.id = a.shift_id").
-		Where("a.organization_id = ? AND a.employee_id = ? AND a.deleted_at IS NULL", orgID, employeeID).
-		Order("a.effective_from DESC").
-		Scan(&items).Error
-	return items, err
+func (r *repository) ListEmployeeAssignments(ctx context.Context, orgID, employeeID string, q request.ListAssignmentsQuery) ([]models.EmployeeShiftAssignment, int64, error) {
+	q.EmployeeID = employeeID
+	return r.ListAssignments(ctx, orgID, q)
 }
 
-func (r *repository) ListAssignmentHistory(ctx context.Context, orgID, employeeID string) ([]models.EmployeeShiftAssignmentHistory, error) {
-	var items []models.EmployeeShiftAssignmentHistory
-	err := r.db.WithContext(ctx).Table("employee_shift_assignment_histories h").
+func (r *repository) ListAssignmentHistory(ctx context.Context, orgID, employeeID string, q request.ListAssignmentHistoryQuery) ([]models.EmployeeShiftAssignmentHistory, int64, error) {
+	query := r.db.WithContext(ctx).Table("employee_shift_assignment_histories h").
 		Select("h.*, s_old.shift_name as old_shift_name, s_new.shift_name as new_shift_name").
 		Joins("LEFT JOIN shifts s_old ON s_old.id = h.old_shift_id").
 		Joins("LEFT JOIN shifts s_new ON s_new.id = h.new_shift_id").
-		Where("h.organization_id = ? AND h.employee_id = ?", orgID, employeeID).
-		Order("h.changed_at DESC").
-		Scan(&items).Error
-	return items, err
+		Where("h.organization_id = ? AND h.employee_id = ?", orgID, employeeID)
+
+	if q.From != "" {
+		query = query.Where("h.changed_at >= ?", q.From)
+	}
+	if q.To != "" {
+		query = query.Where("h.changed_at <= ?", q.To)
+	}
+	if term := strings.TrimSpace(q.Q); term != "" {
+		like := "%" + strings.ToLower(term) + "%"
+		query = query.Where(
+			"(LOWER(COALESCE(s_old.shift_name, '')) LIKE ? OR LOWER(COALESCE(s_new.shift_name, '')) LIKE ? OR LOWER(COALESCE(h.reason, '')) LIKE ?)",
+			like, like, like,
+		)
+	}
+
+	histCols := map[string]string{
+		"oldshiftid":       "h.old_shift_id",
+		"old_shift_id":     "h.old_shift_id",
+		"newshiftid":       "h.new_shift_id",
+		"new_shift_id":     "h.new_shift_id",
+		"oldshiftname":     "s_old.shift_name",
+		"newshiftname":     "s_new.shift_name",
+		"neweffectivefrom": "h.new_effective_from",
+		"changedat":        "h.changed_at",
+		"changed_at":       "h.changed_at",
+		"reason":           "h.reason",
+	}
+	query = filtering.Apply(query, q.Filter, filtering.Options{Allowed: histCols})
+
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	page := q.Page
+	if page < 1 {
+		page = 1
+	}
+	pageSize := q.PageSize
+	if pageSize < 1 || pageSize > 100 {
+		pageSize = 20
+	}
+	offset := (page - 1) * pageSize
+
+	var items []models.EmployeeShiftAssignmentHistory
+	err := sorting.Apply(query, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      histCols,
+		Default:      "h.changed_at DESC",
+		DefaultOrder: "DESC",
+	}).Offset(offset).Limit(pageSize).Scan(&items).Error
+	return items, total, err
 }

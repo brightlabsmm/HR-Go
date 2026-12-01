@@ -15,11 +15,11 @@ import (
 )
 
 type Service interface {
-	ListTypes(ctx context.Context, orgID string, activeOnly bool) ([]response.LeaveTypeResponse, *apperrors.Error)
+	ListTypes(ctx context.Context, orgID string, q request.ListLeaveTypesQuery, activeOnly bool) ([]response.LeaveTypeResponse, int64, *apperrors.Error)
 	CreateType(ctx context.Context, orgID string, req request.CreateLeaveTypeRequest) (*response.LeaveTypeResponse, *apperrors.Error)
 	UpdateType(ctx context.Context, orgID, id string, req request.UpdateLeaveTypeRequest) (*response.LeaveTypeResponse, *apperrors.Error)
 
-	ListBalances(ctx context.Context, orgID string, q request.ListLeaveBalancesQuery, ensureSelf bool) ([]response.LeaveBalanceResponse, *apperrors.Error)
+	ListBalances(ctx context.Context, orgID string, q request.ListLeaveBalancesQuery, ensureSelf bool) ([]response.LeaveBalanceResponse, int64, *apperrors.Error)
 	AdjustBalance(ctx context.Context, orgID, actorAccountID string, req request.AdjustLeaveBalanceRequest) (*response.LeaveBalanceResponse, *apperrors.Error)
 
 	ListRequests(ctx context.Context, orgID string, q request.ListLeaveRequestsQuery) ([]response.LeaveRequestResponse, int64, *apperrors.Error)
@@ -36,16 +36,16 @@ func New(repo repository.Repository) Service {
 	return &svc{repo: repo}
 }
 
-func (s *svc) ListTypes(ctx context.Context, orgID string, activeOnly bool) ([]response.LeaveTypeResponse, *apperrors.Error) {
-	rows, err := s.repo.ListLeaveTypes(ctx, orgID, activeOnly)
+func (s *svc) ListTypes(ctx context.Context, orgID string, q request.ListLeaveTypesQuery, activeOnly bool) ([]response.LeaveTypeResponse, int64, *apperrors.Error) {
+	rows, total, err := s.repo.ListLeaveTypes(ctx, orgID, q, activeOnly)
 	if err != nil {
-		return nil, apperrors.Internal()
+		return nil, 0, apperrors.Internal()
 	}
 	out := make([]response.LeaveTypeResponse, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, toTypeResp(r))
 	}
-	return out, nil
+	return out, total, nil
 }
 
 func (s *svc) CreateType(ctx context.Context, orgID string, req request.CreateLeaveTypeRequest) (*response.LeaveTypeResponse, *apperrors.Error) {
@@ -129,24 +129,24 @@ func (s *svc) UpdateType(ctx context.Context, orgID, id string, req request.Upda
 	return &res, nil
 }
 
-func (s *svc) ListBalances(ctx context.Context, orgID string, q request.ListLeaveBalancesQuery, ensureSelf bool) ([]response.LeaveBalanceResponse, *apperrors.Error) {
+func (s *svc) ListBalances(ctx context.Context, orgID string, q request.ListLeaveBalancesQuery, ensureSelf bool) ([]response.LeaveBalanceResponse, int64, *apperrors.Error) {
 	if q.Year <= 0 {
 		q.Year = time.Now().UTC().Year()
 	}
 	if ensureSelf && q.EmployeeID != "" {
 		if err := s.repo.EnsureEmployeeBalancesForYear(ctx, orgID, q.EmployeeID, q.Year); err != nil {
-			return nil, apperrors.Internal()
+			return nil, 0, apperrors.Internal()
 		}
 	}
-	rows, err := s.repo.ListBalances(ctx, orgID, q)
+	rows, total, err := s.repo.ListBalances(ctx, orgID, q)
 	if err != nil {
-		return nil, apperrors.Internal()
+		return nil, 0, apperrors.Internal()
 	}
 	out := make([]response.LeaveBalanceResponse, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, toBalanceResp(r))
 	}
-	return out, nil
+	return out, total, nil
 }
 
 func (s *svc) AdjustBalance(ctx context.Context, orgID, actorAccountID string, req request.AdjustLeaveBalanceRequest) (*response.LeaveBalanceResponse, *apperrors.Error) {

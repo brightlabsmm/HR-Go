@@ -32,7 +32,7 @@ var validStatuses = map[string]bool{
 
 type Service interface {
 	ImportCSV(ctx context.Context, orgID, accountID string, req request.ImportAttendanceCSVRequest, auditCtx audit.RecordInput) (*response.ImportBatchResponse, *apperrors.Error)
-	ListBatches(ctx context.Context, orgID string, page, pageSize int) ([]response.ImportBatchResponse, int64, *apperrors.Error)
+	ListBatches(ctx context.Context, orgID string, q request.ListImportBatchesQuery) ([]response.ImportBatchResponse, int64, *apperrors.Error)
 	ExportCSV(ctx context.Context, orgID string, q request.ExportAttendanceQuery) ([]byte, *apperrors.Error)
 }
 
@@ -241,8 +241,8 @@ func (s *svc) ImportCSV(ctx context.Context, orgID, accountID string, req reques
 	return &res, nil
 }
 
-func (s *svc) ListBatches(ctx context.Context, orgID string, page, pageSize int) ([]response.ImportBatchResponse, int64, *apperrors.Error) {
-	rows, total, err := s.repo.ListBatches(ctx, orgID, page, pageSize)
+func (s *svc) ListBatches(ctx context.Context, orgID string, q request.ListImportBatchesQuery) ([]response.ImportBatchResponse, int64, *apperrors.Error) {
+	rows, total, err := s.repo.ListBatches(ctx, orgID, q)
 	if err != nil {
 		return nil, 0, apperrors.Internal()
 	}

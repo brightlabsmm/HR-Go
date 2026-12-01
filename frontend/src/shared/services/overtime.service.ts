@@ -34,7 +34,9 @@ export interface OvertimeRequestItem {
 
 export async function listOvertimeCategories() {
   const res = await unwrap<{ items: OvertimeCategory[] }>(
-    apiClient.get(workspacePath("/overtime/categories"))
+    apiClient.get(workspacePath("/overtime/categories"), {
+      params: { pageSize: 100 },
+    })
   )
   return res.items ?? []
 }

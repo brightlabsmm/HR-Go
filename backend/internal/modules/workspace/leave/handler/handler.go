@@ -26,12 +26,23 @@ func (h *Handler) ListTypes(c *gin.Context) {
 		responses.Fail(c, apperrors.Unauthorized("Unauthorized"))
 		return
 	}
-	res, appErr := h.svc.ListTypes(c.Request.Context(), claims.OrganizationID, false)
+	var q request.ListLeaveTypesQuery
+	if err := c.ShouldBindQuery(&q); err != nil {
+		responses.Fail(c, apperrors.BindError(err))
+		return
+	}
+	if q.Page <= 0 {
+		q.Page = 1
+	}
+	if q.PageSize <= 0 {
+		q.PageSize = 20
+	}
+	res, total, appErr := h.svc.ListTypes(c.Request.Context(), claims.OrganizationID, q, false)
 	if appErr != nil {
 		responses.Fail(c, appErr)
 		return
 	}
-	responses.OK(c, gin.H{"items": res})
+	responses.Page(c, res, q.Page, q.PageSize, total)
 }
 
 func (h *Handler) CreateType(c *gin.Context) {
@@ -83,12 +94,18 @@ func (h *Handler) ListBalances(c *gin.Context) {
 		responses.Fail(c, apperrors.BindError(err))
 		return
 	}
-	res, appErr := h.svc.ListBalances(c.Request.Context(), claims.OrganizationID, q, q.EmployeeID != "")
+	if q.Page <= 0 {
+		q.Page = 1
+	}
+	if q.PageSize <= 0 {
+		q.PageSize = 20
+	}
+	res, total, appErr := h.svc.ListBalances(c.Request.Context(), claims.OrganizationID, q, q.EmployeeID != "")
 	if appErr != nil {
 		responses.Fail(c, appErr)
 		return
 	}
-	responses.OK(c, gin.H{"items": res})
+	responses.Page(c, res, q.Page, q.PageSize, total)
 }
 
 func (h *Handler) AdjustBalance(c *gin.Context) {
@@ -180,15 +197,27 @@ func (h *Handler) MobileListBalances(c *gin.Context) {
 		responses.Fail(c, apperrors.Unauthorized("Unauthorized"))
 		return
 	}
-	res, appErr := h.svc.ListBalances(c.Request.Context(), claims.OrganizationID, request.ListLeaveBalancesQuery{
-		EmployeeID: claims.EmployeeID,
-		Year:       time.Now().UTC().Year(),
-	}, true)
+	var q request.ListLeaveBalancesQuery
+	if err := c.ShouldBindQuery(&q); err != nil {
+		responses.Fail(c, apperrors.BindError(err))
+		return
+	}
+	if q.Page <= 0 {
+		q.Page = 1
+	}
+	if q.PageSize <= 0 {
+		q.PageSize = 50
+	}
+	if q.Year <= 0 {
+		q.Year = time.Now().UTC().Year()
+	}
+	q.EmployeeID = claims.EmployeeID
+	res, total, appErr := h.svc.ListBalances(c.Request.Context(), claims.OrganizationID, q, true)
 	if appErr != nil {
 		responses.Fail(c, appErr)
 		return
 	}
-	responses.OK(c, gin.H{"items": res})
+	responses.Page(c, res, q.Page, q.PageSize, total)
 }
 
 func (h *Handler) MobileListRequests(c *gin.Context) {

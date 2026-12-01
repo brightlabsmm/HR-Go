@@ -24,7 +24,7 @@ type Service interface {
 	GetSummary(ctx context.Context, orgID, branchID string) (*response.EmployeeSummaryResponse, *apperrors.Error)
 	Update(ctx context.Context, orgID, id string, req request.UpdateEmployeeRequest) (*response.EmployeeResponse, *apperrors.Error)
 	Delete(ctx context.Context, orgID, id string) *apperrors.Error
-	GetPositionHistory(ctx context.Context, orgID, id string) ([]response.PositionHistoryResponse, *apperrors.Error)
+	GetPositionHistory(ctx context.Context, orgID, id string, q request.ListPositionHistoryQuery) ([]response.PositionHistoryResponse, int, int, int64, *apperrors.Error)
 	ChangePosition(ctx context.Context, orgID, id string, req request.ChangePositionRequest) (*response.EmployeeResponse, *apperrors.Error)
 }
 
@@ -505,21 +505,30 @@ func (s *service) Delete(ctx context.Context, orgID, id string) *apperrors.Error
 	return nil
 }
 
-func (s *service) GetPositionHistory(ctx context.Context, orgID, id string) ([]response.PositionHistoryResponse, *apperrors.Error) {
+func (s *service) GetPositionHistory(ctx context.Context, orgID, id string, q request.ListPositionHistoryQuery) ([]response.PositionHistoryResponse, int, int, int64, *apperrors.Error) {
+	page := q.Page
+	if page < 1 {
+		page = 1
+	}
+	pageSize := q.PageSize
+	if pageSize < 1 || pageSize > 100 {
+		pageSize = 20
+	}
+
 	emp, err := s.repo.FindByID(ctx, orgID, id)
 	if err != nil {
-		return nil, apperrors.Internal()
+		return nil, page, pageSize, 0, apperrors.Internal()
 	}
 	if emp == nil {
-		return nil, apperrors.NotFound("Employee not found.")
+		return nil, page, pageSize, 0, apperrors.NotFound("Employee not found.")
 	}
 
-	history, err := s.repo.ListPositionHistory(ctx, orgID, id)
+	history, total, err := s.repo.ListPositionHistory(ctx, orgID, id, q)
 	if err != nil {
-		return nil, apperrors.Internal()
+		return nil, page, pageSize, 0, apperrors.Internal()
 	}
 
-	return mapper.ToPositionHistoryResponses(history), nil
+	return mapper.ToPositionHistoryResponses(history), page, pageSize, total, nil
 }
 
 func (s *service) ChangePosition(ctx context.Context, orgID, id string, req request.ChangePositionRequest) (*response.EmployeeResponse, *apperrors.Error) {

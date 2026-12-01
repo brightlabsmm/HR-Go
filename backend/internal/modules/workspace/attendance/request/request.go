@@ -1,5 +1,10 @@
 package request
 
+import (
+	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/sorting"
+)
+
 type CheckInRequest struct {
 	EmployeeID  string  `json:"employeeId" binding:"required,uuid"`
 	CheckInTime *string `json:"checkInTime"` // RFC3339 or empty for current time
@@ -46,8 +51,11 @@ type ListAttendanceQuery struct {
 	Date         string `form:"date"` // YYYY-MM-DD
 	From         string `form:"from"` // YYYY-MM-DD
 	To           string `form:"to"`   // YYYY-MM-DD
+	Q            string `form:"q"`
 	Page         int    `form:"page,default=1"`
 	PageSize     int    `form:"pageSize,default=20"`
+	sorting.Query
+	filtering.Params
 }
 
 type AttendanceSummaryQuery struct {
@@ -63,6 +71,9 @@ type ListCorrectionsQuery struct {
 	Status     string `form:"status"`
 	From       string `form:"from"`
 	To         string `form:"to"`
+	Q          string `form:"q"`
 	Page       int    `form:"page,default=1"`
 	PageSize   int    `form:"pageSize,default=20"`
+	sorting.Query
+	filtering.Params
 }

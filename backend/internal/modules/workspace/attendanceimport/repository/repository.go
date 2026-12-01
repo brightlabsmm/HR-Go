@@ -10,6 +10,8 @@ import (
 
 	"hrgo/backend/internal/modules/workspace/attendanceimport/models"
 	"hrgo/backend/internal/modules/workspace/attendanceimport/request"
+	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/sorting"
 )
 
 type ExportRow struct {
@@ -51,7 +53,7 @@ type Repository interface {
 	FindEmployeeIDByCode(ctx context.Context, orgID, employeeCode string) (string, error)
 	UpsertAttendanceRecord(ctx context.Context, rec *ImportRecordUpsert) error
 	CreateBatch(ctx context.Context, batch *models.AttendanceImportBatch) error
-	ListBatches(ctx context.Context, orgID string, page, pageSize int) ([]models.AttendanceImportBatch, int64, error)
+	ListBatches(ctx context.Context, orgID string, q request.ListImportBatchesQuery) ([]models.AttendanceImportBatch, int64, error)
 	ListExportRows(ctx context.Context, orgID string, q request.ExportAttendanceQuery) ([]ExportRow, error)
 }
 
@@ -116,14 +118,52 @@ func (r *repo) CreateBatch(ctx context.Context, batch *models.AttendanceImportBa
 	return r.db.WithContext(ctx).Create(batch).Error
 }
 
-func (r *repo) ListBatches(ctx context.Context, orgID string, page, pageSize int) ([]models.AttendanceImportBatch, int64, error) {
+func (r *repo) ListBatches(ctx context.Context, orgID string, q request.ListImportBatchesQuery) ([]models.AttendanceImportBatch, int64, error) {
 	tx := r.db.WithContext(ctx).Model(&models.AttendanceImportBatch{}).Where("organization_id = ?", orgID)
+	if term := strings.TrimSpace(q.Q); term != "" {
+		like := "%" + strings.ToLower(term) + "%"
+		tx = tx.Where("LOWER(file_reference) LIKE ?", like)
+	}
+	if status := strings.TrimSpace(q.Status); status != "" {
+		tx = tx.Where("LOWER(import_status) = LOWER(?)", status)
+	}
+
+	batchCols := map[string]string{
+		"filereference":       "file_reference",
+		"file_reference":      "file_reference",
+		"status":              "import_status",
+		"importstatus":        "import_status",
+		"import_status":       "import_status",
+		"totalrows":           "total_rows",
+		"total_rows":          "total_rows",
+		"successrows":         "success_rows",
+		"success_rows":        "success_rows",
+		"failedrows":          "failed_rows",
+		"failed_rows":         "failed_rows",
+		"importedbyaccountid": "imported_by_account_id",
+		"createdat":           "created_at",
+		"created_at":          "created_at",
+	}
+	tx = filtering.Apply(tx, q.Filter, filtering.Options{Allowed: batchCols})
+
 	var total int64
 	if err := tx.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
+	page := q.Page
+	if page <= 0 {
+		page = 1
+	}
+	pageSize := q.PageSize
+	if pageSize <= 0 || pageSize > 100 {
+		pageSize = 20
+	}
 	var items []models.AttendanceImportBatch
-	if err := tx.Order("created_at DESC").Offset((page - 1) * pageSize).Limit(pageSize).Find(&items).Error; err != nil {
+	if err := sorting.Apply(tx, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      batchCols,
+		Default:      "created_at DESC",
+		DefaultOrder: "DESC",
+	}).Offset((page - 1) * pageSize).Limit(pageSize).Find(&items).Error; err != nil {
 		return nil, 0, err
 	}
 	return items, total, nil
