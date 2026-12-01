@@ -10,6 +10,8 @@ import (
 
 	"hrgo/backend/internal/modules/workspace/holiday/models"
 	"hrgo/backend/internal/modules/workspace/holiday/request"
+	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/sorting"
 )
 
 type Repository interface {
@@ -76,11 +78,35 @@ func (r *repository) List(ctx context.Context, orgID string, q request.ListHolid
 	if q.HolidayType != "" {
 		query = query.Where("LOWER(h.holiday_type) = LOWER(?)", q.HolidayType)
 	}
+	if q.IsPaid != nil {
+		query = query.Where("h.is_paid = ?", *q.IsPaid)
+	}
 
 	if q.Q != "" {
 		search := "%" + strings.ToLower(strings.TrimSpace(q.Q)) + "%"
 		query = query.Where("LOWER(h.holiday_name) LIKE ?", search)
 	}
+
+	holidayCols := map[string]string{
+		"name":         "h.holiday_name",
+		"holidayname":  "h.holiday_name",
+		"holiday_name": "h.holiday_name",
+		"type":         "h.holiday_type",
+		"holidaytype":  "h.holiday_type",
+		"holiday_type": "h.holiday_type",
+		"branchid":     "h.branch_id",
+		"branch_id":    "h.branch_id",
+		"branchname":   "b.name",
+		"startdate":    "h.start_date",
+		"start_date":   "h.start_date",
+		"enddate":      "h.end_date",
+		"end_date":     "h.end_date",
+		"ispaid":       "h.is_paid",
+		"is_paid":      "h.is_paid",
+		"createdat":    "h.created_at",
+		"created_at":   "h.created_at",
+	}
+	query = filtering.Apply(query, q.Filter, filtering.Options{Allowed: holidayCols})
 
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
@@ -98,7 +124,11 @@ func (r *repository) List(ctx context.Context, orgID string, q request.ListHolid
 	offset := (page - 1) * pageSize
 
 	var items []models.Holiday
-	if err := query.Order("h.start_date ASC").Offset(offset).Limit(pageSize).Scan(&items).Error; err != nil {
+	if err := sorting.Apply(query, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      holidayCols,
+		Default:      "h.start_date ASC",
+		DefaultOrder: "ASC",
+	}).Offset(offset).Limit(pageSize).Scan(&items).Error; err != nil {
 		return nil, 0, err
 	}
 

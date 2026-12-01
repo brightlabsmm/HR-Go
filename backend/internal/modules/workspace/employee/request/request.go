@@ -65,3 +65,13 @@ type ListEmployeesQuery struct {
 	sorting.Query
 	filtering.Params
 }
+
+type ListPositionHistoryQuery struct {
+	From     string `form:"from"`
+	To       string `form:"to"`
+	Q        string `form:"q"`
+	Page     int    `form:"page,default=1"`
+	PageSize int    `form:"pageSize,default=20"`
+	sorting.Query
+	filtering.Params
+}

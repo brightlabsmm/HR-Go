@@ -1,5 +1,10 @@
 package request
 
+import (
+	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/sorting"
+)
+
 type CreateLeaveTypeRequest struct {
 	Code               string  `json:"code" binding:"required,max=30"`
 	Name               string  `json:"name" binding:"required,max=100"`
@@ -44,14 +49,36 @@ type ReviewLeaveRequest struct {
 	Remarks  *string `json:"remarks"`
 }
 
+type ListLeaveTypesQuery struct {
+	Page     int    `form:"page,default=1" binding:"omitempty,min=1"`
+	PageSize int    `form:"pageSize,default=20" binding:"omitempty,min=1,max=100"`
+	Q        string `form:"q"`
+	Status   string `form:"status"`
+	IsPaid   *bool  `form:"isPaid"`
+	sorting.Query
+	filtering.Params
+}
+
 type ListLeaveRequestsQuery struct {
-	Page       int    `form:"page,default=1" binding:"omitempty,min=1"`
-	PageSize   int    `form:"pageSize,default=20" binding:"omitempty,min=1,max=100"`
-	Status     string `form:"status"`
-	EmployeeID string `form:"employeeId"`
+	Page        int    `form:"page,default=1" binding:"omitempty,min=1"`
+	PageSize    int    `form:"pageSize,default=20" binding:"omitempty,min=1,max=100"`
+	Status      string `form:"status"`
+	EmployeeID  string `form:"employeeId"`
+	LeaveTypeID string `form:"leaveTypeId"`
+	From        string `form:"from"`
+	To          string `form:"to"`
+	Q           string `form:"q"`
+	sorting.Query
+	filtering.Params
 }
 
 type ListLeaveBalancesQuery struct {
-	EmployeeID string `form:"employeeId"`
-	Year       int    `form:"year"`
+	Page        int    `form:"page,default=1" binding:"omitempty,min=1"`
+	PageSize    int    `form:"pageSize,default=20" binding:"omitempty,min=1,max=100"`
+	EmployeeID  string `form:"employeeId"`
+	LeaveTypeID string `form:"leaveTypeId"`
+	Year        int    `form:"year"`
+	Q           string `form:"q"`
+	sorting.Query
+	filtering.Params
 }

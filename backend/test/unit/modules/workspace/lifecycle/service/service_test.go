@@ -38,8 +38,8 @@ func (f *fakeLifecycleRepo) GetEmployeeSnapshotSource(_ context.Context, _, empI
 	}, nil
 }
 
-func (f *fakeLifecycleRepo) ListContracts(_ context.Context, _, _ string) ([]models.EmploymentContract, error) {
-	return f.contracts, nil
+func (f *fakeLifecycleRepo) ListContracts(_ context.Context, _, _ string, _ request.ListContractsQuery) ([]models.EmploymentContract, int64, error) {
+	return f.contracts, int64(len(f.contracts)), nil
 }
 func (f *fakeLifecycleRepo) FindContractByID(_ context.Context, _, _, _ string) (*models.EmploymentContract, error) {
 	if len(f.contracts) == 0 {
@@ -59,8 +59,8 @@ func (f *fakeLifecycleRepo) UpdateContract(_ context.Context, m *models.Employme
 func (f *fakeLifecycleRepo) SoftDeleteContract(_ context.Context, _, _, _ string) error {
 	return nil
 }
-func (f *fakeLifecycleRepo) ListDocuments(_ context.Context, _, _ string) ([]models.EmployeeDocument, error) {
-	return f.documents, nil
+func (f *fakeLifecycleRepo) ListDocuments(_ context.Context, _, _ string, _ request.ListDocumentsQuery) ([]models.EmployeeDocument, int64, error) {
+	return f.documents, int64(len(f.documents)), nil
 }
 func (f *fakeLifecycleRepo) FindDocumentByID(_ context.Context, _, _, _ string) (*models.EmployeeDocument, error) {
 	return nil, nil
@@ -73,19 +73,19 @@ func (f *fakeLifecycleRepo) CreateDocument(_ context.Context, m *models.Employee
 func (f *fakeLifecycleRepo) SoftDeleteDocument(_ context.Context, _, _, _ string) error {
 	return nil
 }
-func (f *fakeLifecycleRepo) ListServiceYears(_ context.Context, _, _ string) ([]models.EmployeeServiceYear, error) {
-	return f.serviceYears, nil
+func (f *fakeLifecycleRepo) ListServiceYears(_ context.Context, _, _ string, _ request.ListServiceYearsQuery) ([]models.EmployeeServiceYear, int64, error) {
+	return f.serviceYears, int64(len(f.serviceYears)), nil
 }
 func (f *fakeLifecycleRepo) UpsertServiceYear(_ context.Context, m *models.EmployeeServiceYear) error {
 	m.ID = "sy-1"
 	f.serviceYears = []models.EmployeeServiceYear{*m}
 	return nil
 }
-func (f *fakeLifecycleRepo) ListExitRecords(_ context.Context, _, _ string) ([]models.EmployeeExitRecord, error) {
-	return f.exits, nil
+func (f *fakeLifecycleRepo) ListExitRecords(_ context.Context, _, _ string, _ request.ListExitRecordsQuery) ([]models.EmployeeExitRecord, int64, error) {
+	return f.exits, int64(len(f.exits)), nil
 }
-func (f *fakeLifecycleRepo) ListHistories(_ context.Context, _, _ string) ([]models.EmployeeHistory, error) {
-	return f.histories, nil
+func (f *fakeLifecycleRepo) ListHistories(_ context.Context, _, _ string, _ request.ListHistoriesQuery) ([]models.EmployeeHistory, int64, error) {
+	return f.histories, int64(len(f.histories)), nil
 }
 func (f *fakeLifecycleRepo) RecordExitWithSnapshot(_ context.Context, exit *models.EmployeeExitRecord, hist *models.EmployeeHistory, newStatus string) error {
 	exit.ID = "exit-1"

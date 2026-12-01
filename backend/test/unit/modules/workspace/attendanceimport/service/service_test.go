@@ -38,7 +38,7 @@ func (f *fakeImportRepo) CreateBatch(_ context.Context, batch *models.Attendance
 	f.batches = append(f.batches, *batch)
 	return nil
 }
-func (f *fakeImportRepo) ListBatches(_ context.Context, _ string, _, _ int) ([]models.AttendanceImportBatch, int64, error) {
+func (f *fakeImportRepo) ListBatches(_ context.Context, _ string, _ request.ListImportBatchesQuery) ([]models.AttendanceImportBatch, int64, error) {
 	return f.batches, int64(len(f.batches)), nil
 }
 func (f *fakeImportRepo) ListExportRows(_ context.Context, _ string, _ request.ExportAttendanceQuery) ([]repository.ExportRow, error) {

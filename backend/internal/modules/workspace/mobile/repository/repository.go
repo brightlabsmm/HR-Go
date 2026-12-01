@@ -16,6 +16,8 @@ import (
 	"hrgo/backend/internal/modules/workspace/mobile/models"
 	"hrgo/backend/internal/modules/workspace/mobile/request"
 	shiftmodels "hrgo/backend/internal/modules/workspace/shift/models"
+	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/sorting"
 )
 
 type Repository interface {
@@ -329,6 +331,25 @@ func (r *repository) ListAttendanceHistory(ctx context.Context, orgID, employeeI
 	if q.EndDate != nil && *q.EndDate != "" {
 		db = db.Where("a.attendance_date <= ?", *q.EndDate)
 	}
+	if q.Status != nil && *q.Status != "" {
+		db = db.Where("LOWER(a.attendance_status) = LOWER(?)", *q.Status)
+	}
+
+	attCols := map[string]string{
+		"attendancedate":    "a.attendance_date",
+		"attendance_date":   "a.attendance_date",
+		"date":              "a.attendance_date",
+		"status":            "a.attendance_status",
+		"attendancestatus":  "a.attendance_status",
+		"attendance_status": "a.attendance_status",
+		"source":            "a.source",
+		"checkin":           "a.check_in",
+		"checkout":          "a.check_out",
+		"lateminutes":       "a.late_minutes",
+		"workedminutes":     "a.worked_minutes",
+		"createdat":         "a.created_at",
+	}
+	db = filtering.Apply(db, q.Filter, filtering.Options{Allowed: attCols})
 
 	if err := db.Count(&total).Error; err != nil {
 		return nil, 0, err
@@ -344,7 +365,11 @@ func (r *repository) ListAttendanceHistory(ctx context.Context, orgID, employeeI
 	}
 	offset := (page - 1) * pageSize
 
-	err := db.Order("a.attendance_date DESC").Offset(offset).Limit(pageSize).Scan(&records).Error
+	err := sorting.Apply(db, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      attCols,
+		Default:      "a.attendance_date DESC",
+		DefaultOrder: "DESC",
+	}).Offset(offset).Limit(pageSize).Scan(&records).Error
 	return records, total, err
 }
 
@@ -428,6 +453,24 @@ func (r *repository) ListCorrections(ctx context.Context, orgID, employeeID stri
 	if q.Status != nil && *q.Status != "" {
 		db = db.Where("LOWER(c.request_status) = LOWER(?)", *q.Status)
 	}
+	if q.From != nil && *q.From != "" {
+		db = db.Where("c.attendance_date >= ?", *q.From)
+	}
+	if q.To != nil && *q.To != "" {
+		db = db.Where("c.attendance_date <= ?", *q.To)
+	}
+
+	corrCols := map[string]string{
+		"attendancedate":  "c.attendance_date",
+		"attendance_date": "c.attendance_date",
+		"date":            "c.attendance_date",
+		"status":          "c.request_status",
+		"requeststatus":   "c.request_status",
+		"request_status":  "c.request_status",
+		"createdat":       "c.created_at",
+		"created_at":      "c.created_at",
+	}
+	db = filtering.Apply(db, q.Filter, filtering.Options{Allowed: corrCols})
 
 	if err := db.Count(&total).Error; err != nil {
 		return nil, 0, err
@@ -443,7 +486,11 @@ func (r *repository) ListCorrections(ctx context.Context, orgID, employeeID stri
 	}
 	offset := (page - 1) * pageSize
 
-	err := db.Order("c.created_at DESC").Offset(offset).Limit(pageSize).Scan(&items).Error
+	err := sorting.Apply(db, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      corrCols,
+		Default:      "c.created_at DESC",
+		DefaultOrder: "DESC",
+	}).Offset(offset).Limit(pageSize).Scan(&items).Error
 	return items, total, err
 }
 

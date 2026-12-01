@@ -24,8 +24,11 @@ type ListPermissionsQuery struct {
 	Scope    string `form:"scope"`
 	Grouping string `form:"grouping"`
 	Search   string `form:"search"`
+	Q        string `form:"q"`
 	Page     int    `form:"page,default=1"`
 	PageSize int    `form:"pageSize,default=50"`
+	sorting.Query
+	filtering.Params
 }
 
 type ReplaceRolePermissionsRequest struct {

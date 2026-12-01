@@ -20,8 +20,8 @@ type fakeOTRepo struct {
 func (f *fakeOTRepo) ValidateEmployee(_ context.Context, _, _ string) (bool, error) {
 	return f.empValid, nil
 }
-func (f *fakeOTRepo) ListCategories(_ context.Context, _ string, _ bool) ([]repository.CategoryWithRule, error) {
-	return []repository.CategoryWithRule{f.cat}, nil
+func (f *fakeOTRepo) ListCategories(_ context.Context, _ string, _ request.ListOvertimeCategoriesQuery, _ bool) ([]repository.CategoryWithRule, int64, error) {
+	return []repository.CategoryWithRule{f.cat}, 1, nil
 }
 func (f *fakeOTRepo) FindCategoryByID(_ context.Context, _, _ string) (*repository.CategoryWithRule, error) {
 	return &f.cat, nil
@@ -49,11 +49,11 @@ func (f *fakeOTRepo) ReviewRequestTx(_ context.Context, _ string, _ *models.Over
 	f.entry = entry
 	return nil
 }
-func (f *fakeOTRepo) ListEntries(_ context.Context, _, _ string) ([]models.OvertimeEntry, error) {
+func (f *fakeOTRepo) ListEntries(_ context.Context, _ string, _ request.ListOvertimeEntriesQuery) ([]models.OvertimeEntry, int64, error) {
 	if f.entry == nil {
-		return nil, nil
+		return nil, 0, nil
 	}
-	return []models.OvertimeEntry{*f.entry}, nil
+	return []models.OvertimeEntry{*f.entry}, 1, nil
 }
 
 func TestOvertimeRequestAndApprovalCreatesEntry(t *testing.T) {

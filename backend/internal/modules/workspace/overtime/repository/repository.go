@@ -2,12 +2,15 @@ package repository
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
 
 	"hrgo/backend/internal/modules/workspace/overtime/models"
 	"hrgo/backend/internal/modules/workspace/overtime/request"
+	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/sorting"
 )
 
 type CategoryWithRule struct {
@@ -19,7 +22,7 @@ type CategoryWithRule struct {
 
 type Repository interface {
 	ValidateEmployee(ctx context.Context, orgID, employeeID string) (bool, error)
-	ListCategories(ctx context.Context, orgID string, activeOnly bool) ([]CategoryWithRule, error)
+	ListCategories(ctx context.Context, orgID string, q request.ListOvertimeCategoriesQuery, activeOnly bool) ([]CategoryWithRule, int64, error)
 	FindCategoryByID(ctx context.Context, orgID, id string) (*CategoryWithRule, error)
 	CreateCategoryWithRule(ctx context.Context, cat *models.OvertimeCategory, rule *models.OvertimeRule) error
 
@@ -27,7 +30,7 @@ type Repository interface {
 	FindRequestByID(ctx context.Context, orgID, id string) (*models.OvertimeRequest, error)
 	CreateRequest(ctx context.Context, req *models.OvertimeRequest) error
 	ReviewRequestTx(ctx context.Context, orgID string, ot *models.OvertimeRequest, approval *models.OvertimeApproval, entry *models.OvertimeEntry) error
-	ListEntries(ctx context.Context, orgID, employeeID string) ([]models.OvertimeEntry, error)
+	ListEntries(ctx context.Context, orgID string, q request.ListOvertimeEntriesQuery) ([]models.OvertimeEntry, int64, error)
 }
 
 type repo struct {
@@ -47,7 +50,7 @@ func (r *repo) ValidateEmployee(ctx context.Context, orgID, employeeID string) (
 	return count > 0, err
 }
 
-func (r *repo) ListCategories(ctx context.Context, orgID string, activeOnly bool) ([]CategoryWithRule, error) {
+func (r *repo) ListCategories(ctx context.Context, orgID string, q request.ListOvertimeCategoriesQuery, activeOnly bool) ([]CategoryWithRule, int64, error) {
 	tx := r.db.WithContext(ctx).
 		Table("overtime_categories oc").
 		Select("oc.*, COALESCE(r.min_minutes, 30) AS min_minutes, COALESCE(r.max_daily_minutes, 480) AS max_daily_minutes, COALESCE(r.requires_pre_approval, TRUE) AS requires_pre_approval").
@@ -55,10 +58,47 @@ func (r *repo) ListCategories(ctx context.Context, orgID string, activeOnly bool
 		Where("oc.organization_id = ? AND oc.deleted_at IS NULL", orgID)
 	if activeOnly {
 		tx = tx.Where("oc.status = 'ACTIVE'")
+	} else if status := strings.TrimSpace(q.Status); status != "" {
+		tx = tx.Where("LOWER(oc.status) = LOWER(?)", status)
 	}
+	if term := strings.TrimSpace(q.Q); term != "" {
+		like := "%" + strings.ToLower(term) + "%"
+		tx = tx.Where("(LOWER(oc.code) LIKE ? OR LOWER(oc.name) LIKE ?)", like, like)
+	}
+
+	catCols := map[string]string{
+		"code":            "oc.code",
+		"name":            "oc.name",
+		"ratemultiplier":  "oc.rate_multiplier",
+		"multiplier":      "oc.rate_multiplier",
+		"status":          "oc.status",
+		"minminutes":      "COALESCE(r.min_minutes, 30)",
+		"maxdailyminutes": "COALESCE(r.max_daily_minutes, 480)",
+		"createdat":       "oc.created_at",
+		"created_at":      "oc.created_at",
+	}
+	tx = filtering.Apply(tx, q.Filter, filtering.Options{Allowed: catCols})
+
+	var total int64
+	if err := tx.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	page := q.Page
+	if page <= 0 {
+		page = 1
+	}
+	pageSize := q.PageSize
+	if pageSize <= 0 || pageSize > 100 {
+		pageSize = 20
+	}
+
 	var items []CategoryWithRule
-	err := tx.Order("oc.name ASC").Scan(&items).Error
-	return items, err
+	err := sorting.Apply(tx, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      catCols,
+		Default:      "oc.name ASC",
+		DefaultOrder: "ASC",
+	}).Offset((page - 1) * pageSize).Limit(pageSize).Scan(&items).Error
+	return items, total, err
 }
 
 func (r *repo) FindCategoryByID(ctx context.Context, orgID, id string) (*CategoryWithRule, error) {
@@ -102,11 +142,45 @@ func (r *repo) ListRequests(ctx context.Context, orgID string, q request.ListOve
 		Where("ot.organization_id = ?", orgID)
 
 	if q.Status != "" {
-		tx = tx.Where("ot.request_status = ?", q.Status)
+		tx = tx.Where("LOWER(ot.request_status) = LOWER(?)", q.Status)
 	}
 	if q.EmployeeID != "" {
 		tx = tx.Where("ot.employee_id = ?", q.EmployeeID)
 	}
+	if q.OvertimeCategoryID != "" {
+		tx = tx.Where("ot.overtime_category_id = ?", q.OvertimeCategoryID)
+	}
+	if q.From != "" {
+		tx = tx.Where("ot.work_date >= ?", q.From)
+	}
+	if q.To != "" {
+		tx = tx.Where("ot.work_date <= ?", q.To)
+	}
+	if term := strings.TrimSpace(q.Q); term != "" {
+		like := "%" + strings.ToLower(term) + "%"
+		tx = tx.Where(
+			"(LOWER(e.employee_code) LIKE ? OR LOWER(TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, ''))) LIKE ? OR LOWER(oc.name) LIKE ? OR LOWER(ot.reason) LIKE ?)",
+			like, like, like, like,
+		)
+	}
+
+	reqCols := map[string]string{
+		"employeeid":         "ot.employee_id",
+		"employee_id":        "ot.employee_id",
+		"employeecode":       "e.employee_code",
+		"employeename":       "TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, ''))",
+		"overtimecategoryid": "ot.overtime_category_id",
+		"categorycode":       "oc.code",
+		"categoryname":       "oc.name",
+		"workdate":           "ot.work_date",
+		"work_date":          "ot.work_date",
+		"requestedminutes":   "ot.requested_minutes",
+		"status":             "ot.request_status",
+		"requeststatus":      "ot.request_status",
+		"createdat":          "ot.created_at",
+		"created_at":         "ot.created_at",
+	}
+	tx = filtering.Apply(tx, q.Filter, filtering.Options{Allowed: reqCols})
 
 	var total int64
 	if err := tx.Count(&total).Error; err != nil {
@@ -118,12 +192,16 @@ func (r *repo) ListRequests(ctx context.Context, orgID string, q request.ListOve
 		page = 1
 	}
 	pageSize := q.PageSize
-	if pageSize <= 0 {
+	if pageSize <= 0 || pageSize > 100 {
 		pageSize = 20
 	}
 
 	var items []models.OvertimeRequest
-	err := tx.Order("ot.work_date DESC, ot.created_at DESC").Offset((page - 1) * pageSize).Limit(pageSize).Scan(&items).Error
+	err := sorting.Apply(tx, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      reqCols,
+		Default:      "ot.work_date DESC, ot.created_at DESC",
+		DefaultOrder: "DESC",
+	}).Offset((page - 1) * pageSize).Limit(pageSize).Scan(&items).Error
 	return items, total, err
 }
 
@@ -172,12 +250,53 @@ func (r *repo) ReviewRequestTx(ctx context.Context, orgID string, ot *models.Ove
 	})
 }
 
-func (r *repo) ListEntries(ctx context.Context, orgID, employeeID string) ([]models.OvertimeEntry, error) {
-	tx := r.db.WithContext(ctx).Where("organization_id = ?", orgID)
-	if employeeID != "" {
-		tx = tx.Where("employee_id = ?", employeeID)
+func (r *repo) ListEntries(ctx context.Context, orgID string, q request.ListOvertimeEntriesQuery) ([]models.OvertimeEntry, int64, error) {
+	tx := r.db.WithContext(ctx).Model(&models.OvertimeEntry{}).Where("organization_id = ?", orgID)
+	if q.EmployeeID != "" {
+		tx = tx.Where("employee_id = ?", q.EmployeeID)
 	}
+	if q.OvertimeCategoryID != "" {
+		tx = tx.Where("overtime_category_id = ?", q.OvertimeCategoryID)
+	}
+	if q.From != "" {
+		tx = tx.Where("work_date >= ?", q.From)
+	}
+	if q.To != "" {
+		tx = tx.Where("work_date <= ?", q.To)
+	}
+
+	entryCols := map[string]string{
+		"employeeid":         "employee_id",
+		"employee_id":        "employee_id",
+		"overtimecategoryid": "overtime_category_id",
+		"overtimerequestid":  "overtime_request_id",
+		"workdate":           "work_date",
+		"work_date":          "work_date",
+		"approvedminutes":    "approved_minutes",
+		"multiplier":         "multiplier",
+		"createdat":          "created_at",
+		"created_at":         "created_at",
+	}
+	tx = filtering.Apply(tx, q.Filter, filtering.Options{Allowed: entryCols})
+
+	var total int64
+	if err := tx.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	page := q.Page
+	if page <= 0 {
+		page = 1
+	}
+	pageSize := q.PageSize
+	if pageSize <= 0 || pageSize > 100 {
+		pageSize = 20
+	}
+
 	var items []models.OvertimeEntry
-	err := tx.Order("work_date DESC").Find(&items).Error
-	return items, err
+	err := sorting.Apply(tx, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      entryCols,
+		Default:      "work_date DESC, created_at DESC",
+		DefaultOrder: "DESC",
+	}).Offset((page - 1) * pageSize).Limit(pageSize).Find(&items).Error
+	return items, total, err
 }

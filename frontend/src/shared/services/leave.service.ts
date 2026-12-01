@@ -33,7 +33,7 @@ export interface LeaveRequestItem {
 
 export async function listLeaveTypes() {
   const res = await unwrap<{ items: LeaveType[] }>(
-    apiClient.get(workspacePath("/leave/types"))
+    apiClient.get(workspacePath("/leave/types"), { params: { pageSize: 100 } })
   )
   return res.items ?? []
 }

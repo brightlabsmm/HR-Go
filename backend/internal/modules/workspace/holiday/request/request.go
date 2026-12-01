@@ -1,5 +1,10 @@
 package request
 
+import (
+	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/sorting"
+)
+
 type CreateHolidayRequest struct {
 	HolidayName string  `json:"holidayName" binding:"required,max=150"`
 	StartDate   string  `json:"startDate" binding:"required"` // YYYY-MM-DD
@@ -24,9 +29,12 @@ type ListHolidaysQuery struct {
 	StartDate   string `form:"startDate"`
 	EndDate     string `form:"endDate"`
 	HolidayType string `form:"holidayType"`
+	IsPaid      *bool  `form:"isPaid"`
 	Q           string `form:"q"`
 	Page        int    `form:"page,default=1"`
 	PageSize    int    `form:"pageSize,default=20"`
+	sorting.Query
+	filtering.Params
 }
 
 type HolidayCalendarQuery struct {

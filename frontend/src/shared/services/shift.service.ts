@@ -142,14 +142,23 @@ export function getShiftAssignment(id: string) {
   )
 }
 
-export function listEmployeeShiftAssignments(employeeId: string) {
-  return unwrap<ShiftAssignment[]>(
-    apiClient.get(workspacePath(`/employees/${employeeId}/shift-assignments`))
+export async function listEmployeeShiftAssignments(employeeId: string) {
+  const res = await unwrap<ShiftAssignment[] | { items: ShiftAssignment[] }>(
+    apiClient.get(workspacePath(`/employees/${employeeId}/shift-assignments`), {
+      params: { pageSize: 100 },
+    })
   )
+  return Array.isArray(res) ? res : (res.items ?? [])
 }
 
-export function listEmployeeShiftAssignmentHistory(employeeId: string) {
-  return unwrap<ShiftAssignmentHistory[]>(
-    apiClient.get(workspacePath(`/employees/${employeeId}/shift-assignments/history`))
+export async function listEmployeeShiftAssignmentHistory(employeeId: string) {
+  const res = await unwrap<
+    ShiftAssignmentHistory[] | { items: ShiftAssignmentHistory[] }
+  >(
+    apiClient.get(
+      workspacePath(`/employees/${employeeId}/shift-assignments/history`),
+      { params: { pageSize: 100 } }
+    )
   )
+  return Array.isArray(res) ? res : (res.items ?? [])
 }

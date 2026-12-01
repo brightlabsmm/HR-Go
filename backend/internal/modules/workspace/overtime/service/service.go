@@ -19,12 +19,12 @@ import (
 var hhmmRegex = regexp.MustCompile(`^([01]\d|2[0-3]):([0-5]\d)$`)
 
 type Service interface {
-	ListCategories(ctx context.Context, orgID string, activeOnly bool) ([]response.OvertimeCategoryResponse, *apperrors.Error)
+	ListCategories(ctx context.Context, orgID string, q request.ListOvertimeCategoriesQuery, activeOnly bool) ([]response.OvertimeCategoryResponse, int64, *apperrors.Error)
 	CreateCategory(ctx context.Context, orgID string, req request.CreateOvertimeCategoryRequest) (*response.OvertimeCategoryResponse, *apperrors.Error)
 	ListRequests(ctx context.Context, orgID string, q request.ListOvertimeRequestsQuery) ([]response.OvertimeRequestResponse, int64, *apperrors.Error)
 	CreateRequest(ctx context.Context, orgID, actorEmployeeID string, req request.CreateOvertimeRequest) (*response.OvertimeRequestResponse, *apperrors.Error)
 	ReviewRequest(ctx context.Context, orgID, id, actorAccountID string, req request.ReviewOvertimeRequest) (*response.OvertimeRequestResponse, *apperrors.Error)
-	ListEntries(ctx context.Context, orgID, employeeID string) ([]response.OvertimeEntryResponse, *apperrors.Error)
+	ListEntries(ctx context.Context, orgID string, q request.ListOvertimeEntriesQuery) ([]response.OvertimeEntryResponse, int64, *apperrors.Error)
 }
 
 type svc struct {
@@ -35,16 +35,16 @@ func New(repo repository.Repository) Service {
 	return &svc{repo: repo}
 }
 
-func (s *svc) ListCategories(ctx context.Context, orgID string, activeOnly bool) ([]response.OvertimeCategoryResponse, *apperrors.Error) {
-	rows, err := s.repo.ListCategories(ctx, orgID, activeOnly)
+func (s *svc) ListCategories(ctx context.Context, orgID string, q request.ListOvertimeCategoriesQuery, activeOnly bool) ([]response.OvertimeCategoryResponse, int64, *apperrors.Error) {
+	rows, total, err := s.repo.ListCategories(ctx, orgID, q, activeOnly)
 	if err != nil {
-		return nil, apperrors.Internal()
+		return nil, 0, apperrors.Internal()
 	}
 	out := make([]response.OvertimeCategoryResponse, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, toCategoryResp(r))
 	}
-	return out, nil
+	return out, total, nil
 }
 
 func (s *svc) CreateCategory(ctx context.Context, orgID string, req request.CreateOvertimeCategoryRequest) (*response.OvertimeCategoryResponse, *apperrors.Error) {
@@ -236,10 +236,10 @@ func (s *svc) ReviewRequest(ctx context.Context, orgID, id, actorAccountID strin
 	return &res, nil
 }
 
-func (s *svc) ListEntries(ctx context.Context, orgID, employeeID string) ([]response.OvertimeEntryResponse, *apperrors.Error) {
-	rows, err := s.repo.ListEntries(ctx, orgID, employeeID)
+func (s *svc) ListEntries(ctx context.Context, orgID string, q request.ListOvertimeEntriesQuery) ([]response.OvertimeEntryResponse, int64, *apperrors.Error) {
+	rows, total, err := s.repo.ListEntries(ctx, orgID, q)
 	if err != nil {
-		return nil, apperrors.Internal()
+		return nil, 0, apperrors.Internal()
 	}
 	out := make([]response.OvertimeEntryResponse, 0, len(rows))
 	for _, r := range rows {
@@ -254,7 +254,7 @@ func (s *svc) ListEntries(ctx context.Context, orgID, employeeID string) ([]resp
 			CreatedAt:          r.CreatedAt,
 		})
 	}
-	return out, nil
+	return out, total, nil
 }
 
 func parseClockMinutes(s string) (int, bool) {

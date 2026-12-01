@@ -2,11 +2,14 @@ package repository
 
 import (
 	"context"
+	"strings"
 
 	"gorm.io/gorm"
 
 	"hrgo/backend/internal/modules/workspace/auditlog/models"
 	"hrgo/backend/internal/modules/workspace/auditlog/request"
+	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/sorting"
 )
 
 type Repository interface {
@@ -44,12 +47,41 @@ func (r *repo) List(ctx context.Context, orgID string, q request.ListAuditLogsQu
 	if q.ActorID != "" {
 		tx = tx.Where("a.actor_id = ?", q.ActorID)
 	}
+	if q.ActorType != "" {
+		tx = tx.Where("LOWER(a.actor_type) = LOWER(?)", q.ActorType)
+	}
 	if q.From != "" {
 		tx = tx.Where("a.created_at >= ?", q.From)
 	}
 	if q.To != "" {
 		tx = tx.Where("a.created_at <= ?", q.To)
 	}
+	if term := strings.TrimSpace(q.Q); term != "" {
+		like := "%" + strings.ToLower(term) + "%"
+		tx = tx.Where(
+			`(LOWER(a.action) LIKE ? OR LOWER(a.entity_name) LIKE ? OR LOWER(COALESCE(a.entity_id, '')) LIKE ? OR LOWER(COALESCE(NULLIF(TRIM(CONCAT(ei.first_name, ' ', ei.last_name)), ''), oa.identifier, pu.full_name, '')) LIKE ?)`,
+			like, like, like, like,
+		)
+	}
+
+	auditCols := map[string]string{
+		"action":      "a.action",
+		"entityname":  "a.entity_name",
+		"entity_name": "a.entity_name",
+		"entityid":    "a.entity_id",
+		"entity_id":   "a.entity_id",
+		"actorid":     "a.actor_id",
+		"actor_id":    "a.actor_id",
+		"actortype":   "a.actor_type",
+		"actor_type":  "a.actor_type",
+		"actorname":   "COALESCE(NULLIF(TRIM(CONCAT(ei.first_name, ' ', ei.last_name)), ''), oa.identifier, pu.full_name)",
+		"actorcode":   "COALESCE(NULLIF(ei.employee_code, ''), oa.identifier)",
+		"clientip":    "a.client_ip",
+		"client_ip":   "a.client_ip",
+		"createdat":   "a.created_at",
+		"created_at":  "a.created_at",
+	}
+	tx = filtering.Apply(tx, q.Filter, filtering.Options{Allowed: auditCols})
 
 	var total int64
 	if err := tx.Count(&total).Error; err != nil {
@@ -61,12 +93,16 @@ func (r *repo) List(ctx context.Context, orgID string, q request.ListAuditLogsQu
 		page = 1
 	}
 	pageSize := q.PageSize
-	if pageSize <= 0 {
+	if pageSize <= 0 || pageSize > 100 {
 		pageSize = 20
 	}
 
 	var items []models.AuditLog
-	if err := tx.Order("a.created_at DESC").Offset((page - 1) * pageSize).Limit(pageSize).Scan(&items).Error; err != nil {
+	if err := sorting.Apply(tx, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      auditCols,
+		Default:      "a.created_at DESC",
+		DefaultOrder: "DESC",
+	}).Offset((page - 1) * pageSize).Limit(pageSize).Scan(&items).Error; err != nil {
 		return nil, 0, err
 	}
 	return items, total, nil

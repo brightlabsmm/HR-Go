@@ -24,8 +24,8 @@ type fakeLeaveRepo struct {
 func (f *fakeLeaveRepo) ValidateEmployee(_ context.Context, _, _ string) (bool, error) {
 	return f.empValid, nil
 }
-func (f *fakeLeaveRepo) ListLeaveTypes(_ context.Context, _ string, _ bool) ([]models.LeaveType, error) {
-	return []models.LeaveType{f.lt}, nil
+func (f *fakeLeaveRepo) ListLeaveTypes(_ context.Context, _ string, _ request.ListLeaveTypesQuery, _ bool) ([]models.LeaveType, int64, error) {
+	return []models.LeaveType{f.lt}, 1, nil
 }
 func (f *fakeLeaveRepo) FindLeaveTypeByID(_ context.Context, _, _ string) (*models.LeaveType, error) {
 	return &f.lt, nil
@@ -41,8 +41,8 @@ func (f *fakeLeaveRepo) UpdateLeaveType(_ context.Context, _ *models.LeaveType) 
 func (f *fakeLeaveRepo) EnsureEmployeeBalancesForYear(_ context.Context, _, _ string, _ int) error {
 	return nil
 }
-func (f *fakeLeaveRepo) ListBalances(_ context.Context, _ string, _ request.ListLeaveBalancesQuery) ([]models.LeaveBalance, error) {
-	return []models.LeaveBalance{f.bal}, nil
+func (f *fakeLeaveRepo) ListBalances(_ context.Context, _ string, _ request.ListLeaveBalancesQuery) ([]models.LeaveBalance, int64, error) {
+	return []models.LeaveBalance{f.bal}, 1, nil
 }
 func (f *fakeLeaveRepo) FindBalance(_ context.Context, _, _, _ string, _ int) (*models.LeaveBalance, error) {
 	return &f.bal, nil

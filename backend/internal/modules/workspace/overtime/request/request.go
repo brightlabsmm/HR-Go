@@ -1,5 +1,10 @@
 package request
 
+import (
+	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/sorting"
+)
+
 type CreateOvertimeCategoryRequest struct {
 	Code                string  `json:"code" binding:"required,max=30"`
 	Name                string  `json:"name" binding:"required,max=100"`
@@ -24,9 +29,36 @@ type ReviewOvertimeRequest struct {
 	Remarks  *string `json:"remarks"`
 }
 
+type ListOvertimeCategoriesQuery struct {
+	Page     int    `form:"page,default=1" binding:"omitempty,min=1"`
+	PageSize int    `form:"pageSize,default=20" binding:"omitempty,min=1,max=100"`
+	Q        string `form:"q"`
+	Status   string `form:"status"`
+	sorting.Query
+	filtering.Params
+}
+
 type ListOvertimeRequestsQuery struct {
-	Page       int    `form:"page,default=1" binding:"omitempty,min=1"`
-	PageSize   int    `form:"pageSize,default=20" binding:"omitempty,min=1,max=100"`
-	Status     string `form:"status"`
-	EmployeeID string `form:"employeeId"`
+	Page               int    `form:"page,default=1" binding:"omitempty,min=1"`
+	PageSize           int    `form:"pageSize,default=20" binding:"omitempty,min=1,max=100"`
+	Status             string `form:"status"`
+	EmployeeID         string `form:"employeeId"`
+	OvertimeCategoryID string `form:"overtimeCategoryId"`
+	From               string `form:"from"`
+	To                 string `form:"to"`
+	Q                  string `form:"q"`
+	sorting.Query
+	filtering.Params
+}
+
+type ListOvertimeEntriesQuery struct {
+	Page               int    `form:"page,default=1" binding:"omitempty,min=1"`
+	PageSize           int    `form:"pageSize,default=20" binding:"omitempty,min=1,max=100"`
+	EmployeeID         string `form:"employeeId"`
+	OvertimeCategoryID string `form:"overtimeCategoryId"`
+	From               string `form:"from"`
+	To                 string `form:"to"`
+	Q                  string `form:"q"`
+	sorting.Query
+	filtering.Params
 }
