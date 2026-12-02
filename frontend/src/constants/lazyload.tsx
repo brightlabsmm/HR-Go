@@ -192,3 +192,35 @@ export const OvertimeListPage = pageLoader(
   () => import("@/features/overtime/pages/overtime-list-page"),
   "OvertimeListPage"
 )
+
+// Phase 3: Workflows, KPI, Organization & Platform Reporting, Platform Settings & Audit Logs
+export const WorkflowListPage = pageLoader(
+  () => import("@/features/workflows/pages/workflow-list-page"),
+  "WorkflowListPage"
+)
+
+export const KPIListPage = pageLoader(
+  () => import("@/features/kpis/pages/kpi-list-page"),
+  "KPIListPage"
+)
+
+export const OrganizationReportsPage = pageLoader(
+  () => import("@/features/reports/pages/organization-reports-page"),
+  "OrganizationReportsPage"
+)
+
+export const PlatformReportsPage = pageLoader(
+  () => import("@/features/platform-reports/pages/platform-reports-page"),
+  "PlatformReportsPage"
+)
+
+export const PlatformSettingsPage = pageLoader(
+  () => import("@/features/platform-settings/pages/platform-settings-page"),
+  "PlatformSettingsPage"
+)
+
+export const PlatformAuditLogListPage = pageLoader(
+  () =>
+    import("@/features/platform-audit-logs/pages/platform-audit-log-list-page"),
+  "PlatformAuditLogListPage"
+)

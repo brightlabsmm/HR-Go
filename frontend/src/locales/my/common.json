@@ -18,8 +18,12 @@
     "attendance_imports": "ရုံးတက်ချိန် CSV သွင်း/ထုတ်",
     "leave": "ခွင့်ရက်စီမံခန့်ခွဲမှု",
     "overtime": "အချိန်ပိုစီမံခန့်ခွဲမှု",
+    "workflows": "အတည်ပြုချက် လုပ်ငန်းစဉ်များ",
+    "kpis": "KPI အကဲဖြတ်ချက်များ",
+    "reports": "အစီရင်ခံစာများ",
     "audit_logs": "Audit မှတ်တမ်းများ",
     "organization_settings": "အဖွဲ့အစည်း ဆက်တင်များ",
+    "platform_settings": "ပလက်ဖောင်း ဆက်တင်များ",
     "account": "ကျွန်ုပ်၏ account"
   },
   "header": {

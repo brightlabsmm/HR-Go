@@ -1,4 +1,5 @@
 import {
+  BarChart3Icon,
   BriefcaseIcon,
   Building2Icon,
   CalendarCheckIcon,
@@ -12,8 +13,10 @@ import {
   LayoutDashboardIcon,
   NetworkIcon,
   ShieldIcon,
+  TargetIcon,
   TimerIcon,
   UserRoundIcon,
+  WorkflowIcon,
 } from "lucide-react"
 
 import type { PortalNavItem } from "@/portals/types"
@@ -79,6 +82,14 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
     ],
   },
   {
+    to: "/kpis",
+    labelKey: "nav.kpis",
+    groupKey: "nav_groups.workforce",
+    icon: TargetIcon,
+    matchPrefix: "/kpis",
+    permissions: ["org.kpi.read", "org.kpi.manage"],
+  },
+  {
     to: "/attendance",
     labelKey: "nav.attendance",
     groupKey: "nav_groups.attendance",
@@ -141,6 +152,22 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
     icon: TimerIcon,
     matchPrefix: "/overtime",
     permissions: ["org.overtime.read", "org.overtime.approve", "org.overtime.manage"],
+  },
+  {
+    to: "/workflows",
+    labelKey: "nav.workflows",
+    groupKey: "nav_groups.attendance",
+    icon: WorkflowIcon,
+    matchPrefix: "/workflows",
+    permissions: ["org.workflow.read", "org.workflow.manage"],
+  },
+  {
+    to: "/reports",
+    labelKey: "nav.reports",
+    groupKey: "nav_groups.organization",
+    icon: BarChart3Icon,
+    matchPrefix: "/reports",
+    permissions: ["org.report.read", "org.report.manage", "org.report.export"],
   },
   {
     to: "/roles",

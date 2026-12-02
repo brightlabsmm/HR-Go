@@ -21,7 +21,9 @@ import {
   HolidayEditPage,
   HolidayListPage,
   HomePage,
+  KPIListPage,
   LeaveListPage,
+  OrganizationReportsPage,
   OrganizationSettingsPage,
   OvertimeListPage,
   PositionDetailPage,
@@ -36,6 +38,7 @@ import {
   UserDetailPage,
   UserEditPage,
   UserListPage,
+  WorkflowListPage,
 } from "@/constants/lazyload"
 
 export const organizationRoutes: RouteObject[] = [
@@ -66,6 +69,9 @@ export const organizationRoutes: RouteObject[] = [
   { path: "attendance/imports", element: <AttendanceImportPage /> },
   { path: "leave", element: <LeaveListPage /> },
   { path: "overtime", element: <OvertimeListPage /> },
+  { path: "workflows", element: <WorkflowListPage /> },
+  { path: "kpis", element: <KPIListPage /> },
+  { path: "reports", element: <OrganizationReportsPage /> },
   { path: "audit-logs", element: <AuditLogListPage /> },
   { path: "roles/:id", element: <RoleDetailPage /> },
   { path: "roles", element: <RoleListPage /> },
