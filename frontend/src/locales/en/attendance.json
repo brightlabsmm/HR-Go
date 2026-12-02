@@ -1,0 +1,179 @@
+{
+  "title": "Attendance",
+  "subtitle": "Track daily attendance, shift clock-ins, work hours, and correction requests",
+  "check_in": "Check In",
+  "check_out": "Check Out",
+  "quick_punch": "Quick Punch",
+  "manual_entry": "Manual Attendance Entry",
+  "tab_records": "Attendance Records",
+  "tab_corrections": "Correction Requests",
+  "all_status": "All status",
+  "month_label": "Month:",
+  "date_label": "Date:",
+  "default_shift": "Default",
+  "late_badge": "+{{count}}m late",
+  "early_badge": "-{{count}}m early",
+  "metrics": {
+    "present": "Present",
+    "late": "Late",
+    "absent": "Absent",
+    "half_day": "Half Day",
+    "total_worked": "Total Hours Worked",
+    "total_late": "Total Late Minutes",
+    "this_month": "This month",
+    "mins_total": "{{count}} mins total",
+    "unexcused": "Unexcused",
+    "recorded": "Recorded",
+    "accumulated": "Accumulated"
+  },
+  "columns": {
+    "employee": "Employee",
+    "date": "Date",
+    "shift": "Shift",
+    "check_in": "Check In",
+    "check_out": "Check Out",
+    "worked": "Worked Time",
+    "status": "Status",
+    "source": "Source",
+    "actions": "Actions"
+  },
+  "corrections": {
+    "title": "Attendance Corrections",
+    "subtitle": "Review and approve employee time adjustment requests",
+    "submit": "Submit Correction",
+    "submit_description": "Submit an attendance time adjustment request for manager review.",
+    "submit_button": "Submit Request",
+    "submit_success": "Correction submitted for review.",
+    "review": "Review Request",
+    "review_description": "Review adjustment requested by {{name}} for {{date}}.",
+    "approve": "Approve Request",
+    "reject": "Reject Request",
+    "confirm_approve": "Confirm Approval",
+    "confirm_reject": "Confirm Rejection",
+    "approve_success": "Correction approved and applied.",
+    "reject_success": "Correction rejected.",
+    "decision": "Decision",
+    "requested_in": "Requested Check-in",
+    "requested_out": "Requested Check-out",
+    "reason_label": "Reason",
+    "reason_input_label": "Reason for correction",
+    "reason_placeholder": "Explain why this time punch requires adjustment...",
+    "review_notes_label": "Review Remarks / Reason",
+    "rejection_placeholder": "Explanation for rejection...",
+    "approval_placeholder": "Optional approval note...",
+    "rejection_reason": "Reason for Rejection",
+    "empty_title": "No correction requests",
+    "empty_description": "Pending time-clock adjustment requests will appear here for review.",
+    "columns": {
+      "employee": "Employee",
+      "date": "Date",
+      "requested_in": "Requested Check-in",
+      "requested_out": "Requested Check-out",
+      "reason": "Employee Reason",
+      "status": "Status",
+      "reviewer": "Reviewer"
+    }
+  },
+  "status": {
+    "PRESENT": "Present",
+    "ABSENT": "Absent",
+    "LATE": "Late",
+    "HALF_DAY": "Half Day",
+    "EARLY_LEAVE": "Early Leave",
+    "ON_LEAVE": "On Leave",
+    "HOLIDAY": "Holiday"
+  },
+  "correction_status": {
+    "PENDING": "Pending Review",
+    "APPROVED": "Approved",
+    "REJECTED": "Rejected"
+  },
+  "punch": {
+    "title": "Quick Attendance Punch",
+    "description": "Record an employee check-in or check-out timestamp.",
+    "time_label": "Time",
+    "note_placeholder": "Optional punch note...",
+    "in_success": "Checked in successfully.",
+    "out_success": "Checked out successfully."
+  },
+  "manual": {
+    "description": "Create or override an attendance log for any day.",
+    "remarks_placeholder": "Reason or notes..."
+  },
+  "form": {
+    "employee": "Employee",
+    "employee_placeholder": "Select employee",
+    "date": "Attendance Date",
+    "shift": "Shift (Optional)",
+    "shift_placeholder": "Default assigned shift",
+    "check_in": "Check In Time",
+    "check_out": "Check Out Time",
+    "status": "Status",
+    "remarks": "Remarks / Notes",
+    "cancel": "Cancel",
+    "save": "Record Attendance"
+  },
+  "empty": {
+    "title": "No attendance records found",
+    "description": "Daily attendance punch-ins and manual records will appear here."
+  },
+  "imports": {
+    "title": "Attendance Import & Export",
+    "subtitle": "Download the CSV layout, fill in attendance rows to import, or export filtered attendance records",
+    "download_template": "Download Template",
+    "template_downloaded": "Attendance import CSV template downloaded.",
+    "export_csv": "Export CSV",
+    "import_csv": "Import CSV",
+    "guide_title": "Standard CSV Import Workflow",
+    "guide_steps": "1. Download the CSV layout template  ->  2. Fill in employee rows (YYYY-MM-DD, HH:MM)  ->  3. Upload the filled CSV file to import.",
+    "columns": {
+      "file": "File",
+      "total_rows": "Total Rows",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "status": "Status",
+      "imported_at": "Imported At",
+      "errors": "Errors"
+    },
+    "batch_status": {
+      "COMPLETED": "Completed",
+      "PARTIAL": "Partial",
+      "FAILED": "Failed"
+    },
+    "import_dialog": {
+      "title": "Import Attendance CSV",
+      "description": "Download the standard template first, fill in your attendance rows, then upload the CSV file or paste its contents below.",
+      "step_template_label": "Step 1: Get CSV Layout",
+      "step_template_hint": "Columns: employeeCode, attendanceDate (YYYY-MM-DD), checkIn (HH:MM), checkOut (HH:MM), status, remarks",
+      "upload_file": "Step 2: Choose CSV File",
+      "upload_button": "Select .csv file",
+      "file_loaded": "Loaded {{name}} ({{rows}} data row(s))",
+      "file_reference": "Batch File Reference",
+      "csv_content": "CSV Content Preview",
+      "rows_detected": "{{count}} data row(s) detected",
+      "run": "Run Import",
+      "success": "Imported {{success}}/{{total}} rows ({{status}})."
+    },
+    "export_dialog": {
+      "title": "Export Attendance CSV",
+      "description": "Choose optional date range, branch, and status filters before downloading the attendance report.",
+      "from_date": "From Date",
+      "to_date": "To Date",
+      "branch": "Branch",
+      "all_branches": "All branches",
+      "status": "Status",
+      "download": "Download CSV",
+      "success": "Attendance CSV exported."
+    },
+    "errors_dialog": {
+      "title": "Import Row Errors",
+      "description": "Failed rows from batch {{file}}.",
+      "view": "View ({{count}})",
+      "row": "Row {{row}}"
+    },
+    "empty": {
+      "title": "No CSV import batches yet",
+      "description": "Download the CSV layout template, fill in attendance records, and import them here."
+    }
+  }
+}

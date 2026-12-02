@@ -8,6 +8,9 @@ import {
   OrganizationEditPage,
   OrganizationListPage,
   PermissionListPage,
+  PlatformAuditLogListPage,
+  PlatformReportsPage,
+  PlatformSettingsPage,
   RoleDetailPage,
   RoleListPage,
   UserCreatePage,
@@ -29,5 +32,8 @@ export const platformRoutes: RouteObject[] = [
   { path: "roles/:id", element: <RoleDetailPage /> },
   { path: "roles", element: <RoleListPage /> },
   { path: "permissions", element: <PermissionListPage /> },
+  { path: "reports", element: <PlatformReportsPage /> },
+  { path: "audit-logs", element: <PlatformAuditLogListPage /> },
+  { path: "settings", element: <PlatformSettingsPage /> },
   { path: "account", element: <AccountPage /> },
 ]

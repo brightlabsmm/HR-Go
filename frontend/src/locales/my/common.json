@@ -2,6 +2,7 @@
   "app_name": "HR Go",
   "nav": {
     "home": "ပင်မစာမျက်နှာ",
+    "dashboard": "ဒက်ရှ်ဘုတ်",
     "login": "ဝင်ရောက်ရန်",
     "branches": "ဌာနခွဲများ",
     "organizations": "အဖွဲ့အစည်းများ",
@@ -10,7 +11,19 @@
     "roles": "Role များ",
     "permissions": "Permission များ",
     "positions": "ရာထူးများ",
+    "employees": "ဝန်ထမ်းများ",
+    "shifts": "အလုပ်ချိန်ဇယားများ",
+    "holidays": "ရုံးပိတ်ရက်များ",
+    "attendance": "အလုပ်တက်ရောက်မှု",
+    "attendance_imports": "ရုံးတက်ချိန် CSV သွင်း/ထုတ်",
+    "leave": "ခွင့်ရက်စီမံခန့်ခွဲမှု",
+    "overtime": "အချိန်ပိုစီမံခန့်ခွဲမှု",
+    "workflows": "အတည်ပြုချက် လုပ်ငန်းစဉ်များ",
+    "kpis": "KPI အကဲဖြတ်ချက်များ",
+    "reports": "အစီရင်ခံစာများ",
+    "audit_logs": "Audit မှတ်တမ်းများ",
     "organization_settings": "အဖွဲ့အစည်း ဆက်တင်များ",
+    "platform_settings": "ပလက်ဖောင်း ဆက်တင်များ",
     "account": "ကျွန်ုပ်၏ account"
   },
   "header": {
@@ -33,6 +46,7 @@
     "delete": "ဖျက်ရန်",
     "view": "အသေးစိတ် ကြည့်ရန်",
     "back": "နောက်သို့",
+    "apply": "အသုံးပြုရန်",
     "reset_filters": "စစ်ထုတ်မှု ပြန်စရန်",
     "back_home": "ပင်မစာမျက်နှာသို့"
   },
@@ -63,9 +77,35 @@
     "empty": "ရလဒ်မရှိပါ",
     "columns": "ကော်လံများ",
     "toggle_columns": "ကော်လံများ ပြရန်/ဖျောက်ရန်",
+    "sort": "စီရန်",
     "sort_asc": "အတက်စဉ် စီရန်",
     "sort_desc": "အဆင်းစဉ် စီရန်",
+    "sort_none": "မစီပါ",
     "clear_sort": "စီခြင်း ရှင်းရန်",
+    "clear_filter": "{{column}} စစ်ထုတ်မှု ရှင်းရန်",
+    "clear_column": "ကော်လံ ရှင်းရန်",
+    "column_menu": "{{column}} ကို စစ်ထုတ်/စီရန်",
+    "column_dialog_title": "{{column}}",
+    "column_dialog_description": "ဤကော်လံအတွက် စီခြင်းနှင့် စစ်ထုတ်မှု သတ်မှတ်ပါ။ ကော်လံများစွာကို တပြိုင်နက် စီပြီး စစ်ထုတ်နိုင်သည်။",
+    "filter_hint": "စစ်ထုတ်ရန် သို့မဟုတ် စီရန် ကော်လံအမည်ကို နှိပ်ပါ",
+    "filter_operator": "လုပ်ဆောင်ချက်",
+    "filter_value": "တန်ဖိုး",
+    "filter_value_placeholder": "တန်ဖိုးရွေးပါ",
+    "filter_search_placeholder": "ဤကော်လံတွင် ရှာရန်",
+    "filter_value_required": "ဤစစ်ထုတ်မှု အသုံးပြုရန် တန်ဖိုး ထည့်ပါ သို့မဟုတ် ရွေးပါ",
+    "filter_ops": {
+      "eq": "တူညီသည်",
+      "ne": "မတူညီပါ",
+      "gt": "ပိုကြီးသည်",
+      "gte": "ကြီးသည် သို့မဟုတ် ညီသည်",
+      "lt": "ပိုငယ်သည်",
+      "lte": "ငယ်သည် သို့မဟုတ် ညီသည်",
+      "like": "ပါဝင်သည် (စာလုံးအကြီးအသေး ထည့်သွင်း)",
+      "ilike": "ပါဝင်သည်",
+      "in": "စာရင်းထဲတွင်",
+      "isnull": "အလွတ်ဖြစ်သည်",
+      "notnull": "အလွတ်မဟုတ်ပါ"
+    },
     "row_actions": "တန်းလုပ်ဆောင်ချက်များ"
   },
   "language": "ဘာသာစကား",
@@ -98,7 +138,10 @@
     "reload": "ပြန်ဖွင့်ရန်"
   },
   "nav_groups": {
+    "overview": "ခြုံငုံသုံးသပ်ချက်",
     "structure": "ဖွဲ့စည်းပုံ",
+    "workforce": "ဝန်ထမ်းရေးရာ",
+    "attendance": "အချိန်နှင့် တက်ရောက်မှု",
     "people": "ဝန်ထမ်းနှင့် permission",
     "organization": "အဖွဲ့အစည်း",
     "compliance": "စစ်ဆေးမှု",
@@ -143,6 +186,8 @@
     "headline_platform": "HR Go tenant အားလုံးကို console တစ်ခုတည်းမှ စီမံပါ",
     "feature_structure": "ဌာနခွဲ၊ ဌာနနှင့် အစီရင်ခံမှု အဆင့်ဆင့်",
     "feature_access": "အဖွဲ့ဝင်တိုင်းအတွက် role အလိုက် permission",
-    "feature_audit": "ပြောင်းလဲမှုတိုင်း၏ မှတ်တမ်း အပြည့်အစုံ"
+    "feature_audit": "ပြောင်းလဲမှုတိုင်း၏ မှတ်တမ်း အပြည့်အစုံ",
+    "banner_login": "HR Go ဝင်ရောက်ရန် ဘန်နာ",
+    "banner_change_password": "HR Go password ပြောင်းရန် ဘန်နာ"
   }
 }

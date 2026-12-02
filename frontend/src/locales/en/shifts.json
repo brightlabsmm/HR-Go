@@ -1,0 +1,70 @@
+{
+  "title": "Shifts",
+  "subtitle": "Configure working hours, break durations, and shift assignments",
+  "add": "Add Shift",
+  "search_placeholder": "Search shifts...",
+  "all_status": "All status",
+  "all_branches": "All branches",
+  "all_branches_label": "All Branches",
+  "all_branches_option": "All branches (Workspace-wide)",
+  "default_badge": "Default",
+  "mins_unit": "{{count}} mins",
+  "status": {
+    "ACTIVE": "Active",
+    "INACTIVE": "Inactive"
+  },
+  "columns": {
+    "name": "Shift Name",
+    "timing": "Hours",
+    "break": "Break",
+    "branch": "Branch",
+    "default": "Default",
+    "status": "Status",
+    "actions": "Actions"
+  },
+  "sections": {
+    "details": "Shift Schedule Details"
+  },
+  "form": {
+    "create_title": "Create Shift",
+    "edit_title": "Edit Shift",
+    "name": "Shift Name",
+    "start_time": "Start Time (HH:MM)",
+    "end_time": "End Time (HH:MM)",
+    "break_minutes": "Break Duration (Minutes)",
+    "branch": "Branch",
+    "status": "Status",
+    "is_default": "Set as Default Shift",
+    "is_default_desc": "Automatically applied to employees without specific shift assignments",
+    "cancel": "Cancel",
+    "save": "Save Changes",
+    "create": "Create Shift",
+    "errors": {
+      "name": "Shift name is required.",
+      "name_max": "Shift name must not exceed 100 characters.",
+      "start_time": "Start time is required in HH:MM format.",
+      "end_time": "End time is required in HH:MM format.",
+      "break_minutes": "Break minutes must be between 0 and 480."
+    }
+  },
+  "assignments": {
+    "title": "Shift Assignments",
+    "assign": "Assign Employee to Shift",
+    "columns": {
+      "employee": "Employee",
+      "shift": "Shift",
+      "period": "Effective Period",
+      "status": "Status"
+    }
+  },
+  "empty": {
+    "title": "No shifts configured",
+    "description": "Create shift schedules for your team to track attendance against regular hours."
+  },
+  "delete": {
+    "title": "Delete Shift",
+    "description": "Are you sure you want to delete {{name}}?",
+    "confirm": "Delete Shift",
+    "success": "Shift deleted successfully."
+  }
+}
