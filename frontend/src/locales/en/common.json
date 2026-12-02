@@ -18,8 +18,12 @@
     "attendance_imports": "Import & Export",
     "leave": "Leave",
     "overtime": "Overtime",
+    "workflows": "Approval Workflows",
+    "kpis": "KPI Evaluations",
+    "reports": "Reports",
     "audit_logs": "Audit Logs",
     "organization_settings": "Settings",
+    "platform_settings": "Platform Settings",
     "account": "My account"
   },
   "header": {

@@ -44,5 +44,26 @@ describe("sidebar nav active matching", () => {
       findActiveNavItemForList(PLATFORM_NAV, "/organizations/org-1")?.to
     ).toBe("/")
     expect(findActiveNavItemForList(PLATFORM_NAV, "/users")?.to).toBe("/users")
+    expect(findActiveNavItemForList(PLATFORM_NAV, "/reports")?.to).toBe(
+      "/reports"
+    )
+    expect(findActiveNavItemForList(PLATFORM_NAV, "/audit-logs")?.to).toBe(
+      "/audit-logs"
+    )
+    expect(findActiveNavItemForList(PLATFORM_NAV, "/settings")?.to).toBe(
+      "/settings"
+    )
+  })
+
+  it("highlights Phase 3 routes in organization nav", () => {
+    expect(findActiveNavItemForList(ORGANIZATION_NAV, "/workflows")?.to).toBe(
+      "/workflows"
+    )
+    expect(findActiveNavItemForList(ORGANIZATION_NAV, "/kpis")?.to).toBe(
+      "/kpis"
+    )
+    expect(findActiveNavItemForList(ORGANIZATION_NAV, "/reports")?.to).toBe(
+      "/reports"
+    )
   })
 })

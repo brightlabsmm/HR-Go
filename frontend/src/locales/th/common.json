@@ -18,8 +18,12 @@
     "attendance_imports": "นำเข้า/ส่งออกเวลาทำงาน",
     "leave": "การลางาน",
     "overtime": "ทำงานล่วงเวลา",
+    "workflows": "ขั้นตอนการอนุมัติ",
+    "kpis": "การประเมิน KPI",
+    "reports": "รายงาน",
     "audit_logs": "บันทึกการตรวจสอบ",
     "organization_settings": "การตั้งค่าองค์กร",
+    "platform_settings": "การตั้งค่าแพลตฟอร์ม",
     "account": "บัญชีของฉัน"
   },
   "header": {
