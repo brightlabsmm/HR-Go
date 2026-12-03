@@ -7,6 +7,23 @@
   "organization": "องค์กร",
   "roles": "บทบาท",
   "sections": {
-    "profile": "โปรไฟล์"
+    "profile": "โปรไฟล์",
+    "security": "ความปลอดภัย",
+    "security_description": "เปลี่ยนรหัสผ่านบัญชีของคุณ"
+  },
+  "change_password": {
+    "confirm_password": "ยืนยันรหัสผ่านใหม่",
+    "confirm_password_required": "กรุณายืนยันรหัสผ่านใหม่",
+    "current_password": "รหัสผ่านปัจจุบัน",
+    "current_password_required": "ต้องระบุรหัสผ่านปัจจุบัน",
+    "new_password": "รหัสผ่านใหม่",
+    "new_password_complexity": "รหัสผ่านต้องมีตัวอักษรพิมพ์ใหญ่ 1 ตัว ตัวอักษรพิมพ์เล็ก 1 ตัว และตัวเลข 1 ตัว",
+    "new_password_min": "รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร",
+    "password_common": "รหัสผ่านนี้พบได้บ่อยหรือคาดเดาง่ายเกินไป",
+    "password_must_differ": "รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านปัจจุบัน",
+    "passwords_must_match": "รหัสผ่านไม่ตรงกัน",
+    "submit": "อัปเดตรหัสผ่าน",
+    "success": "เปลี่ยนรหัสผ่านสำเร็จ",
+    "title": "เปลี่ยนรหัสผ่าน"
   }
 }
