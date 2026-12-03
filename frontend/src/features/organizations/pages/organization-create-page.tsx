@@ -9,7 +9,7 @@ import { applyApiFieldErrors, notifyApiError } from "@/app/api/feedback"
 import { COUNTRY_OPTIONS, isValidCountryCode } from "@/constants/countries"
 import { ForbiddenState } from "@/components/common/forbidden-state"
 import { FormPhoneInput } from "@/components/common/form/form-phone-input"
-import { FormSelectInput } from "@/components/common/form/form-select-input"
+import { FormComboBoxInput } from "@/components/common/form/form-combo-box-input"
 import { FormTextInput } from "@/components/common/form/form-text-input"
 import { FormTextareaInput } from "@/components/common/form/form-textarea-input"
 import { FormActions } from "@/components/common/form-actions"
@@ -195,7 +195,7 @@ export function OrganizationCreatePage() {
               label={t("form.phone")}
               disabled={isPending}
             />
-            <FormSelectInput
+            <FormComboBoxInput
               control={control}
               name="country"
               required

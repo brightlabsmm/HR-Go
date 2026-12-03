@@ -15,7 +15,7 @@ import { FormFieldGrid } from "@/components/common/form-field-grid"
 import { FormSkeleton } from "@/components/common/form-skeleton"
 import { FormSection, formStackClassName } from "@/components/common/form-section"
 import { FormPhoneInput } from "@/components/common/form/form-phone-input"
-import { FormSelectInput } from "@/components/common/form/form-select-input"
+import { FormComboBoxInput } from "@/components/common/form/form-combo-box-input"
 import { FormTextInput } from "@/components/common/form/form-text-input"
 import { FormTextareaInput } from "@/components/common/form/form-textarea-input"
 import { MotionStack } from "@/components/common/motion-stack"
@@ -229,7 +229,7 @@ export function OrganizationSettingsPage() {
                     required
                     label={t("fields.phone")}
                   />
-                  <FormSelectInput
+                  <FormComboBoxInput
                     control={control}
                     name="country"
                     required

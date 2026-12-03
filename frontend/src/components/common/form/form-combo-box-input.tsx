@@ -33,6 +33,7 @@ export function FormComboBoxInput<TFieldValues extends FieldValues>({
   label,
   description,
   disabled = false,
+  required = false,
   className,
   options,
   placeholder,
@@ -58,6 +59,7 @@ export function FormComboBoxInput<TFieldValues extends FieldValues>({
             description={description}
             error={fieldState.error?.message}
             invalid={fieldState.invalid}
+            required={required}
             className={className}
           >
             <Combobox
