@@ -74,6 +74,7 @@ export function FormComboBoxInput<TFieldValues extends FieldValues>({
                 placeholder={searchPlaceholder}
                 disabled={disabled}
                 aria-invalid={fieldState.invalid}
+                onFocus={(event) => event.currentTarget.select()}
               />
               <ComboboxContent>
                 <ComboboxEmpty>{noResults}</ComboboxEmpty>
