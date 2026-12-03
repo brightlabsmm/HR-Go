@@ -228,6 +228,7 @@ export function OrganizationSettingsPage() {
                     name="contactPhone"
                     required
                     label={t("fields.phone")}
+                    className="lg:col-span-2"
                   />
                   <FormComboBoxInput
                     control={control}
