@@ -84,6 +84,7 @@ export function OrganizationCreatePage() {
 
   const { control, handleSubmit, setError, reset, formState } = useForm<FormValues>({
     resolver: zodResolver(schema),
+    mode: "onTouched",
     defaultValues: {
       organizationCode: "",
       legalName: "",
