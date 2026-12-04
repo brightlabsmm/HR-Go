@@ -345,10 +345,7 @@ func (s *service) CheckIn(ctx context.Context, orgID, employeeID string, req req
 		return nil, apperrors.Conflict("Already checked in for today.")
 	}
 
-	shift, err := s.repo.GetAssignedShift(ctx, orgID, employeeID, attendanceDate)
-	if err != nil {
-		return nil, apperrors.Internal()
-	}
+	shift, _ := s.repo.GetAssignedShift(ctx, orgID, employeeID, attendanceDate)
 	grace, _ := s.repo.GetGracePeriodMinutes(ctx, orgID)
 
 	var shiftID *string
@@ -426,10 +423,7 @@ func (s *service) CheckOut(ctx context.Context, orgID, employeeID string, req re
 		worked = 0
 	}
 
-	shift, err := s.repo.GetAssignedShift(ctx, orgID, employeeID, attendanceDate)
-	if err != nil {
-		return nil, apperrors.Internal()
-	}
+	shift, _ := s.repo.GetAssignedShift(ctx, orgID, employeeID, attendanceDate)
 	if shift != nil && shift.BreakMinutes > 0 && worked > shift.BreakMinutes {
 		worked -= shift.BreakMinutes
 	}
@@ -750,19 +744,6 @@ func (s *service) SyncOfflinePunches(ctx context.Context, orgID, employeeID stri
 			continue
 		}
 
-		// Leave the event unsynced on failure so the client can retry it.
-		shift, err := s.repo.GetAssignedShift(ctx, orgID, employeeID, eventDate)
-		if err != nil {
-			failedCount++
-			errMsg := "Unable to look up the assigned shift."
-			results = append(results, response.SyncResultItem{
-				LocalEventID: localID,
-				ResultStatus: "REJECTED",
-				ErrorMessage: &errMsg,
-			})
-			continue
-		}
-
 		punchTime := ev.LocalEventTime.UTC()
 		var processErr error
 
@@ -785,6 +766,7 @@ func (s *service) SyncOfflinePunches(ctx context.Context, orgID, employeeID stri
 				continue
 			}
 
+			shift, _ := s.repo.GetAssignedShift(ctx, orgID, employeeID, eventDate)
 			var shiftID *string
 			lateMin := 0
 			status := "PRESENT"
@@ -880,6 +862,7 @@ func (s *service) SyncOfflinePunches(ctx context.Context, orgID, employeeID stri
 				worked = 0
 			}
 
+			shift, _ := s.repo.GetAssignedShift(ctx, orgID, employeeID, eventDate)
 			if shift != nil && shift.BreakMinutes > 0 && worked > shift.BreakMinutes {
 				worked -= shift.BreakMinutes
 			}

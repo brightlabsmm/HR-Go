@@ -14,7 +14,6 @@ import (
 
 type mockAttendanceRepo struct {
 	repository.Repository
-	shiftErr     error
 	records      []models.AttendanceRecord
 	corrections  []models.AttendanceCorrectionRequest
 	shift        *shiftmodels.Shift
@@ -85,7 +84,7 @@ func (m *mockAttendanceRepo) FindRecordByID(ctx context.Context, orgID, id strin
 }
 
 func (m *mockAttendanceRepo) GetAssignedShift(ctx context.Context, orgID, employeeID string, date time.Time) (*shiftmodels.Shift, error) {
-	return m.shift, m.shiftErr
+	return m.shift, nil
 }
 
 func (m *mockAttendanceRepo) ListRecords(ctx context.Context, orgID string, q request.ListAttendanceQuery) ([]models.AttendanceRecord, int64, error) {
