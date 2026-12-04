@@ -70,7 +70,7 @@
     "subtitle": "အဖွဲ့အစည်း စီမံခန့်ခွဲသူ ဝန်ထမ်းနှင့် login အကောင့် ဖန်တီးပါ။",
     "first_name": "အမည်ရှေ့ပိုင်း",
     "last_name": "အမည်နောက်ပိုင်း",
-    "email": "အီးမေးလ်",
+    "email": "email",
     "employee_code": "ဝန်ထမ်းကုဒ် / အမှတ်သညာ",
     "employee_code_placeholder": "ဥပမာ - EMP-001",
     "employee_code_hint": "ဤကုဒ်ကို ဝန်ထမ်းကုဒ်အဖြစ်ရော login ID အဖြစ်ပါ အသုံးပြုပါမည်။",
