@@ -3,6 +3,7 @@
   "not_found": "Department not found.",
   "subtitle": "Organize departments, optionally by branch.",
   "add": "Add department",
+  "search_placeholder": "Search by code or department name",
   "all_status": "All status",
   "all_branches": "All branches",
   "columns": {

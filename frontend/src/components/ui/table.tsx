@@ -5,9 +5,12 @@ function Table({ className, ...props }: ComponentProps<"table">) {
   return (
     <div
       data-slot="table-container"
-      className={cn("min-h-[50dvh] bg-transparent md:min-h-0", className)}
+      className={cn(
+        "flex min-h-[400px] flex-1 flex-col overflow-hidden rounded-lg border border-border bg-[linear-gradient(to_bottom,var(--accent)_3.25rem,var(--surface)_3.25rem)] md:bg-[linear-gradient(to_bottom,var(--accent)_3rem,var(--surface)_3rem)]",
+        className
+      )}
     >
-      <div className="w-full overflow-x-auto">
+      <div className="min-h-0 w-full flex-1 overflow-auto [scrollbar-width:auto]  [&::-webkit-scrollbar]:size-1.5 [&::-webkit-scrollbar-button]:hidden [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-muted-foreground/35 hover:[&::-webkit-scrollbar-thumb]:bg-muted-foreground/60 [&::-webkit-scrollbar-track]:bg-transparent">
         <table
           data-slot="table"
           className="w-full min-w-max border-collapse text-small-1 text-foreground"
@@ -19,14 +22,23 @@ function Table({ className, ...props }: ComponentProps<"table">) {
 }
 
 function TableHeader({ className, ...props }: ComponentProps<"thead">) {
-  return <thead data-slot="table-header" className={className} {...props} />
+  return (
+    <thead
+      data-slot="table-header"
+      className={cn(
+        "sticky top-0 z-10 bg-accent text-accent-foreground",
+        className
+      )}
+      {...props}
+    />
+  )
 }
 
 function TableBody({ className, ...props }: ComponentProps<"tbody">) {
   return (
     <tbody
       data-slot="table-body"
-      className={cn("[&_tr:last-child_td]:border-b-0", className)}
+      className={cn("bg-surface [&_tr:last-child_td]:border-b-0", className)}
       {...props}
     />
   )
@@ -36,7 +48,7 @@ function TableRow({ className, ...props }: ComponentProps<"tr">) {
   return (
     <tr
       data-slot="table-row"
-      className={cn("group/table-row transition-colors hover:bg-accent/40", className)}
+      className={cn("group/table-row transition-colors hover:bg-muted/30", className)}
       {...props}
     />
   )
@@ -47,7 +59,7 @@ function TableHead({ className, ...props }: ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-12 border-b border-border bg-transparent px-3 text-left align-middle text-small-2 font-medium whitespace-nowrap text-muted-foreground first:pl-0 last:pr-0 md:h-11 md:px-4 md:first:pl-1 md:last:pr-1",
+        "sticky top-0 z-10 h-13 bg-accent px-4 text-left align-middle text-small-1 font-semibold whitespace-nowrap text-accent-foreground md:h-12",
         className
       )}
       {...props}
@@ -60,7 +72,7 @@ function TableCell({ className, ...props }: ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "h-20 border-b border-hair px-3 align-middle whitespace-nowrap first:pl-0 last:pr-0 md:h-16 md:px-4 md:first:pl-1 md:last:pr-1",
+        "border-b border-hair px-4 py-4 align-middle whitespace-nowrap",
         className
       )}
       {...props}

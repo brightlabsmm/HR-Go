@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { Building2Icon, ContactIcon, HashIcon } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
@@ -13,7 +14,7 @@ import {
 import { FormActions } from "@/components/common/form-actions"
 import { FormFieldGrid } from "@/components/common/form-field-grid"
 import { FormSkeleton } from "@/components/common/form-skeleton"
-import { FormSection, formStackClassName } from "@/components/common/form-section"
+import { FormSection } from "@/components/common/form-section"
 import { FormPhoneInput } from "@/components/common/form/form-phone-input"
 import { FormSelectInput } from "@/components/common/form/form-select-input"
 import { FormTextInput } from "@/components/common/form/form-text-input"
@@ -127,7 +128,7 @@ export function OrganizationSettingsPage() {
   const name = organization?.displayName || organization?.legalName || ""
 
   return (
-    <MotionStack className="flex flex-col gap-8 pb-2">
+    <MotionStack className="flex min-h-full flex-1 flex-col gap-6">
       <PageHeader
         title={t("title")}
         description={t("subtitle")}
@@ -141,10 +142,11 @@ export function OrganizationSettingsPage() {
           initials={getInitials(...name.split(" "))}
           badges={organization ? <StatusBadge status={organization.status} /> : null}
         />
-        <div className="flex min-w-0 flex-col gap-8">
+        <div className="flex min-w-0 flex-col gap-6">
           <form
+            id="organization-settings-form"
             noValidate
-            className={formStackClassName}
+            className="flex flex-col gap-6"
             onSubmit={handleSubmit(async (values) => {
               try {
                 await updateMutation.mutateAsync({
@@ -168,6 +170,7 @@ export function OrganizationSettingsPage() {
             <FormSection
               legend={t("sections.identity")}
               description={t("sections.identity_description")}
+              icon={<Building2Icon />}
             >
               {isLoading ? (
                 <FormSkeleton fields={3} columns={2} />
@@ -210,6 +213,7 @@ export function OrganizationSettingsPage() {
             <FormSection
               legend={t("sections.contact")}
               description={t("sections.contact_description")}
+              icon={<ContactIcon />}
             >
               {isLoading ? (
                 <FormSkeleton fields={4} columns={2} />
@@ -251,6 +255,7 @@ export function OrganizationSettingsPage() {
             <FormSection
               legend={t("sections.code_formats")}
               description={t("sections.code_formats_description")}
+              icon={<HashIcon />}
             >
               {isLoading ? (
                 <FormSkeleton fields={2} columns={2} />
@@ -273,22 +278,23 @@ export function OrganizationSettingsPage() {
                 </FormFieldGrid>
               )}
             </FormSection>
-
-            {canUpdate ? (
-              <FormActions>
-                <Button
-                  type="submit"
-                  disabled={isLoading || updateMutation.isPending || !formState.isDirty}
-                >
-                  {updateMutation.isPending
-                    ? tCommon("actions.submit")
-                    : t("save")}
-                </Button>
-              </FormActions>
-            ) : null}
           </form>
         </div>
       </div>
+
+      {canUpdate ? (
+        <FormActions>
+          <Button
+            type="submit"
+            form="organization-settings-form"
+            disabled={isLoading || updateMutation.isPending || !formState.isDirty}
+          >
+            {updateMutation.isPending
+              ? tCommon("actions.submit")
+              : t("save")}
+          </Button>
+        </FormActions>
+      ) : null}
     </MotionStack>
   )
 }

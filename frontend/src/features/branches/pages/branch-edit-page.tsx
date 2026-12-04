@@ -68,7 +68,7 @@ export function BranchEditPage() {
   }
 
   return (
-    <section className="pb-6">
+    <section className="flex min-h-full flex-1 flex-col">
       <BranchForm
         isEdit
         isPending={updateMutation.isPending}

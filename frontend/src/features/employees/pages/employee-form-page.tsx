@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import {
+  BriefcaseIcon,
   CheckCircle2Icon,
   CheckIcon,
+  ContactIcon,
   CopyIcon,
   EyeClosed,
   EyeIcon,
+  ShieldCheckIcon,
 } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
@@ -301,7 +304,7 @@ export function EmployeeFormPage() {
   }
 
   return (
-    <section className="flex flex-col gap-8 pb-6">
+    <section className="flex min-h-full flex-1 flex-col gap-6">
       <FormPageHeader
         title={isEdit ? t("form.edit_title") : t("form.create_title")}
         subtitle={
@@ -388,7 +391,7 @@ export function EmployeeFormPage() {
           }
         })}
       >
-        <FormSection legend={t("sections.basic")}>
+        <FormSection legend={t("sections.basic")} icon={<BriefcaseIcon />}>
           {isLoading ? (
             <FormSkeleton fields={6} columns={2} />
           ) : (
@@ -464,7 +467,7 @@ export function EmployeeFormPage() {
           )}
         </FormSection>
 
-        <FormSection legend={t("sections.personal")}>
+        <FormSection legend={t("sections.personal")} icon={<ContactIcon />}>
           {isLoading ? (
             <FormSkeleton fields={6} columns={2} />
           ) : (
@@ -518,7 +521,7 @@ export function EmployeeFormPage() {
           )}
         </FormSection>
 
-        <FormSection legend={t("sections.access")}>
+        <FormSection legend={t("sections.access")} icon={<ShieldCheckIcon />}>
           {rolesQuery.isPending ? (
             <FormSkeleton fields={1} />
           ) : (

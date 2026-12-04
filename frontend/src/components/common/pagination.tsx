@@ -29,10 +29,10 @@ interface PaginationProps {
 
 function pageControlClassName(isActive = false) {
   return cn(
-    "inline-flex size-8 items-center justify-center rounded-lg text-small-1 font-medium transition-colors",
+    "inline-flex size-9 items-center justify-center rounded-lg text-small-1 font-medium transition-colors",
     isActive
       ? "bg-primary text-primary-foreground"
-      : "text-foreground hover:bg-accent"
+      : "bg-accent text-primary hover:bg-primary/15"
   )
 }
 
@@ -78,7 +78,7 @@ export function Pagination({
   return (
     <nav
       className={cn(
-        "flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4",
+        "flex flex-col gap-3  sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4",
         className
       )}
       aria-label={t("pagination.label")}
@@ -98,7 +98,7 @@ export function Pagination({
           <SelectTrigger
             size="sm"
             aria-label={t("pagination.page_size")}
-            className="h-8 w-[4.5rem] min-w-0 rounded-lg border-border bg-surface px-3 text-[13px] font-medium text-foreground shadow-none data-[size=sm]:h-8 data-popup-open:border-border [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:text-muted-foreground"
+            className="h-9 w-[4.75rem] min-w-0 rounded-lg border-transparent bg-accent px-3 text-small-1 font-medium text-primary shadow-none hover:bg-primary/15 data-[size=sm]:h-9 data-popup-open:border-transparent [&_svg:not([class*='size-'])]:size-4 [&_svg]:text-primary"
           >
             <SelectValue />
           </SelectTrigger>
@@ -124,7 +124,7 @@ export function Pagination({
             </Link>
           ) : (
             <span
-              className={cn(pageControlClassName(), "pointer-events-none text-grey")}
+              className={cn(pageControlClassName(), "pointer-events-none opacity-50")}
               aria-hidden
             >
               <ChevronLeftIcon className="size-4" />
@@ -136,9 +136,9 @@ export function Pagination({
               return (
                 <span
                   key={`ellipsis-${index}`}
-                  className="flex size-8 items-center justify-center text-small-1 font-medium text-grey"
+                  className="inline-flex size-9 items-center justify-center rounded-lg bg-accent text-small-1 font-medium text-primary"
                 >
-                  …
+                  ...
                 </span>
               )
             }
@@ -168,7 +168,7 @@ export function Pagination({
             </Link>
           ) : (
             <span
-              className={cn(pageControlClassName(), "pointer-events-none text-grey")}
+              className={cn(pageControlClassName(), "pointer-events-none opacity-50")}
               aria-hidden
             >
               <ChevronRightIcon className="size-4" />

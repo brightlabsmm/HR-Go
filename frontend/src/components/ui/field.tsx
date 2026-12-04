@@ -101,7 +101,7 @@ function FieldLabel({ className, ...props }: ComponentProps<typeof Label>) {
     <Label
       data-slot="field-label"
       className={cn(
-        "group/field-label peer/field-label flex h-6 w-fit items-center gap-2 text-small-1 font-medium leading-none text-secondary group-data-[disabled=true]/field:opacity-50",
+        "group/field-label peer/field-label flex h-6 w-fit items-center gap-2 text-small-1 font-medium leading-none text-foreground group-data-[disabled=true]/field:opacity-50",
         className
       )}
       {...props}

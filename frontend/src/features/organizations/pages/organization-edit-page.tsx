@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { Building2Icon, ContactIcon } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { useNavigate, useParams } from "react-router"
@@ -111,7 +112,7 @@ export function OrganizationEditPage() {
   }
 
   return (
-    <section className="flex flex-col gap-8 pb-6">
+    <section className="flex min-h-full flex-1 flex-col gap-6">
       <OrganizationDetailHeader
         organizationId={id}
         backTo={detailPath}
@@ -157,6 +158,7 @@ export function OrganizationEditPage() {
         <FormSection
           legend={t("sections.identity")}
           description={t("sections.identity_description")}
+          icon={<Building2Icon />}
         >
           {isLoading ? (
             <FormSkeleton fields={3} columns={2} />
@@ -189,6 +191,7 @@ export function OrganizationEditPage() {
         <FormSection
           legend={t("sections.contact")}
           description={t("sections.contact_description")}
+          icon={<ContactIcon />}
         >
           {isLoading ? (
             <FormSkeleton fields={3} columns={2} />

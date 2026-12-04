@@ -1,12 +1,14 @@
 import { useMemo, useState } from "react"
-import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { PlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { useSearchParams } from "react-router"
+import { useNavigate, useSearchParams } from "react-router"
 
 import { notifyApiError } from "@/app/api/feedback"
+import { ConfirmDialog } from "@/components/common/confirm-dialog"
 import {
   createDataTableColumns,
   DataTable,
+  DataTableActions,
 } from "@/components/common/data-table"
 import { FilterBar } from "@/components/common/filter-bar"
 import { FilterSelect } from "@/components/common/filter-select"
@@ -19,32 +21,13 @@ import { SearchBox } from "@/components/common/search-box"
 import { TableSkeleton } from "@/components/common/table-skeleton"
 import { ToneBadge } from "@/components/common/tone-badge"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { Textarea } from "@/components/ui/textarea"
 import { PAGE_PARAM, PAGE_SIZE_PARAM } from "@/constants/pagination"
 import { usePermissions } from "@/shared/hooks/use-permissions"
 import { useEmployeesQuery } from "@/shared/queries/employee.query"
 import {
-  useCreateKPIMutation,
   useDeleteKPIMutation,
   useKPIsQuery,
-  useUpdateKPIMutation,
 } from "@/shared/queries/kpi.query"
 import type { KPIRecord } from "@/shared/services/kpi.service"
 import { toast } from "@/shared/stores/toast.store"
@@ -62,6 +45,8 @@ function scoreTone(score: number) {
 
 export function KPIListPage() {
   const { i18n } = useTranslation()
+  const { t: tCommon } = useTranslation("common")
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const { can } = usePermissions()
   const canManage = can("org.kpi.manage")
@@ -82,18 +67,8 @@ export function KPIListPage() {
     q: q || undefined,
   })
   const employeesQuery = useEmployeesQuery({ page: 1, limit: 100 })
-
-  const createMut = useCreateKPIMutation()
-  const updateMut = useUpdateKPIMutation()
   const deleteMut = useDeleteKPIMutation()
-
-  const [showDialog, setShowDialog] = useState(false)
-  const [editing, setEditing] = useState<KPIRecord | null>(null)
-  const [formEmpId, setFormEmpId] = useState("")
-  const [formName, setFormName] = useState("")
-  const [formScore, setFormScore] = useState("85")
-  const [formDate, setFormDate] = useState(new Date().toISOString().slice(0, 10))
-  const [formNotes, setFormNotes] = useState("")
+  const [deleteTarget, setDeleteTarget] = useState<KPIRecord | null>(null)
 
   const employeeItems = useMemo(
     () =>
@@ -113,25 +88,6 @@ export function KPIListPage() {
     }
     next.delete(PAGE_PARAM)
     setSearchParams(next)
-  }
-
-  function openDialog(rec?: KPIRecord) {
-    if (rec) {
-      setEditing(rec)
-      setFormEmpId(rec.employeeId)
-      setFormName(rec.kpiName)
-      setFormScore(String(rec.score))
-      setFormDate(rec.evaluationDate)
-      setFormNotes(rec.notes ?? "")
-    } else {
-      setEditing(null)
-      setFormEmpId("")
-      setFormName("")
-      setFormScore("85")
-      setFormDate(new Date().toISOString().slice(0, 10))
-      setFormNotes("")
-    }
-    setShowDialog(true)
   }
 
   const columns = col.columns([
@@ -185,30 +141,10 @@ export function KPIListPage() {
       meta: { align: "end" },
       cell: ({ row }) =>
         canManage ? (
-          <div className="flex items-center justify-end gap-1">
-            <Button
-              size="icon-sm"
-              variant="outline"
-              title="Edit KPI record"
-              onClick={() => openDialog(row.original)}
-            >
-              <PencilIcon className="size-4" />
-            </Button>
-            <Button
-              size="icon-sm"
-              variant="outline"
-              title="Delete KPI record"
-              disabled={deleteMut.isPending}
-              onClick={() =>
-                deleteMut.mutate(row.original.id, {
-                  onSuccess: () => toast.success("KPI record deleted."),
-                  onError: (err) => notifyApiError(err),
-                })
-              }
-            >
-              <Trash2Icon className="size-4 text-destructive" />
-            </Button>
-          </div>
+          <DataTableActions
+            onEdit={() => void navigate(`/kpis/${row.original.id}/edit`)}
+            onDelete={() => setDeleteTarget(row.original)}
+          />
         ) : (
           "—"
         ),
@@ -222,7 +158,7 @@ export function KPIListPage() {
         description="Track and manage employee Key Performance Indicator scores and evaluation history"
         actions={
           canManage ? (
-            <Button type="button" onClick={() => openDialog()}>
+            <Button type="button" onClick={() => void navigate("/kpis/new")}>
               <PlusIcon className="size-4" />
               Record KPI
             </Button>
@@ -287,138 +223,36 @@ export function KPIListPage() {
             data={kpisQuery.data?.items ?? []}
             getRowId={(r) => r.id}
             label="KPI Evaluations"
+            onRowClick={(r) => void navigate(`/kpis/${r.id}`)}
           />
         )}
       </ListCard>
 
-      <Dialog open={showDialog} onOpenChange={setShowDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {editing ? "Edit KPI Evaluation" : "Record KPI Evaluation"}
-            </DialogTitle>
-            <DialogDescription>
-              Enter the evaluation score, date, and remarks for the employee.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-3 py-2">
-            {!editing && (
-              <div>
-                <Label>Employee</Label>
-                <Select
-                  items={employeeItems}
-                  value={formEmpId}
-                  onValueChange={(v) => setFormEmpId(v ?? "")}
-                >
-                  <SelectTrigger className="mt-1">
-                    <SelectValue placeholder="Select employee" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {employeeItems.map((e) => (
-                      <SelectItem key={e.value} value={e.value}>
-                        {e.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-            <div>
-              <Label>KPI Metric Name</Label>
-              <Input
-                className="mt-1"
-                value={formName}
-                onChange={(e) => setFormName(e.target.value)}
-                placeholder="Q4 Delivery Quality"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <Label>Score</Label>
-                <Input
-                  type="number"
-                  step="0.5"
-                  min={0}
-                  max={1000}
-                  className="mt-1"
-                  value={formScore}
-                  onChange={(e) => setFormScore(e.target.value)}
-                />
-              </div>
-              <div>
-                <Label>Evaluation Date</Label>
-                <Input
-                  type="date"
-                  className="mt-1"
-                  value={formDate}
-                  onChange={(e) => setFormDate(e.target.value)}
-                />
-              </div>
-            </div>
-            <div>
-              <Label>Notes (Optional)</Label>
-              <Textarea
-                className="mt-1"
-                value={formNotes}
-                onChange={(e) => setFormNotes(e.target.value)}
-                placeholder="Performance review notes..."
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowDialog(false)}>
-              Cancel
-            </Button>
-            <Button
-              loading={createMut.isPending || updateMut.isPending}
-              disabled={
-                (!editing && !formEmpId) || !formName.trim() || !formDate
-              }
-              onClick={() => {
-                if (editing) {
-                  updateMut.mutate(
-                    {
-                      id: editing.id,
-                      input: {
-                        kpiName: formName.trim(),
-                        score: Number(formScore) || 0,
-                        evaluationDate: formDate,
-                        notes: formNotes.trim() || null,
-                      },
-                    },
-                    {
-                      onSuccess: () => {
-                        setShowDialog(false)
-                        toast.success("KPI evaluation updated.")
-                      },
-                      onError: (err) => notifyApiError(err),
-                    }
-                  )
-                } else {
-                  createMut.mutate(
-                    {
-                      employeeId: formEmpId,
-                      kpiName: formName.trim(),
-                      score: Number(formScore) || 0,
-                      evaluationDate: formDate,
-                      notes: formNotes.trim() || null,
-                    },
-                    {
-                      onSuccess: () => {
-                        setShowDialog(false)
-                        toast.success("KPI evaluation recorded.")
-                      },
-                      onError: (err) => notifyApiError(err),
-                    }
-                  )
-                }
-              }}
-            >
-              {editing ? "Save Changes" : "Record KPI"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete KPI Evaluation?"
+        description={
+          deleteTarget
+            ? `This will permanently delete "${deleteTarget.kpiName}" for ${deleteTarget.employeeName || deleteTarget.employeeId}.`
+            : ""
+        }
+        confirmLabel={tCommon("actions.delete")}
+        confirmVariant="destructive"
+        isPending={deleteMut.isPending}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+        onConfirm={() => {
+          if (!deleteTarget) return
+          deleteMut.mutate(deleteTarget.id, {
+            onSuccess: () => {
+              toast.success("KPI record deleted.")
+              setDeleteTarget(null)
+            },
+            onError: (err) => notifyApiError(err),
+          })
+        }}
+      />
     </MotionStack>
   )
 }

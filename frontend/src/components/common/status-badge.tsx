@@ -15,8 +15,8 @@ interface StatusBadgeProps {
 const STATUS_CLASS: Record<StatusBadgeStatus, string> = {
   active: "bg-success-muted text-success",
   inactive: "bg-muted text-muted-foreground",
-  suspended: "bg-warning-muted text-warning-foreground",
-  pending: "bg-info-muted text-info",
+  suspended: "bg-destructive-muted text-destructive",
+  pending: "bg-warning-muted text-amber-500 dark:text-warning",
 }
 
 function resolveStatus(status: string): StatusBadgeStatus {
@@ -39,18 +39,11 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-2 text-small-2 font-medium",
+        "inline-flex min-w-[5.25rem] items-center justify-center rounded-md px-3 py-1 text-small-2 font-medium whitespace-nowrap",
         STATUS_CLASS[resolved],
         className
       )}
     >
-      <i
-        className={cn(
-          "inline-block size-1.5 rounded-full bg-current",
-          resolved === "suspended" && "bg-warning"
-        )}
-        aria-hidden
-      />
       {t(`status.${resolved}`)}
     </span>
   )

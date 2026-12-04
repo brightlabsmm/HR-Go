@@ -84,7 +84,7 @@ export function LoginPage() {
       variants={slideUp}
     >
       <div className="flex flex-col">
-        <h1 className="text-title-1 font-semibold tracking-[-0.01em] text-secondary">
+        <h1 className="text-title-1 font-semibold tracking-[-0.01em] text-foreground">
           {t("login.title")}
         </h1>
         <p className="mt-1.5 mb-9 text-body-2 text-muted-foreground">
@@ -137,7 +137,7 @@ export function LoginPage() {
           {t("login.submit_button")}
         </Button>
       </form>
-      <div className="flex flex-col gap-5">
+      <div className="mt-6 flex flex-col gap-5">
         <div className="flex items-center gap-2">
           <div className="h-px flex-1 bg-grey" />
           <span className="text-body-2 text-grey">{t("login.or")}</span>

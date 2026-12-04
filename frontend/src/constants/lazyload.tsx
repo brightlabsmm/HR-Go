@@ -203,6 +203,14 @@ export const KPIListPage = pageLoader(
   () => import("@/features/kpis/pages/kpi-list-page"),
   "KPIListPage"
 )
+export const KPIFormPage = pageLoader(
+  () => import("@/features/kpis/pages/kpi-form-page"),
+  "KPIFormPage"
+)
+export const KPIDetailPage = pageLoader(
+  () => import("@/features/kpis/pages/kpi-detail-page"),
+  "KPIDetailPage"
+)
 
 export const OrganizationReportsPage = pageLoader(
   () => import("@/features/reports/pages/organization-reports-page"),

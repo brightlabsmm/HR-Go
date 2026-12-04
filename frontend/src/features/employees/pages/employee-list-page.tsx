@@ -364,9 +364,6 @@ export function EmployeeListPage() {
               placeholder={t("search_placeholder")}
               className="w-[22rem] max-w-full shrink-0"
             />
-            <span className="text-small-2 text-muted-foreground">
-              {tCommon("table.filter_hint")}
-            </span>
           </FilterBar>
         }
         footer={

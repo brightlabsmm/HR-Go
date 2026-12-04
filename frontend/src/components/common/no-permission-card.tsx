@@ -22,7 +22,7 @@ export function NoPermissionCard({ backTo, backLabel }: NoPermissionCardProps) {
         <span className="flex size-12 items-center justify-center rounded-full bg-accent text-primary">
           <ShieldOffIcon className="size-5" aria-hidden />
         </span>
-        <h2 className="mt-5 text-subtitle-2 font-semibold text-secondary">
+        <h2 className="mt-5 text-subtitle-2 font-semibold text-foreground">
           {t("states.forbidden_title")}
         </h2>
         <p className="mt-2 text-small-1 text-muted-foreground">

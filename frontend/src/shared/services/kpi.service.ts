@@ -34,6 +34,10 @@ export function listKPIs(params?: {
   )
 }
 
+export function getKPI(id: string) {
+  return unwrap<KPIRecord>(apiClient.get(workspacePath(`/kpis/${id}`)))
+}
+
 export function createKPI(input: {
   employeeId: string
   kpiName: string
