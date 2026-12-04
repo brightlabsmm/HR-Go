@@ -220,7 +220,7 @@ func (h *Handler) ReviewCorrection(c *gin.Context) {
 		return
 	}
 
-	res, appErr := h.svc.ReviewCorrection(c.Request.Context(), claims.OrganizationID, claims.UserID, id, req)
+	res, appErr := h.svc.ReviewCorrection(c.Request.Context(), claims.OrganizationID, claims.Subject, id, req)
 	if appErr != nil {
 		responses.Fail(c, appErr)
 		return
