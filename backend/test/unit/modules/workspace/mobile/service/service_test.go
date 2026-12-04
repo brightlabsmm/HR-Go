@@ -26,6 +26,7 @@ type mockMobileRepo struct {
 	device        *models.MobileDevice
 	records       []attendancemodels.AttendanceRecord
 	shift         *shiftmodels.Shift
+	shiftErr      error
 	holidays      []holidaymodels.Holiday
 	corrections   []models.MobileCorrectionRow
 	offlineEvents map[string]*models.OfflineAttendanceEvent
@@ -94,7 +95,7 @@ func (m *mockMobileRepo) UpdatePassword(ctx context.Context, accountID, password
 }
 
 func (m *mockMobileRepo) GetAssignedShift(ctx context.Context, orgID, employeeID string, date time.Time) (*shiftmodels.Shift, error) {
-	return m.shift, nil
+	return m.shift, m.shiftErr
 }
 
 func (m *mockMobileRepo) GetTodayAttendance(ctx context.Context, orgID, employeeID string, date time.Time) (*attendancemodels.AttendanceRecord, error) {
