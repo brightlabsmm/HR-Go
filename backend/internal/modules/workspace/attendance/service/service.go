@@ -104,7 +104,10 @@ func (s *service) CheckIn(ctx context.Context, orgID string, req request.CheckIn
 		}
 		record.ShiftID = &shift.ID
 	} else {
-		shift, _ = s.repo.GetAssignedShift(ctx, orgID, req.EmployeeID, attendanceDate)
+		shift, err = s.repo.GetAssignedShift(ctx, orgID, req.EmployeeID, attendanceDate)
+		if err != nil {
+			return nil, apperrors.Internal()
+		}
 		if shift != nil {
 			record.ShiftID = &shift.ID
 		}
@@ -183,7 +186,10 @@ func (s *service) CheckOut(ctx context.Context, orgID string, req request.CheckO
 		shift, _ = s.repo.FindShiftByID(ctx, orgID, *record.ShiftID)
 	}
 	if shift == nil {
-		shift, _ = s.repo.GetAssignedShift(ctx, orgID, req.EmployeeID, attendanceDate)
+		shift, err = s.repo.GetAssignedShift(ctx, orgID, req.EmployeeID, attendanceDate)
+		if err != nil {
+			return nil, apperrors.Internal()
+		}
 	}
 
 	worked, earlyLeave := computeWorkMetrics(record.CheckIn, record.CheckOut, shift, loc)
@@ -268,7 +274,10 @@ func (s *service) ManualEntry(ctx context.Context, orgID string, req request.Man
 		}
 		shiftID = &shift.ID
 	} else {
-		shift, _ = s.repo.GetAssignedShift(ctx, orgID, req.EmployeeID, *date)
+		shift, err = s.repo.GetAssignedShift(ctx, orgID, req.EmployeeID, *date)
+		if err != nil {
+			return nil, apperrors.Internal()
+		}
 		if shift != nil {
 			shiftID = &shift.ID
 		}
@@ -595,7 +604,10 @@ func (s *service) ReviewCorrection(ctx context.Context, orgID, reviewerAccountID
 			shift, _ = s.repo.FindShiftByID(ctx, orgID, *shiftID)
 		}
 		if shift == nil {
-			shift, _ = s.repo.GetAssignedShift(ctx, orgID, corr.EmployeeID, corr.AttendanceDate)
+			shift, err = s.repo.GetAssignedShift(ctx, orgID, corr.EmployeeID, corr.AttendanceDate)
+			if err != nil {
+				return nil, apperrors.Internal()
+			}
 			if shift != nil {
 				shiftID = &shift.ID
 			}
