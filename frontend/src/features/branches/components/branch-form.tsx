@@ -66,7 +66,11 @@ export function BranchForm({
   const schema = useMemo(
     () =>
       z.object({
-        branchName: z.string().trim().min(1, t("form.errors.name_required")),
+        branchName: z
+          .string()
+          .trim()
+          .min(1, t("form.errors.name_required"))
+          .max(150, t("form.errors.name_max")),
         parentId: z.string(),
         address: z.string(),
       }),
@@ -104,6 +108,7 @@ export function BranchForm({
           <FormTextInput
             control={control}
             name="branchName"
+            maxLength={150}
             label={t("form.name")}
             placeholder={t("form.name_placeholder")}
             required

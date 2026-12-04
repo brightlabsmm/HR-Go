@@ -6,13 +6,13 @@ import (
 )
 
 type CreateBranchRequest struct {
-	BranchName string  `json:"branchName" binding:"required"`
+	BranchName string  `json:"branchName" binding:"required,max=150"`
 	ParentID   *string `json:"parentId"`
 	Address    string  `json:"address"`
 }
 
 type UpdateBranchRequest struct {
-	BranchName *string `json:"branchName"`
+	BranchName *string `json:"branchName" binding:"omitempty,max=150"`
 	ParentID   *string `json:"parentId"`
 	Address    *string `json:"address"`
 }
