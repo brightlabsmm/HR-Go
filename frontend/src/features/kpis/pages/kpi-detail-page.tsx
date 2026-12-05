@@ -133,7 +133,7 @@ export function KPIDetailPage() {
                 {tCommon("actions.edit")}
               </DetailActionButton>
               <DetailActionButton
-                tone="danger"
+                tone="destructive"
                 onClick={() => setShowDeleteDialog(true)}
               >
                 <Trash2Icon />
