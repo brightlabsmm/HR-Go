@@ -48,7 +48,8 @@
     "address_placeholder": "Street, township, city",
     "errors": {
       "code_required": "Branch code is required.",
-      "name_required": "Branch name is required."
+      "name_required": "Branch name is required.",
+      "name_max": "Branch name must not exceed 150 characters."
     }
   },
   "operating_hours": {

@@ -48,7 +48,8 @@
     "address_placeholder": "街道、乡镇、城市",
     "errors": {
       "code_required": "请填写分支代码。",
-      "name_required": "请填写分支名称。"
+      "name_required": "请填写分支名称。",
+      "name_max": "分支机构名称不得超过 150 个字符。"
     }
   },
   "operating_hours": {

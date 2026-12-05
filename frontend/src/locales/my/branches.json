@@ -48,7 +48,8 @@
     "address_placeholder": "လမ်း၊ မြို့နယ်၊ မြို့",
     "errors": {
       "code_required": "ဌာနခွဲကုဒ် လိုအပ်ပါသည်။",
-      "name_required": "ဌာနခွဲအမည် လိုအပ်ပါသည်။"
+      "name_required": "ဌာနခွဲအမည် လိုအပ်ပါသည်။",
+      "name_max": "ဌာနခွဲအမည်သည် စာလုံး ၁၅၀ ထက် မပိုရပါ။"
     }
   },
   "operating_hours": {

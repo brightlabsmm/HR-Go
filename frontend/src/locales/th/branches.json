@@ -48,7 +48,8 @@
     "address_placeholder": "ถนน ตำบล เมือง",
     "errors": {
       "code_required": "ต้องระบุรหัสสาขา",
-      "name_required": "ต้องระบุชื่อสาขา"
+      "name_required": "ต้องระบุชื่อสาขา",
+      "name_max": "ชื่อสาขาต้องไม่เกิน 150 ตัวอักษร"
     }
   },
   "operating_hours": {
