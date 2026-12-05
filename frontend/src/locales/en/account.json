@@ -6,10 +6,23 @@
   "employee_code": "Employee code",
   "organization": "Organization",
   "roles": "Roles",
+  "status": "Status",
+  "edit_profile": "Edit profile",
+  "save_changes": "Save changes",
+  "profile_edit_coming_soon": "Profile editing is not enabled on the server yet.",
+  "avatar_placeholder_hint": "Profile photo upload is coming soon.",
+  "self_roles_hint": "You can't change your own roles.",
+  "employee_code_hint": "Set by your organization.",
   "sections": {
     "profile": "Profile",
     "security": "Security",
-    "security_description": "Change your account password."
+    "security_description": "Change your account password.",
+    "profile_description": "Your name and how your organization identifies you.",
+    "profile_description_platform": "Your name and sign-in email.",
+    "organization_role": "Organization role",
+    "organization_role_description": "What you can do in this organization. Set by your organization admin.",
+    "platform_role": "Platform role",
+    "platform_role_description": "What you can do on the platform. Set by a platform admin."
   },
   "change_password": {
     "title": "Change password",
@@ -24,6 +37,14 @@
     "password_common": "This password is too common or weak.",
     "confirm_password_required": "Please confirm your new password.",
     "passwords_must_match": "Passwords do not match.",
-    "password_must_differ": "New password must be different from current password."
+    "password_must_differ": "New password must be different from current password.",
+    "rules": {
+      "label": "Password rules",
+      "min_length": "8+ characters",
+      "uppercase": "1 uppercase",
+      "lowercase": "1 lowercase",
+      "digit": "1 digit",
+      "not_common": "Not a common password"
+    }
   }
 }

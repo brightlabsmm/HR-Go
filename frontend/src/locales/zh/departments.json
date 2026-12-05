@@ -3,6 +3,7 @@
   "not_found": "未找到部门。",
   "subtitle": "管理部门，可选关联分支。",
   "add": "添加部门",
+  "search_placeholder": "按代码或部门名称搜索",
   "all_status": "全部状态",
   "all_branches": "全部分支",
   "columns": {

@@ -131,7 +131,7 @@ func (h *Handler) AssignShift(c *gin.Context) {
 		return
 	}
 
-	res, appErr := h.svc.AssignShift(c.Request.Context(), claims.OrganizationID, claims.Subject, req)
+	res, appErr := h.svc.AssignShift(c.Request.Context(), claims.OrganizationID, claims.UserID, req)
 	if appErr != nil {
 		responses.Fail(c, appErr)
 		return

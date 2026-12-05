@@ -1,15 +1,15 @@
 import type { ReactNode } from "react"
 import { cn } from "cn"
-import { EyeIcon, MoreHorizontalIcon, PencilIcon, Trash2Icon } from "lucide-react"
+import { EyeIcon, MoreHorizontalIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
+import { DeleteActionIcon } from "@/assets/icons/delete-action-icon"
+import { EditActionIcon } from "@/assets/icons/edit-action-icon"
 import { buttonVariants } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
@@ -33,61 +33,92 @@ export function DataTableActions({
   deleteLabel,
 }: DataTableActionsProps) {
   const { t } = useTranslation("common")
-  const hasPrimary = Boolean(onView || onEdit)
-  const hasExtra = extraItems != null
+  const hasView = Boolean(onView)
+  const hasEdit = Boolean(onEdit)
   const hasDelete = Boolean(onDelete)
+  const hasExtra = extraItems != null
 
-  if (!hasPrimary && !hasExtra && !hasDelete) {
+  if (!hasView && !hasEdit && !hasDelete && !hasExtra) {
     return null
   }
 
+  const resolvedViewLabel = viewLabel ?? t("actions.view")
+  const resolvedEditLabel = editLabel ?? t("actions.edit")
+  const resolvedDeleteLabel = deleteLabel ?? t("actions.delete")
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={t("table.row_actions")}
-        className={cn(
-          buttonVariants({ variant: "ghost", size: "icon-sm" }),
-          "cursor-pointer text-muted-foreground"
-        )}
-      >
-        <MoreHorizontalIcon />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-44">
-        {hasPrimary ? (
-          <DropdownMenuGroup>
-            {onView ? (
-              <DropdownMenuItem className="cursor-pointer" onClick={onView}>
-                <EyeIcon />
-                {viewLabel ?? t("actions.view")}
-              </DropdownMenuItem>
-            ) : null}
-            {onEdit ? (
-              <DropdownMenuItem className="cursor-pointer" onClick={onEdit}>
-                <PencilIcon />
-                {editLabel ?? t("actions.edit")}
-              </DropdownMenuItem>
-            ) : null}
-          </DropdownMenuGroup>
-        ) : null}
-        {hasPrimary && hasExtra ? <DropdownMenuSeparator /> : null}
-        {hasExtra ? <DropdownMenuGroup>{extraItems}</DropdownMenuGroup> : null}
-        {hasDelete ? (
-          <>
-            {hasPrimary || hasExtra ? <DropdownMenuSeparator /> : null}
-            <DropdownMenuGroup>
-              <DropdownMenuItem
-                variant="destructive"
-                className="cursor-pointer"
-                onClick={onDelete}
-              >
-                <Trash2Icon />
-                {deleteLabel ?? t("actions.delete")}
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-          </>
-        ) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <div className="inline-flex items-center justify-end gap-1">
+      {hasView ? (
+        <button
+          type="button"
+          aria-label={resolvedViewLabel}
+          title={resolvedViewLabel}
+          onClick={(event) => {
+            event.stopPropagation()
+            onView?.()
+          }}
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "icon-sm" }),
+            "size-8 cursor-pointer rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+          )}
+        >
+          <EyeIcon className="size-4.5" aria-hidden />
+        </button>
+      ) : null}
+
+      {hasEdit ? (
+        <button
+          type="button"
+          aria-label={resolvedEditLabel}
+          title={resolvedEditLabel}
+          onClick={(event) => {
+            event.stopPropagation()
+            onEdit?.()
+          }}
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "icon-sm" }),
+            "size-8 cursor-pointer rounded-md hover:bg-primary/10"
+          )}
+        >
+          <EditActionIcon className="size-5" />
+        </button>
+      ) : null}
+
+      {hasDelete ? (
+        <button
+          type="button"
+          aria-label={resolvedDeleteLabel}
+          title={resolvedDeleteLabel}
+          onClick={(event) => {
+            event.stopPropagation()
+            onDelete?.()
+          }}
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "icon-sm" }),
+            "size-8 cursor-pointer rounded-md hover:bg-destructive/10"
+          )}
+        >
+          <DeleteActionIcon className="size-5" />
+        </button>
+      ) : null}
+
+      {hasExtra ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label={t("table.row_actions")}
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "icon-sm" }),
+              "size-8 cursor-pointer rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+            )}
+          >
+            <MoreHorizontalIcon className="size-4.5" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-44">
+            <DropdownMenuGroup>{extraItems}</DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+    </div>
   )
 }
 

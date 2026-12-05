@@ -1,23 +1,34 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useForm } from "react-hook-form"
+import { useForm, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
 
 import { FormFieldGrid } from "@/components/common/form-field-grid"
 import { FormPasswordInput } from "@/components/common/form/form-password-input"
-import { Button } from "@/components/ui/button"
 import { PASSWORD_PATTERN } from "@/constants/timezones"
+import { PasswordRuleHints } from "@/features/account/components/password-rule-hints"
 import { getAuthErrorAlert } from "@/features/auth/auth-error-alert"
 import { AuthAlert } from "@/features/auth/components/auth-alert"
 import { useChangePasswordMutation } from "@/shared/queries/auth.query"
 import { toast } from "@/shared/stores/toast.store"
 import { isCommonPassword } from "@/util/password"
 
-export function AccountPasswordForm() {
+interface AccountPasswordFormProps {
+  formId: string
+  onPendingChange?: (isPending: boolean) => void
+  onDirtyChange?: (isDirty: boolean) => void
+  onSuccess?: () => void
+}
+
+export function AccountPasswordForm({
+  formId,
+  onPendingChange,
+  onDirtyChange,
+  onSuccess,
+}: AccountPasswordFormProps) {
   const { t } = useTranslation("account")
   const { t: tAuth } = useTranslation("auth")
-  const { t: tCommon } = useTranslation("common")
   const changePasswordMutation = useChangePasswordMutation()
 
   const [authError, setAuthError] = useState<{
@@ -59,7 +70,7 @@ export function AccountPasswordForm() {
 
   type FormValues = z.infer<typeof schema>
 
-  const { control, handleSubmit, reset } = useForm<FormValues>({
+  const { control, handleSubmit, reset, formState } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       currentPassword: "",
@@ -67,6 +78,16 @@ export function AccountPasswordForm() {
       confirmPassword: "",
     },
   })
+
+  const newPassword = useWatch({ control, name: "newPassword" })
+
+  useEffect(() => {
+    onPendingChange?.(changePasswordMutation.isPending)
+  }, [changePasswordMutation.isPending, onPendingChange])
+
+  useEffect(() => {
+    onDirtyChange?.(formState.isDirty)
+  }, [formState.isDirty, onDirtyChange])
 
   const onSubmit = async (values: FormValues) => {
     setAuthError(null)
@@ -82,13 +103,18 @@ export function AccountPasswordForm() {
         newPassword: "",
         confirmPassword: "",
       })
+      onSuccess?.()
     } catch (error) {
       setAuthError(getAuthErrorAlert(error, tAuth))
     }
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
+    <form
+      id={formId}
+      onSubmit={handleSubmit(onSubmit)}
+      className="flex flex-col gap-5"
+    >
       {authError ? (
         <AuthAlert
           title={authError.title}
@@ -100,6 +126,8 @@ export function AccountPasswordForm() {
           control={control}
           name="currentPassword"
           label={t("change_password.current_password")}
+          placeholder={t("change_password.current_password_placeholder", "Enter current password")}
+          className="lg:col-span-2"
           required
           autoComplete="current-password"
           disabled={changePasswordMutation.isPending}
@@ -108,6 +136,7 @@ export function AccountPasswordForm() {
           control={control}
           name="newPassword"
           label={t("change_password.new_password")}
+          placeholder={t("change_password.new_password_placeholder", "Enter new password")}
           required
           autoComplete="new-password"
           disabled={changePasswordMutation.isPending}
@@ -116,18 +145,13 @@ export function AccountPasswordForm() {
           control={control}
           name="confirmPassword"
           label={t("change_password.confirm_password")}
+          placeholder={t("change_password.confirm_password_placeholder", "Enter new password")}
           required
           autoComplete="new-password"
           disabled={changePasswordMutation.isPending}
         />
       </FormFieldGrid>
-      <div className="flex justify-end pt-1">
-        <Button type="submit" disabled={changePasswordMutation.isPending}>
-          {changePasswordMutation.isPending
-            ? tCommon("actions.saving", "Saving...")
-            : t("change_password.submit")}
-        </Button>
-      </div>
+      <PasswordRuleHints password={newPassword} />
     </form>
   )
 }

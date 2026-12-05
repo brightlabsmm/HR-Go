@@ -1,5 +1,6 @@
 import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { CalendarDaysIcon } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { useNavigate, useParams, useSearchParams } from "react-router"
@@ -118,7 +119,7 @@ export function HolidayFormPage() {
   }
 
   return (
-    <section className="flex flex-col gap-8 pb-6">
+    <section className="flex min-h-full flex-1 flex-col gap-6">
       <FormPageHeader
         title={isEdit ? t("form.edit_title") : t("form.create_title")}
         subtitle={isEdit ? holiday?.holidayName : t("subtitle")}
@@ -172,7 +173,7 @@ export function HolidayFormPage() {
           }
         })}
       >
-        <FormSection legend={t("sections.details")}>
+        <FormSection legend={t("sections.details")} icon={<CalendarDaysIcon />}>
           {isLoading ? (
             <FormSkeleton fields={4} columns={2} />
           ) : (

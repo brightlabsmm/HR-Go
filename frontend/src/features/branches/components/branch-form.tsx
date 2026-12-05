@@ -1,5 +1,6 @@
 import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { Building2Icon } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
@@ -99,7 +100,7 @@ export function BranchForm({
         subtitle={subtitle ?? t("form.subtitle")}
       />
 
-      <FormSection legend={t("form.information")}>
+      <FormSection legend={t("form.information")} icon={<Building2Icon />}>
         <FormFieldGrid>
           <FormTextInput
             control={control}

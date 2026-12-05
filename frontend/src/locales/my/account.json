@@ -6,10 +6,23 @@
   "employee_code": "ဝန်ထမ်းကုဒ်",
   "organization": "အဖွဲ့အစည်း",
   "roles": "Role များ",
+  "status": "အခြေအနေ",
+  "edit_profile": "Profile ပြင်ဆင်ရန်",
+  "save_changes": "ပြောင်းလဲမှုများ သိမ်းရန်",
+  "profile_edit_coming_soon": "Profile ပြင်ဆင်ခြင်းကို ဆာဗာဘက်တွင် မဖွင့်ရသေးပါ။",
+  "avatar_placeholder_hint": "Profile ဓာတ်ပုံ တင်ခြင်းကို မကြာမီ ထည့်ပေးပါမည်။",
+  "self_roles_hint": "ကိုယ့် role များကို ပြောင်း၍ မရပါ။",
+  "employee_code_hint": "သင့်အဖွဲ့အစည်းက သတ်မှတ်ထားသည်။",
   "sections": {
     "profile": "Profile",
     "security": "လုံခြုံရေး",
-    "security_description": "သင့် အကောင့် စကားဝှက်ကို ပြောင်းလဲပါ။"
+    "security_description": "သင့် အကောင့် စကားဝှက်ကို ပြောင်းလဲပါ။",
+    "profile_description": "သင့်အမည်နှင့် အဖွဲ့အစည်းက သင့်ကို မှတ်သားထားပုံ။",
+    "profile_description_platform": "သင့်အမည်နှင့် ဝင်ရောက်ရန် email။",
+    "organization_role": "အဖွဲ့အစည်း role",
+    "organization_role_description": "ဤအဖွဲ့အစည်းတွင် သင်လုပ်နိုင်သည်များ။ သင့်အဖွဲ့အစည်း admin က သတ်မှတ်ပေးပါသည်။",
+    "platform_role": "Platform role",
+    "platform_role_description": "Platform တွင် သင်လုပ်နိုင်သည်များ။ Platform admin က သတ်မှတ်ပေးပါသည်။"
   },
   "change_password": {
     "title": "စကားဝှက် ပြောင်းလဲရန်",
@@ -24,6 +37,14 @@
     "password_common": "ဤစကားဝှက်သည် အသုံးများလွန်းသောကြောင့် အခြားစကားဝှက်ကို ရွေးချယ်ပါ။",
     "confirm_password_required": "စကားဝှက် အသစ်ကို အတည်ပြုရန် လိုအပ်ပါသည်။",
     "passwords_must_match": "စကားဝှက်များ ကိုက်ညီမှု မရှိပါ။",
-    "password_must_differ": "စကားဝှက် အသစ်သည် လက်ရှိ စကားဝှက်နှင့် မတူရပါ။"
+    "password_must_differ": "စကားဝှက် အသစ်သည် လက်ရှိ စကားဝှက်နှင့် မတူရပါ။",
+    "rules": {
+      "label": "စကားဝှက် စည်းကမ်းများ",
+      "min_length": "အနည်းဆုံး ၈ လုံး",
+      "uppercase": "စာလုံးကြီး ၁ လုံး",
+      "lowercase": "စာလုံးသေး ၁ လုံး",
+      "digit": "ကိန်းဂဏန်း ၁ လုံး",
+      "not_common": "အသုံးများသော စကားဝှက် မဖြစ်ရ"
+    }
   }
 }

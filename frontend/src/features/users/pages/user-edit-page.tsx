@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { ShieldCheckIcon, UserIcon } from "lucide-react"
 import { useForm, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { useNavigate, useParams } from "react-router"
@@ -96,7 +97,7 @@ export function UserEditPage() {
   }
 
   return (
-    <section className="flex flex-col pb-6">
+    <section className="flex min-h-full flex-1 flex-col gap-6">
       <form
         className={formStackClassName}
         onSubmit={handleSubmit(async (values) => {
@@ -126,6 +127,7 @@ export function UserEditPage() {
         <FormSection
           legend={t("sections.profile")}
           description={t("sections.profile_description")}
+          icon={<UserIcon />}
         >
           {isLoading ? (
             <FormSkeleton fields={2} columns={2} />
@@ -150,6 +152,7 @@ export function UserEditPage() {
         <FormSection
           legend={t("sections.access")}
           description={t("sections.access_description")}
+          icon={<ShieldCheckIcon />}
         >
           {isLoading || rolesQuery.isPending ? (
             <FormSkeleton fields={1} />

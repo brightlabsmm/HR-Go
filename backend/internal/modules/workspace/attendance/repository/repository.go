@@ -246,6 +246,9 @@ func (r *repository) GetAssignedShift(ctx context.Context, orgID, employeeID str
 	dateOnly := date.Format("2006-01-02")
 	var shift shiftmodels.Shift
 	err := r.db.WithContext(ctx).Table("shifts s").
+		// Without Select, a joined query lists every model field, including the
+		// read-only BranchName, which shifts does not have.
+		Select("s.*").
 		Joins("JOIN employee_shift_assignments a ON a.shift_id = s.id").
 		Where("a.organization_id = ? AND a.employee_id = ? AND a.status = 'ACTIVE' AND a.deleted_at IS NULL AND s.deleted_at IS NULL", orgID, employeeID).
 		Where("a.effective_from <= ? AND (a.effective_to IS NULL OR a.effective_to >= ?)", dateOnly, dateOnly).
@@ -257,7 +260,10 @@ func (r *repository) GetAssignedShift(ctx context.Context, orgID, employeeID str
 				Where("organization_id = ? AND is_default = TRUE AND status = 'ACTIVE' AND deleted_at IS NULL", orgID).
 				First(&shift).Error
 			if err != nil {
-				return nil, nil
+				if errors.Is(err, gorm.ErrRecordNotFound) {
+					return nil, nil
+				}
+				return nil, err
 			}
 			return &shift, nil
 		}

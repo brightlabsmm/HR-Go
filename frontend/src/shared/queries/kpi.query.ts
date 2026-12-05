@@ -3,6 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import {
   createKPI,
   deleteKPI,
+  getKPI,
   listKPIs,
   updateKPI,
 } from "@/shared/services/kpi.service"
@@ -11,6 +12,7 @@ import { useAuthStore } from "@/shared/stores/auth.store"
 export const kpiKeys = {
   all: ["kpis"] as const,
   list: (params?: Record<string, unknown>) => ["kpis", "list", params ?? {}] as const,
+  detail: (id: string) => ["kpis", "detail", id] as const,
 }
 
 export function useKPIsQuery(params?: {
@@ -27,6 +29,15 @@ export function useKPIsQuery(params?: {
     queryFn: () => listKPIs(params),
     enabled: Boolean(accessToken),
     placeholderData: keepPreviousData,
+  })
+}
+
+export function useKPIQuery(id: string) {
+  const accessToken = useAuthStore((s) => s.accessToken)
+  return useQuery({
+    queryKey: kpiKeys.detail(id),
+    queryFn: () => getKPI(id),
+    enabled: Boolean(accessToken && id),
   })
 }
 

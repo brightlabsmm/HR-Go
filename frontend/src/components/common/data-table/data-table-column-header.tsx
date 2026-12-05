@@ -4,6 +4,7 @@ import {
   ArrowDownIcon,
   ArrowUpDownIcon,
   ArrowUpIcon,
+  CheckIcon,
   FilterIcon,
   SearchIcon,
   XIcon,
@@ -126,7 +127,7 @@ export function DataTableColumnHeader({
 
   if (!canOpen) {
     return (
-      <span className="text-small-2 font-medium text-muted-foreground">
+      <span className="text-small-1 font-semibold text-accent-foreground">
         {title}
       </span>
     )
@@ -209,23 +210,23 @@ export function DataTableColumnHeader({
   )
 
   return (
-    <div className="inline-flex items-center gap-0.5">
+    <div className="inline-flex items-center gap-0.5 py-3">
       <Popover open={open} onOpenChange={handleOpenChange}>
         <PopoverTrigger
           aria-label={t("table.column_menu", { column: title })}
           className={cn(
             buttonVariants({ variant: "ghost", size: "sm" }),
-            "-ml-2 h-8 gap-1.5 px-2 text-small-2 font-medium text-muted-foreground hover:bg-accent hover:text-foreground",
-            (sorted || activeFilter) && "text-foreground"
+            "-ml-2 h-8 gap-1.5 px-2 text-small-1 font-semibold text-accent-foreground hover:bg-primary/10 hover:text-accent-foreground",
+            (sorted || activeFilter) && "bg-primary/10 text-accent-foreground"
           )}
         >
           {title}
-          {canSort ? <SortIcon className="size-3.5" aria-hidden /> : null}
+          {canSort ? <SortIcon className="size-3.5 text-accent-foreground/70" aria-hidden /> : null}
           {activeFilter ? (
             <FilterIcon className="size-3.5 text-primary" aria-hidden />
           ) : null}
           {typeof sortIndex === "number" && sortIndex >= 0 ? (
-            <span className="rounded-sm bg-muted px-1 text-[10px] leading-4 text-muted-foreground">
+            <span className="rounded-sm bg-primary/15 px-1 text-[10px] leading-4 font-semibold text-primary">
               {sortIndex + 1}
             </span>
           ) : null}
@@ -235,7 +236,7 @@ export function DataTableColumnHeader({
           side="bottom"
           align="start"
           sideOffset={4}
-          className="w-64 p-1"
+          className="w-72 p-1"
         >
           {canSort ? (
             <div className="flex flex-col gap-0.5 p-0.5">
@@ -272,30 +273,51 @@ export function DataTableColumnHeader({
               <div className="grid gap-2 p-2">
                 {ops.length > 1 ? (
                   <div className="grid gap-1.5">
-                    <Label htmlFor={`op-${columnId}`} className="text-xs">
+                    <Label id={`op-label-${columnId}`} className="text-xs">
                       {t("table.filter_operator")}
                     </Label>
-                    <Select
-                      items={opItems}
-                      value={draftOp}
-                      onValueChange={(value) => {
-                        if (value) {
-                          setDraftOp(value as ColumnFilterOp)
-                          setValueError(false)
-                        }
-                      }}
+                    <div
+                      role="radiogroup"
+                      aria-labelledby={`op-label-${columnId}`}
+                      className="flex flex-wrap gap-1.5"
                     >
-                      <SelectTrigger id={`op-${columnId}`} size="sm" className="h-8">
-                        <SelectValue className="text-small-1" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {opItems.map((item) => (
-                          <SelectItem key={item.value} value={item.value}>
+                      {opItems.map((item) => {
+                        const isSelected = draftOp === item.value
+                        return (
+                          <button
+                            key={item.value}
+                            type="button"
+                            role="radio"
+                            aria-checked={isSelected}
+                            onClick={() => {
+                              setDraftOp(item.value)
+                              setValueError(false)
+                            }}
+                            className={cn(
+                              "inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                              isSelected
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
+                            )}
+                          >
+                            <span
+                              aria-hidden
+                              className={cn(
+                                "flex size-3.5 shrink-0 items-center justify-center rounded-[3px] border transition-colors",
+                                isSelected
+                                  ? "border-primary-foreground/60 bg-primary-foreground text-primary"
+                                  : "border-muted-foreground/40 bg-transparent"
+                              )}
+                            >
+                              {isSelected ? (
+                                <CheckIcon className="size-2.5 stroke-[3]" />
+                              ) : null}
+                            </span>
                             {item.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                          </button>
+                        )
+                      })}
+                    </div>
                   </div>
                 ) : null}
 
@@ -313,7 +335,7 @@ export function DataTableColumnHeader({
                         <SelectTrigger
                           id={`value-${columnId}`}
                           size="sm"
-                          className="h-8"
+                          className="h-8 py-6"
                           aria-invalid={valueError}
                         >
                           <SelectValue
@@ -412,7 +434,7 @@ export function DataTableColumnHeader({
           type="button"
           variant="ghost"
           size="icon-sm"
-          className="size-7 text-muted-foreground hover:text-foreground"
+          className="size-7 text-accent-foreground/70 hover:bg-primary/10 hover:text-accent-foreground"
           onClick={clearFilter}
           aria-label={t("table.clear_filter", { column: title })}
         >

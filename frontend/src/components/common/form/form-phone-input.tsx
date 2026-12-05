@@ -133,7 +133,7 @@ function PhoneNumberControl({
   return (
     <div
       className={cn(
-        "flex h-input w-full min-w-0 items-stretch overflow-hidden rounded-input border border-input bg-surface transition-colors outline-none focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30",
+        "flex h-input w-full min-w-0 items-stretch overflow-hidden rounded-input border-[1.5px] border-foreground bg-surface transition-colors outline-none focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:border-input dark:bg-input/30",
         invalid &&
           "border-destructive ring-3 ring-destructive/20 dark:ring-destructive/40",
         disabled && "pointer-events-none bg-input/50 opacity-50"
@@ -156,7 +156,7 @@ function PhoneNumberControl({
         <SelectTrigger
           aria-label={countryCodeLabel}
           disabled={disabled}
-          className="h-auto min-h-0 w-auto min-w-[5.75rem] shrink-0 self-stretch rounded-none border-0 border-r-2 border-secondary bg-transparent px-3 shadow-none focus-visible:ring-0 data-[size=default]:h-auto data-popup-open:border-r-2 data-popup-open:border-secondary"
+          className="h-auto min-h-0 w-auto min-w-[5.75rem] shrink-0 self-stretch rounded-none border-0 border-r-[1.5px] border-foreground/35 bg-transparent px-3 shadow-none focus-visible:ring-0 data-[size=default]:h-auto data-popup-open:border-r-[1.5px] data-popup-open:border-foreground/35 dark:border-input"
         >
           <SelectValue>{selected?.phoneCode}</SelectValue>
         </SelectTrigger>

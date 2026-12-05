@@ -1,13 +1,16 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import {
+  BriefcaseIcon,
   CheckCircle2Icon,
   CheckIcon,
+  ContactIcon,
   CopyIcon,
   EyeClosed,
   EyeIcon,
+  ShieldCheckIcon,
 } from "lucide-react"
-import { useForm } from "react-hook-form"
+import { useForm, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { useNavigate, useParams } from "react-router"
 import { z } from "zod"
@@ -76,7 +79,7 @@ export function EmployeeFormPage() {
     null
   )
 
-  const [roleInitialized, setRoleInitialized] = useState(false)
+  const roleInitializedRef = useRef(false)
   const isPending = createMutation.isPending || updateMutation.isPending
   const isLoading = isEdit && employeeQuery.isPending
 
@@ -143,7 +146,7 @@ export function EmployeeFormPage() {
   type FormValues = z.infer<typeof schema>
   const employee = employeeQuery.data
 
-  const { control, handleSubmit, setError, reset, watch, setValue } = useForm<FormValues>({
+  const { control, handleSubmit, setError, reset, setValue } = useForm<FormValues>({
     resolver: zodResolver(schema),
     values: {
       employeeCode: employee?.employeeCode ?? "",
@@ -170,7 +173,7 @@ export function EmployeeFormPage() {
     },
   })
 
-  const selectedRoleId = watch("roleId")
+  const selectedRoleId = useWatch({ control, name: "roleId" })
   const selectedRole =
     rolesQuery.data?.find((role) => role.id === selectedRoleId) ?? null
   const roleOptions = (rolesQuery.data ?? []).map((role) => ({
@@ -180,7 +183,7 @@ export function EmployeeFormPage() {
   }))
 
   useEffect(() => {
-    if (roleInitialized || !rolesQuery.data || rolesQuery.data.length === 0) return
+    if (roleInitializedRef.current || !rolesQuery.data || rolesQuery.data.length === 0) return
 
     if (isEdit) {
       if (employee) {
@@ -194,7 +197,7 @@ export function EmployeeFormPage() {
             setValue("roleId", defaultRole.id)
           }
         }
-        setRoleInitialized(true)
+        roleInitializedRef.current = true
       }
     } else {
       const defaultRole =
@@ -203,11 +206,11 @@ export function EmployeeFormPage() {
       if (defaultRole) {
         setValue("roleId", defaultRole.id)
       }
-      setRoleInitialized(true)
+      roleInitializedRef.current = true
     }
-  }, [isEdit, employee, rolesQuery.data, roleInitialized, setValue])
+  }, [isEdit, employee, rolesQuery.data, setValue])
 
-  const selectedBranchId = watch("branchId")
+  const selectedBranchId = useWatch({ control, name: "branchId" })
   const filteredDepartments = (departmentsQuery.data?.items ?? []).filter(
     (dept) =>
       selectedBranchId === "none" ||
@@ -301,7 +304,7 @@ export function EmployeeFormPage() {
   }
 
   return (
-    <section className="flex flex-col gap-8 pb-6">
+    <section className="flex min-h-full flex-1 flex-col gap-6">
       <FormPageHeader
         title={isEdit ? t("form.edit_title") : t("form.create_title")}
         subtitle={
@@ -388,7 +391,7 @@ export function EmployeeFormPage() {
           }
         })}
       >
-        <FormSection legend={t("sections.basic")}>
+        <FormSection legend={t("sections.basic")} icon={<BriefcaseIcon />}>
           {isLoading ? (
             <FormSkeleton fields={6} columns={2} />
           ) : (
@@ -464,7 +467,7 @@ export function EmployeeFormPage() {
           )}
         </FormSection>
 
-        <FormSection legend={t("sections.personal")}>
+        <FormSection legend={t("sections.personal")} icon={<ContactIcon />}>
           {isLoading ? (
             <FormSkeleton fields={6} columns={2} />
           ) : (
@@ -518,7 +521,7 @@ export function EmployeeFormPage() {
           )}
         </FormSection>
 
-        <FormSection legend={t("sections.access")}>
+        <FormSection legend={t("sections.access")} icon={<ShieldCheckIcon />}>
           {rolesQuery.isPending ? (
             <FormSkeleton fields={1} />
           ) : (

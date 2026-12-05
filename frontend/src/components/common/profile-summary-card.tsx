@@ -84,7 +84,7 @@ export function ProfileSummaryCard({
           </Avatar>
           <div className="mt-5 flex flex-col gap-2">
             <div className="flex flex-col gap-0.5">
-              <h2 className="text-subtitle-2 font-semibold break-words text-secondary">
+              <h2 className="text-subtitle-2 font-semibold break-words text-foreground">
                 {title}
               </h2>
               {subtitle ? (
