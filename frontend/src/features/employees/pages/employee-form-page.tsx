@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import {
   BriefcaseIcon,
@@ -79,7 +79,7 @@ export function EmployeeFormPage() {
     null
   )
 
-  const [roleInitialized, setRoleInitialized] = useState(false)
+  const roleInitializedRef = useRef(false)
   const isPending = createMutation.isPending || updateMutation.isPending
   const isLoading = isEdit && employeeQuery.isPending
 
@@ -183,7 +183,7 @@ export function EmployeeFormPage() {
   }))
 
   useEffect(() => {
-    if (roleInitialized || !rolesQuery.data || rolesQuery.data.length === 0) return
+    if (roleInitializedRef.current || !rolesQuery.data || rolesQuery.data.length === 0) return
 
     if (isEdit) {
       if (employee) {
@@ -197,7 +197,7 @@ export function EmployeeFormPage() {
             setValue("roleId", defaultRole.id)
           }
         }
-        setRoleInitialized(true)
+        roleInitializedRef.current = true
       }
     } else {
       const defaultRole =
@@ -206,9 +206,9 @@ export function EmployeeFormPage() {
       if (defaultRole) {
         setValue("roleId", defaultRole.id)
       }
-      setRoleInitialized(true)
+      roleInitializedRef.current = true
     }
-  }, [isEdit, employee, rolesQuery.data, roleInitialized, setValue])
+  }, [isEdit, employee, rolesQuery.data, setValue])
 
   const selectedBranchId = useWatch({ control, name: "branchId" })
   const filteredDepartments = (departmentsQuery.data?.items ?? []).filter(
