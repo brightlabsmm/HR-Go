@@ -25,10 +25,10 @@
     "confirm": "停用"
   },
   "delete": {
-    "title": "删除 {{name}}？",
+    "title": "停用 {{name}}？",
     "description": "将停用 {{name}}。其他分支仍可继续使用。",
-    "confirm": "删除",
-    "success": "已删除该分支。"
+    "confirm": "停用",
+    "success": "已停用该分支。"
   },
   "form": {
     "title": "添加分支",

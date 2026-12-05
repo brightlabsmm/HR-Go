@@ -20,7 +20,7 @@ export function Header({ onOpenSidebar }: HeaderProps) {
           type="button"
           variant="ghost"
           size="icon"
-          className="-ml-2 shrink-0 text-muted-foreground md:hidden"
+          className="-ml-2 shrink-0 text-muted-foreground lg:hidden"
           aria-label={t("header.open_menu")}
           onClick={onOpenSidebar}
         >

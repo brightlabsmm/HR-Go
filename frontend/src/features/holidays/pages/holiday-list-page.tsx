@@ -405,7 +405,7 @@ export function HolidayListPage() {
   ) : null
 
   const headerActions = (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center gap-3">
       <div className="flex rounded-lg border border-hair bg-subtle p-0.5">
         <Button
           type="button"
