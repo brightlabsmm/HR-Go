@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { notifyApiError } from "@/app/api/feedback"
@@ -25,10 +25,13 @@ interface ReviewCorrectionDialogProps {
   onClose: () => void
 }
 
-export function ReviewCorrectionDialog({
+function ReviewCorrectionDialogContent({
   target,
   onClose,
-}: ReviewCorrectionDialogProps) {
+}: {
+  target: AttendanceCorrection
+  onClose: () => void
+}) {
   const { t, i18n } = useTranslation("attendance")
   const { t: tCommon } = useTranslation("common")
   const reviewMutation = useReviewCorrectionMutation()
@@ -36,15 +39,7 @@ export function ReviewCorrectionDialog({
   const [decision, setDecision] = useState<"APPROVED" | "REJECTED">("APPROVED")
   const [reason, setReason] = useState("")
 
-  useEffect(() => {
-    if (target) {
-      setDecision("APPROVED")
-      setReason("")
-    }
-  }, [target])
-
   function handleSubmit() {
-    if (!target) return
     reviewMutation.mutate(
       {
         id: target.id,
@@ -68,13 +63,7 @@ export function ReviewCorrectionDialog({
   }
 
   return (
-    <Dialog
-      open={target !== null}
-      onOpenChange={(open) => {
-        if (!open) onClose()
-      }}
-    >
-      <DialogContent>
+    <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("corrections.review")}</DialogTitle>
           <DialogDescription>
@@ -179,6 +168,27 @@ export function ReviewCorrectionDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
+  )
+}
+
+export function ReviewCorrectionDialog({
+  target,
+  onClose,
+}: ReviewCorrectionDialogProps) {
+  return (
+    <Dialog
+      open={target !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
+      {target ? (
+        <ReviewCorrectionDialogContent
+          key={target.id}
+          target={target}
+          onClose={onClose}
+        />
+      ) : null}
     </Dialog>
   )
 }

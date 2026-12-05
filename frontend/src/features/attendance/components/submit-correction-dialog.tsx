@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { notifyApiError } from "@/app/api/feedback"
@@ -38,13 +38,12 @@ interface SubmitCorrectionDialogProps {
   onSubmitted?: () => void
 }
 
-export function SubmitCorrectionDialog({
-  open,
+function SubmitCorrectionDialogContent({
   onOpenChange,
   defaultDate,
   employeeItems,
   onSubmitted,
-}: SubmitCorrectionDialogProps) {
+}: Omit<SubmitCorrectionDialogProps, "open">) {
   const { t } = useTranslation("attendance")
   const { t: tCommon } = useTranslation("common")
   const createCorrectionMutation = useCreateCorrectionMutation()
@@ -54,16 +53,6 @@ export function SubmitCorrectionDialog({
   const [checkIn, setCheckIn] = useState("09:00")
   const [checkOut, setCheckOut] = useState("18:00")
   const [reason, setReason] = useState("")
-
-  useEffect(() => {
-    if (open) {
-      setEmployeeId("")
-      setAttendanceDate(defaultDate)
-      setCheckIn("09:00")
-      setCheckOut("18:00")
-      setReason("")
-    }
-  }, [open, defaultDate])
 
   const selectedEmp = employeeItems.find((e) => e.value === employeeId)
 
@@ -93,8 +82,7 @@ export function SubmitCorrectionDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+    <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("corrections.submit")}</DialogTitle>
           <DialogDescription>
@@ -184,6 +172,19 @@ export function SubmitCorrectionDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
+  )
+}
+
+export function SubmitCorrectionDialog({
+  open,
+  onOpenChange,
+  ...rest
+}: SubmitCorrectionDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {open ? (
+        <SubmitCorrectionDialogContent onOpenChange={onOpenChange} {...rest} />
+      ) : null}
     </Dialog>
   )
 }

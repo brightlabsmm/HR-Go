@@ -261,13 +261,14 @@ export function LeaveListPage() {
     [workflows]
   )
 
+  const rulesItems = rulesQuery.data?.items
   const rulesByType = useMemo(() => {
-    const map = new Map<string, (typeof rulesQuery.data extends { items: (infer T)[] } | undefined ? T : never)>()
-    for (const r of rulesQuery.data?.items ?? []) {
+    const map = new Map<string, (typeof rulesItems extends (infer T)[] | undefined ? T : never)>()
+    for (const r of rulesItems ?? []) {
       map.set(r.leaveTypeId, r)
     }
     return map
-  }, [rulesQuery.data])
+  }, [rulesItems])
 
   function switchTab(nextTab: TabKey) {
     const next = new URLSearchParams()

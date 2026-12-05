@@ -10,7 +10,7 @@ import {
   EyeIcon,
   ShieldCheckIcon,
 } from "lucide-react"
-import { useForm } from "react-hook-form"
+import { useForm, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { useNavigate, useParams } from "react-router"
 import { z } from "zod"
@@ -146,7 +146,7 @@ export function EmployeeFormPage() {
   type FormValues = z.infer<typeof schema>
   const employee = employeeQuery.data
 
-  const { control, handleSubmit, setError, reset, watch, setValue } = useForm<FormValues>({
+  const { control, handleSubmit, setError, reset, setValue } = useForm<FormValues>({
     resolver: zodResolver(schema),
     values: {
       employeeCode: employee?.employeeCode ?? "",
@@ -173,7 +173,7 @@ export function EmployeeFormPage() {
     },
   })
 
-  const selectedRoleId = watch("roleId")
+  const selectedRoleId = useWatch({ control, name: "roleId" })
   const selectedRole =
     rolesQuery.data?.find((role) => role.id === selectedRoleId) ?? null
   const roleOptions = (rolesQuery.data ?? []).map((role) => ({
@@ -210,7 +210,7 @@ export function EmployeeFormPage() {
     }
   }, [isEdit, employee, rolesQuery.data, roleInitialized, setValue])
 
-  const selectedBranchId = watch("branchId")
+  const selectedBranchId = useWatch({ control, name: "branchId" })
   const filteredDepartments = (departmentsQuery.data?.items ?? []).filter(
     (dept) =>
       selectedBranchId === "none" ||

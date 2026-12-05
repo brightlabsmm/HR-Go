@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { LogInIcon, LogOutIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -41,12 +41,11 @@ interface QuickPunchDialogProps {
   shiftItems: SelectOption[]
 }
 
-export function QuickPunchDialog({
-  open,
+function QuickPunchDialogContent({
   onOpenChange,
   employeeItems,
   shiftItems,
-}: QuickPunchDialogProps) {
+}: Omit<QuickPunchDialogProps, "open">) {
   const { t } = useTranslation("attendance")
   const { t: tCommon } = useTranslation("common")
   const checkInMutation = useCheckInMutation()
@@ -55,18 +54,8 @@ export function QuickPunchDialog({
   const [mode, setMode] = useState<"in" | "out">("in")
   const [employeeId, setEmployeeId] = useState("")
   const [shiftId, setShiftId] = useState("")
-  const [time, setTime] = useState("")
+  const [time, setTime] = useState(() => new Date().toTimeString().slice(0, 5))
   const [remarks, setRemarks] = useState("")
-
-  useEffect(() => {
-    if (open) {
-      setMode("in")
-      setEmployeeId("")
-      setShiftId("")
-      setTime(new Date().toTimeString().slice(0, 5))
-      setRemarks("")
-    }
-  }, [open])
 
   const selectedEmp = employeeItems.find((e) => e.value === employeeId)
   const selectedShift = shiftItems.find((s) => s.value === shiftId)
@@ -113,8 +102,7 @@ export function QuickPunchDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+    <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("punch.title")}</DialogTitle>
           <DialogDescription>{t("punch.description")}</DialogDescription>
@@ -226,6 +214,19 @@ export function QuickPunchDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
+  )
+}
+
+export function QuickPunchDialog({
+  open,
+  onOpenChange,
+  ...rest
+}: QuickPunchDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {open ? (
+        <QuickPunchDialogContent onOpenChange={onOpenChange} {...rest} />
+      ) : null}
     </Dialog>
   )
 }

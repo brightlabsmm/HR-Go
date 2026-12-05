@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { notifyApiError } from "@/app/api/feedback"
@@ -39,14 +39,13 @@ interface ManualAttendanceDialogProps {
   statusItems: SelectOption[]
 }
 
-export function ManualAttendanceDialog({
-  open,
+function ManualAttendanceDialogContent({
   onOpenChange,
   defaultDate,
   employeeItems,
   shiftItems,
   statusItems,
-}: ManualAttendanceDialogProps) {
+}: Omit<ManualAttendanceDialogProps, "open">) {
   const { t } = useTranslation("attendance")
   const { t: tCommon } = useTranslation("common")
   const manualMutation = useManualAttendanceMutation()
@@ -58,18 +57,6 @@ export function ManualAttendanceDialog({
   const [checkOut, setCheckOut] = useState("18:00")
   const [status, setStatus] = useState("PRESENT")
   const [remarks, setRemarks] = useState("")
-
-  useEffect(() => {
-    if (open) {
-      setEmployeeId("")
-      setAttendanceDate(defaultDate)
-      setShiftId("")
-      setCheckIn("09:00")
-      setCheckOut("18:00")
-      setStatus("PRESENT")
-      setRemarks("")
-    }
-  }, [open, defaultDate])
 
   const selectedEmp = employeeItems.find((e) => e.value === employeeId)
   const selectedShift = shiftItems.find((s) => s.value === shiftId)
@@ -102,8 +89,7 @@ export function ManualAttendanceDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+    <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("manual_entry")}</DialogTitle>
           <DialogDescription>{t("manual.description")}</DialogDescription>
@@ -232,6 +218,19 @@ export function ManualAttendanceDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
+  )
+}
+
+export function ManualAttendanceDialog({
+  open,
+  onOpenChange,
+  ...rest
+}: ManualAttendanceDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {open ? (
+        <ManualAttendanceDialogContent onOpenChange={onOpenChange} {...rest} />
+      ) : null}
     </Dialog>
   )
 }
