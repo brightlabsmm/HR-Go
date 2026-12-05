@@ -144,9 +144,9 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   return (
     <aside
       className={cn(
-        "fixed inset-y-0 left-0 z-50 flex w-72 shrink-0 flex-col border-r border-sidebar-border bg-sidebar pt-5 pb-4 text-sidebar-foreground transition-[width,padding,transform] duration-200 ease-out md:static md:translate-x-0",
+        "fixed inset-y-0 left-0 z-50 flex w-92 shrink-0 flex-col border-r border-sidebar-border bg-sidebar pt-5 pb-4 text-sidebar-foreground transition-[width,padding,transform] duration-200 ease-out md:static md:translate-x-0",
         isOpen ? "translate-x-0" : "-translate-x-full",
-        isCollapsed ? "px-4 md:w-[4.5rem] md:px-2" : "px-4 md:w-64"
+        isCollapsed ? "px-4 md:w-[4.5rem] md:px-2" : "px-4 md:w-72"
       )}
     >
       <div
@@ -230,19 +230,19 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                   aria-label={label}
                   aria-current={isCurrent ? "page" : undefined}
                   className={cn(
-                    "group relative flex h-10 items-center rounded-lg text-small-1 font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                    "group relative flex h-12 items-center rounded-lg text-small-1 font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                     isCollapsed
                       ? "gap-3 px-3 md:mx-auto md:w-10 md:justify-center md:gap-0 md:px-0"
                       : "gap-3 px-3",
                     isCurrent
                       ? "font-semibold text-primary-foreground"
-                      : "text-muted-foreground hover:bg-surface/70 hover:text-foreground"
+                      : "text-muted-foreground hover:bg-surface/30 hover:text-foreground"
                   )}
                 >
                   {isCurrent ? (
                     <motion.span
                       layoutId="sidebar-active-item"
-                      className="absolute inset-0 rounded-lg bg-primary"
+                      className="absolute inset-0 rounded-lg bg-foreground"
                       transition={{ type: "spring", stiffness: 420, damping: 34 }}
                       aria-hidden
                     />

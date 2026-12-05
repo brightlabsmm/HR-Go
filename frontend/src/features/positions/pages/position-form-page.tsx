@@ -1,5 +1,6 @@
 import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { BriefcaseIcon } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { useNavigate, useParams } from "react-router"
@@ -75,7 +76,7 @@ export function PositionFormPage() {
   }
 
   return (
-    <section className="flex flex-col gap-8 pb-6">
+    <section className="flex min-h-full flex-1 flex-col gap-6">
       <FormPageHeader
         title={isEdit ? t("form.edit_title") : t("form.create_title")}
         subtitle={isEdit ? position?.positionName : t("subtitle")}
@@ -115,7 +116,7 @@ export function PositionFormPage() {
           }
         })}
       >
-        <FormSection legend={t("sections.details")}>
+        <FormSection legend={t("sections.details")} icon={<BriefcaseIcon />}>
           {isLoading ? (
             <FormSkeleton fields={2} columns={2} />
           ) : (

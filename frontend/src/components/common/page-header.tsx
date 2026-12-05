@@ -12,6 +12,7 @@ interface PageHeaderProps {
   description?: ReactNode
   actions?: ReactNode
   meta?: ReactNode
+  leading?: ReactNode
   backTo?: string
   backLabel?: string
   className?: string
@@ -22,6 +23,7 @@ export function PageHeader({
   description,
   actions,
   meta,
+  leading,
   backTo,
   backLabel,
   className,
@@ -47,18 +49,21 @@ export function PageHeader({
         </Link>
       ) : null}
       <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <div className="flex min-w-0 flex-wrap items-center gap-3">
-            <h1 className="min-w-0 text-title-2 font-semibold break-words text-secondary">
-              {title}
-            </h1>
-            {meta}
+        <div className="flex min-w-0 flex-1 items-center gap-4">
+          {leading ? <div className="shrink-0">{leading}</div> : null}
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <div className="flex min-w-0 flex-wrap items-center gap-3">
+              <h1 className="min-w-0 text-title-2 font-semibold break-words text-foreground">
+                {title}
+              </h1>
+              {meta}
+            </div>
+            {description ? (
+              <div className="max-w-2xl text-small-1 text-muted-foreground">
+                {description}
+              </div>
+            ) : null}
           </div>
-          {description ? (
-            <p className="max-w-2xl text-small-1 text-muted-foreground">
-              {description}
-            </p>
-          ) : null}
         </div>
         {actions ? (
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:justify-end">

@@ -27,7 +27,10 @@ export function BranchEditPage() {
   const branchesQuery = useBranchesQuery({ limit: 100 })
   const updateMutation = useUpdateBranchMutation()
   const branch = branchQuery.data
-  const allBranches = branchesQuery.data?.items ?? []
+  const allBranches = useMemo(
+    () => branchesQuery.data?.items ?? [],
+    [branchesQuery.data?.items]
+  )
 
   const descendantIds = useMemo(
     () => getDescendantBranchIds(id, allBranches),
@@ -68,7 +71,7 @@ export function BranchEditPage() {
   }
 
   return (
-    <section className="pb-6">
+    <section className="flex min-h-full flex-1 flex-col">
       <BranchForm
         isEdit
         isPending={updateMutation.isPending}

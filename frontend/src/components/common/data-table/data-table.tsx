@@ -10,6 +10,7 @@ import {
   useDataTable,
 } from "@/components/common/data-table/data-table-columns"
 import { DataTableRow } from "@/components/common/data-table/data-table-row"
+import { PageEmptyState } from "@/components/common/page-empty-state"
 import {
   Table,
   TableBody,
@@ -135,7 +136,7 @@ export function DataTable<TData extends RowData>({
   return (
     <table.AppTable>
       {enableColumnVisibility ? (
-        <div className="mb-2 hidden justify-end md:flex">
+        <div className="mb-2 hidden shrink-0 justify-end md:flex">
           <DataTableColumnToggle />
         </div>
       ) : null}
@@ -216,11 +217,8 @@ export function DataTable<TData extends RowData>({
             ))
           ) : (
             <DataTableRow className="hover:bg-transparent">
-              <TableCell
-                colSpan={columnCount}
-                className="h-24 text-center text-muted-foreground"
-              >
-                {resolvedEmpty}
+              <TableCell colSpan={columnCount} className="p-0">
+                <PageEmptyState title={resolvedEmpty} />
               </TableCell>
             </DataTableRow>
           )}

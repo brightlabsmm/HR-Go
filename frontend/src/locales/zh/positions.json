@@ -3,6 +3,7 @@
   "not_found": "未找到职位。",
   "subtitle": "管理职位，可选关联部门。",
   "add": "添加职位",
+  "search_placeholder": "按代码或职位名称搜索",
   "all_status": "全部状态",
   "all_departments": "全部部门",
   "columns": {

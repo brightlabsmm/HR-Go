@@ -1,5 +1,6 @@
 import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { Building2Icon, ContactIcon } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router"
@@ -100,7 +101,7 @@ export function OrganizationCreatePage() {
   }
 
   return (
-    <section className="flex flex-col gap-8 pb-6">
+    <section className="flex min-h-full flex-1 flex-col gap-6">
       <FormPageHeader
         title={t("form.create_title")}
         subtitle={t("form.create_subtitle")}
@@ -148,6 +149,7 @@ export function OrganizationCreatePage() {
         <FormSection
           legend={t("sections.identity")}
           description={t("sections.identity_description")}
+          icon={<Building2Icon />}
         >
           <FormFieldGrid>
             <FormTextInput
@@ -178,6 +180,7 @@ export function OrganizationCreatePage() {
         <FormSection
           legend={t("sections.contact")}
           description={t("sections.contact_description")}
+          icon={<ContactIcon />}
         >
           <FormFieldGrid>
             <FormTextInput

@@ -1,5 +1,6 @@
 import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { ClockIcon } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { useNavigate, useParams } from "react-router"
@@ -107,7 +108,7 @@ export function ShiftFormPage() {
   }
 
   return (
-    <section className="flex flex-col gap-8 pb-6">
+    <section className="flex min-h-full flex-1 flex-col gap-6">
       <FormPageHeader
         title={isEdit ? t("form.edit_title") : t("form.create_title")}
         subtitle={isEdit ? shift?.shiftName : t("subtitle")}
@@ -164,7 +165,7 @@ export function ShiftFormPage() {
           }
         })}
       >
-        <FormSection legend={t("sections.details")}>
+        <FormSection legend={t("sections.details")} icon={<ClockIcon />}>
           {isLoading ? (
             <FormSkeleton fields={4} columns={2} />
           ) : (

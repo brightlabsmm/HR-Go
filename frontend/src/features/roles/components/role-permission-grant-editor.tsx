@@ -1,23 +1,20 @@
-import { Fragment, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
+import { cn } from "cn"
 import {
   Building2Icon,
   CheckIcon,
   ChevronDownIcon,
-  ChevronRightIcon,
-  ChevronsDownUpIcon,
-  ChevronsUpDownIcon,
-  KeyRoundIcon,
+  ChevronUpIcon,
   LayersIcon,
+  LayoutListIcon,
+  MinusIcon,
   SaveIcon,
-  ShieldCheckIcon,
-  Undo2Icon,
+  SettingsIcon,
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { isPlatformPortal } from "@/app/portal"
-import { SearchBox } from "@/components/common/search-box"
-import { FilterSelect, type FilterSelectItem } from "@/components/common/filter-select"
-import { ToneBadge } from "@/components/common/tone-badge"
+import { PageEmptyState } from "@/components/common/page-empty-state"
 import { Button } from "@/components/ui/button"
 import {
   groupPermissionsByGrouping,
@@ -44,7 +41,10 @@ const ACTION_ORDER: Record<string, number> = {
   delete: 7,
 }
 
-function resolvePermissionScope(p: { code: string; scope?: string }): "PLATFORM" | "ORG" {
+function resolvePermissionScope(p: {
+  code: string
+  scope?: string
+}): "PLATFORM" | "ORG" {
   if (p.scope && p.scope.toUpperCase() === "ORG") return "ORG"
   if (p.scope && p.scope.toUpperCase() === "PLATFORM") return "PLATFORM"
   if (p.code.toLowerCase().startsWith("org.")) return "ORG"
@@ -67,31 +67,24 @@ export function RolePermissionGrantEditor({
   allPermissions,
 }: RolePermissionGrantEditorProps) {
   const { t } = useTranslation("roles")
+  const { t: tCommon } = useTranslation("common")
   const { groupingLabel, permissionLabel } = usePermissionLabels()
   const updateMutation = useUpdateRolePermissionsMutation()
   const isPlatform = isPlatformPortal()
 
-  // Track selected permission IDs in local draft state
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => {
-    return new Set(role.permissions.map((p) => p.id))
-  })
-  const [search, setSearch] = useState<string>("")
-  const [activeGroupFilter, setActiveGroupFilter] = useState<string>("all")
-  const [scopeTab, setScopeTab] = useState<"ALL" | "PLATFORM" | "ORG">(
-    isPlatform ? "ALL" : "ORG"
+  const [activeTab, setActiveTab] = useState<"overview" | "manage">("overview")
+  const [activeScope, setActiveScope] = useState<"PLATFORM" | "ORG">(
+    isPlatform ? "PLATFORM" : "ORG"
   )
 
-  // Hide first: All groups collapsed by default in (Grant permissions)
-  // Keys formatted as `${scope}:${grouping}`
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(
+    () => new Set(role.permissions.map((p) => p.id))
+  )
 
-  // Access section list expansion state (expanded by default)
-  const [isAccessExpanded, setIsAccessExpanded] = useState<boolean>(true)
-
-  // Initial role permission IDs set for dirty check
-  const initialIds = useMemo(() => {
-    return new Set(role.permissions.map((p) => p.id))
-  }, [role.permissions])
+  const initialIds = useMemo(
+    () => new Set(role.permissions.map((p) => p.id)),
+    [role.permissions]
+  )
 
   const isDirty = useMemo(() => {
     if (selectedIds.size !== initialIds.size) return true
@@ -101,92 +94,54 @@ export function RolePermissionGrantEditor({
     return false
   }, [selectedIds, initialIds])
 
-  // All available unique groupings based on scopeTab
-  const availableGroupings = useMemo(() => {
-    const currentList =
-      scopeTab === "PLATFORM"
-        ? allPermissions.filter((p) => resolvePermissionScope(p) === "PLATFORM")
-        : scopeTab === "ORG"
-        ? allPermissions.filter((p) => resolvePermissionScope(p) === "ORG")
-        : allPermissions
+  const platformPermissions = useMemo(
+    () =>
+      allPermissions.filter((p) => resolvePermissionScope(p) === "PLATFORM"),
+    [allPermissions]
+  )
 
-    const set = new Set<string>()
-    for (const p of currentList) {
-      set.add(resolvePermissionGrouping(p))
-    }
-    return [...set].sort((a, b) => a.localeCompare(b))
-  }, [allPermissions, scopeTab])
+  const orgPermissions = useMemo(
+    () => allPermissions.filter((p) => resolvePermissionScope(p) === "ORG"),
+    [allPermissions]
+  )
 
-  // Grouping options for dropdown filter
-  const groupingItems: FilterSelectItem[] = useMemo(() => {
-    return [
-      {
-        value: "all",
-        label: t("filters.all_groupings", { defaultValue: "All groupings" }),
-      },
-      ...availableGroupings.map((grp) => ({
-        value: grp,
-        label: groupingLabel(grp),
+  const platformGroups = useMemo(
+    () =>
+      groupPermissionsByGrouping(platformPermissions).map((g) => ({
+        ...g,
+        permissions: sortPermissions(g.permissions),
       })),
-    ]
-  }, [availableGroupings, groupingLabel, t])
+    [platformPermissions]
+  )
 
-  // Derived effective group filter (falls back to "all" if grouping not in current scope)
-  const effectiveGroupFilter = availableGroupings.includes(activeGroupFilter)
-    ? activeGroupFilter
-    : "all"
+  const orgGroups = useMemo(
+    () =>
+      groupPermissionsByGrouping(orgPermissions).map((g) => ({
+        ...g,
+        permissions: sortPermissions(g.permissions),
+      })),
+    [orgPermissions]
+  )
 
-  // Filter available permissions for the grant section
-  const filteredGrantPermissions = useMemo(() => {
-    return allPermissions.filter((p) => {
-      const grouping = resolvePermissionGrouping(p)
-      if (effectiveGroupFilter !== "all" && grouping !== effectiveGroupFilter) {
-        return false
-      }
-      if (!search.trim()) return true
-      const term = search.trim().toLowerCase()
-      const label = permissionLabel(p).toLowerCase()
-      const code = p.code.toLowerCase()
-      const desc = (p.description ?? "").toLowerCase()
-      const grp = grouping.toLowerCase()
-      return (
-        label.includes(term) ||
-        code.includes(term) ||
-        desc.includes(term) ||
-        grp.includes(term)
-      )
-    })
-  }, [allPermissions, effectiveGroupFilter, search, permissionLabel])
+  const visibleGroups = activeScope === "PLATFORM" ? platformGroups : orgGroups
 
-  // Split permissions by scope
-  const platformGrantPermissions = useMemo(() => {
-    return filteredGrantPermissions.filter((p) => resolvePermissionScope(p) === "PLATFORM")
-  }, [filteredGrantPermissions])
+  // Expand the first group in each scope by default (like the design mockup)
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => {
+    const initial = new Set<string>()
+    if (platformGroups[0]) {
+      initial.add(`PLATFORM:${platformGroups[0].grouping}`)
+    }
+    if (orgGroups[0]) {
+      initial.add(`ORG:${orgGroups[0].grouping}`)
+    }
+    return initial
+  })
 
-  const orgGrantPermissions = useMemo(() => {
-    return filteredGrantPermissions.filter((p) => resolvePermissionScope(p) === "ORG")
-  }, [filteredGrantPermissions])
-
-  // Grouped permissions by scope
-  const platformGrantGroups = useMemo(() => {
-    const rawGroups = groupPermissionsByGrouping(platformGrantPermissions)
-    return rawGroups.map((g) => ({
-      ...g,
-      permissions: sortPermissions(g.permissions),
-    }))
-  }, [platformGrantPermissions])
-
-  const orgGrantGroups = useMemo(() => {
-    const rawGroups = groupPermissionsByGrouping(orgGrantPermissions)
-    return rawGroups.map((g) => ({
-      ...g,
-      permissions: sortPermissions(g.permissions),
-    }))
-  }, [orgGrantPermissions])
-
-  // Currently granted permissions for the Access section (directly listed)
-  const currentAccessPermissions = useMemo(() => {
-    return sortPermissions(role.permissions).sort((a, b) => {
+  // Currently selected/granted permissions for the Overview table
+  const grantedPermissions = useMemo(() => {
+    const source = allPermissions.length > 0 ? allPermissions : role.permissions
+    const list = source.filter((p) => selectedIds.has(p.id))
+    return sortPermissions(list).sort((a, b) => {
       const scopeA = resolvePermissionScope(a)
       const scopeB = resolvePermissionScope(b)
       if (scopeA !== scopeB) return scopeA.localeCompare(scopeB)
@@ -197,7 +152,17 @@ export function RolePermissionGrantEditor({
       if (cmp !== 0) return cmp
       return a.code.localeCompare(b.code)
     })
-  }, [role.permissions])
+  }, [allPermissions, role.permissions, selectedIds])
+
+  const platformSelectedCount = useMemo(
+    () => platformPermissions.filter((p) => selectedIds.has(p.id)).length,
+    [platformPermissions, selectedIds]
+  )
+
+  const orgSelectedCount = useMemo(
+    () => orgPermissions.filter((p) => selectedIds.has(p.id)).length,
+    [orgPermissions, selectedIds]
+  )
 
   function togglePermission(id: string) {
     setSelectedIds((prev) => {
@@ -211,24 +176,11 @@ export function RolePermissionGrantEditor({
     })
   }
 
-  function toggleGroupExpanded(scope: "PLATFORM" | "ORG", grouping: string) {
-    const key = `${scope}:${grouping}`
-    setExpandedGroups((prev) => {
-      const next = new Set(prev)
-      if (next.has(key)) {
-        next.delete(key)
-      } else {
-        next.add(key)
-      }
-      return next
-    })
-  }
-
-  function toggleGroupPermissions(group: { permissions: Permission[] }) {
-    const allChecked = group.permissions.every((p) => selectedIds.has(p.id))
+  function toggleGroupPermissions(permissions: Permission[]) {
+    const allChecked = permissions.every((p) => selectedIds.has(p.id))
     setSelectedIds((prev) => {
       const next = new Set(prev)
-      for (const p of group.permissions) {
+      for (const p of permissions) {
         if (allChecked) {
           next.delete(p.id)
         } else {
@@ -239,46 +191,13 @@ export function RolePermissionGrantEditor({
     })
   }
 
-  function handleExpandAll() {
-    const next = new Set<string>()
-    for (const g of platformGrantGroups) next.add(`PLATFORM:${g.grouping}`)
-    for (const g of orgGrantGroups) next.add(`ORG:${g.grouping}`)
-    setExpandedGroups(next)
-  }
-
-  function handleCollapseAll() {
-    setExpandedGroups(new Set())
-  }
-
-  function handleSelectAllFiltered() {
-    const targets =
-      scopeTab === "PLATFORM"
-        ? platformGrantPermissions
-        : scopeTab === "ORG"
-        ? orgGrantPermissions
-        : filteredGrantPermissions
-
-    setSelectedIds((prev) => {
+  function toggleGroupExpanded(key: string) {
+    setExpandedGroups((prev) => {
       const next = new Set(prev)
-      for (const p of targets) {
-        next.add(p.id)
-      }
-      return next
-    })
-  }
-
-  function handleDeselectAllFiltered() {
-    const targets =
-      scopeTab === "PLATFORM"
-        ? platformGrantPermissions
-        : scopeTab === "ORG"
-        ? orgGrantPermissions
-        : filteredGrantPermissions
-
-    setSelectedIds((prev) => {
-      const next = new Set(prev)
-      for (const p of targets) {
-        next.delete(p.id)
+      if (next.has(key)) {
+        next.delete(key)
+      } else {
+        next.add(key)
       }
       return next
     })
@@ -304,727 +223,445 @@ export function RolePermissionGrantEditor({
     }
   }
 
-  // Count active selections per scope
-  const platformSelectedCount = useMemo(() => {
-    return allPermissions
-      .filter((p) => resolvePermissionScope(p) === "PLATFORM")
-      .filter((p) => selectedIds.has(p.id)).length
-  }, [allPermissions, selectedIds])
+  const currentTab = isPlatform ? activeTab : "overview"
 
-  const orgSelectedCount = useMemo(() => {
-    return allPermissions
-      .filter((p) => resolvePermissionScope(p) === "ORG")
-      .filter((p) => selectedIds.has(p.id)).length
-  }, [allPermissions, selectedIds])
+  return (
+    <div className="flex flex-col gap-5">
+      {/* Tabs Bar (Platform Portal only) */}
+      {isPlatform && (
+        <div
+          role="tablist"
+          className="flex items-center gap-6 rounded-xl border border-border bg-surface px-5 shadow-sm"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={currentTab === "overview"}
+            onClick={() => setActiveTab("overview")}
+            className={cn(
+              "-mb-px inline-flex cursor-pointer items-center gap-2 border-b-2 px-1 py-3.5 text-small-1 font-medium transition-colors outline-none",
+              currentTab === "overview"
+                ? "border-primary text-primary"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <LayoutListIcon className="size-4" />
+            {t("tabs.overview", { defaultValue: "Overview" })}
+          </button>
 
-  const totalPlatformCount = useMemo(() => {
-    return allPermissions.filter((p) => resolvePermissionScope(p) === "PLATFORM").length
-  }, [allPermissions])
-
-  const totalOrgCount = useMemo(() => {
-    return allPermissions.filter((p) => resolvePermissionScope(p) === "ORG").length
-  }, [allPermissions])
-
-  const visibleGroupsCount =
-    (scopeTab === "ORG" ? 0 : platformGrantGroups.length) +
-    (scopeTab === "PLATFORM" ? 0 : orgGrantGroups.length)
-
-  const isAllExpanded =
-    visibleGroupsCount > 0 &&
-    (scopeTab === "ORG" ||
-      platformGrantGroups.every((g) => expandedGroups.has(`PLATFORM:${g.grouping}`))) &&
-    (scopeTab === "PLATFORM" ||
-      orgGrantGroups.every((g) => expandedGroups.has(`ORG:${g.grouping}`)))
-
-  // Helper to render a collapsible table for a given scope and its groups
-  function renderScopeTable(
-    scope: "PLATFORM" | "ORG",
-    groups: Array<{ grouping: string; permissions: Permission[] }>
-  ) {
-    if (groups.length === 0) {
-      return (
-        <div className="rounded-lg border border-border bg-surface p-6 text-center text-small-2 text-muted-foreground">
-          {t("empty.permissions_title", {
-            defaultValue: "No permissions match your filter.",
-          })}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={currentTab === "manage"}
+            onClick={() => setActiveTab("manage")}
+            className={cn(
+              "-mb-px inline-flex cursor-pointer items-center gap-2 border-b-2 px-1 py-3.5 text-small-1 font-medium transition-colors outline-none",
+              currentTab === "manage"
+                ? "border-primary text-primary"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <SettingsIcon className="size-4" />
+            {t("tabs.manage_permission", { defaultValue: "Manage Permission" })}
+          </button>
         </div>
-      )
-    }
+      )}
 
-    return (
-      <>
-      <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-xs md:hidden">
-        {groups.map((group) => {
-          const groupKey = `${scope}:${group.grouping}`
-          const isExpanded =
-            Boolean(search.trim()) ||
-            (effectiveGroupFilter !== "all" && group.grouping === effectiveGroupFilter) ||
-            expandedGroups.has(groupKey)
-          const groupCheckedCount = group.permissions.filter((p) =>
-            selectedIds.has(p.id)
-          ).length
-          const isAllGroupChecked =
-            groupCheckedCount === group.permissions.length &&
-            group.permissions.length > 0
-          const isGroupIndeterminate =
-            groupCheckedCount > 0 && groupCheckedCount < group.permissions.length
-
-          return (
-            <div key={groupKey} className="border-b border-border last:border-b-0">
-              <div className="flex items-start gap-3 p-3">
-                <button
-                  type="button"
-                  className="flex min-w-0 flex-1 items-start gap-2 text-left"
-                  onClick={() => toggleGroupExpanded(scope, group.grouping)}
-                >
-                  {isExpanded ? (
-                    <ChevronDownIcon className="mt-0.5 size-4 shrink-0 text-primary" />
-                  ) : (
-                    <ChevronRightIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                  )}
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="inline-flex w-fit rounded-md bg-accent px-2 py-0.5 text-small-2 font-semibold text-secondary">
-                      {groupingLabel(group.grouping)}
-                    </span>
-                    <span className="text-[11px] text-muted-foreground">
-                      {groupCheckedCount} / {group.permissions.length} granted
-                    </span>
-                  </span>
-                </button>
-                <input
-                  type="checkbox"
-                  checked={isAllGroupChecked}
-                  ref={(el) => {
-                    if (el) {
-                      el.indeterminate = isGroupIndeterminate
-                    }
-                  }}
-                  onChange={() => toggleGroupPermissions(group)}
-                  className="mt-1 size-4 shrink-0 cursor-pointer rounded border-border accent-primary"
-                  aria-label={`Toggle all ${groupingLabel(group.grouping)} permissions`}
-                />
+      {/* Tab Panel Card */}
+      <div className="rounded-xl border border-border bg-surface p-5 sm:p-6 shadow-sm">
+        {currentTab === "overview" ? (
+          <div className="flex flex-col gap-5">
+            {/* Overview Header */}
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex flex-col gap-1">
+                <h2 className="text-body-2 font-semibold text-foreground">
+                  {t("overview.title", {
+                    defaultValue: "Granted Permission Overview",
+                  })}
+                </h2>
+                <p className="text-small-2 text-muted-foreground">
+                  {t("overview.description", {
+                    defaultValue:
+                      "Here are the permissions currently granted for this role.",
+                  })}
+                </p>
               </div>
-              {isExpanded
-                ? group.permissions.map((permission) => {
-                    const isChecked = selectedIds.has(permission.id)
 
-                    return (
-                      <label
-                        key={`grant-mobile-${permission.id || permission.code}`}
-                        className={`flex items-start gap-3 border-t border-hair px-3 py-3 ${
-                          isChecked ? "bg-primary/5" : "bg-muted/10"
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => togglePermission(permission.id)}
-                          className="mt-0.5 size-4 shrink-0 cursor-pointer rounded border-border accent-primary"
-                          aria-label={`Grant ${permission.code}`}
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-small-2 font-medium break-words text-foreground">
-                            {permissionLabel(permission)}
-                          </span>
-                          {permission.description ? (
-                            <span className="mt-0.5 block text-[11px] break-words text-muted-foreground">
-                              {permission.description}
-                            </span>
-                          ) : null}
-                        </span>
-                      </label>
-                    )
-                  })
-                : null}
+              <span className="inline-flex shrink-0 items-center rounded-lg bg-primary/10 px-3.5 py-1.5 text-small-1 font-semibold text-primary">
+                {t("overview.granted_count", {
+                  count: grantedPermissions.length,
+                  defaultValue: `${grantedPermissions.length} granted permissions`,
+                })}
+              </span>
             </div>
-          )
-        })}
-      </div>
-      <div className="hidden overflow-x-auto rounded-lg border border-border bg-surface shadow-xs md:block">
-        <table className="w-full min-w-[34rem] border-collapse text-small-1">
-          <thead>
-            <tr className="bg-muted/30">
-              <th
-                scope="col"
-                className="h-9 w-52 border-b border-r border-border px-4 text-left text-[11px] font-semibold uppercase tracking-wider text-foreground"
-              >
-                {t("columns.grouping", { defaultValue: "Grouping" })}
-              </th>
-              <th
-                scope="col"
-                className="h-9 border-b border-border px-4 text-left text-[11px] font-semibold uppercase tracking-wider text-foreground"
-              >
-                {t("columns.permission", { defaultValue: "Permission" })}
-              </th>
-              <th
-                scope="col"
-                className="h-9 w-16 border-b border-border px-3 text-center text-[11px] font-semibold uppercase tracking-wider text-foreground"
-              >
-                {t("columns.grant", { defaultValue: "Grant" })}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {groups.map((group) => {
-              const groupKey = `${scope}:${group.grouping}`
-              const isExpanded =
-                Boolean(search.trim()) ||
-                (effectiveGroupFilter !== "all" && group.grouping === effectiveGroupFilter) ||
-                expandedGroups.has(groupKey)
-              const groupCheckedCount = group.permissions.filter((p) =>
-                selectedIds.has(p.id)
-              ).length
-              const isAllGroupChecked =
-                groupCheckedCount === group.permissions.length &&
-                group.permissions.length > 0
-              const isGroupIndeterminate =
-                groupCheckedCount > 0 && groupCheckedCount < group.permissions.length
 
-              return (
-                <Fragment key={groupKey}>
-                  {/* Compact Group Header Row */}
-                  <tr
-                    onClick={() => toggleGroupExpanded(scope, group.grouping)}
-                    className={`cursor-pointer transition-colors border-b ${
-                      isExpanded
-                        ? "bg-muted/35 border-hair"
-                        : "hover:bg-accent/40 bg-surface border-border"
-                    }`}
-                  >
-                    <td className="w-52 border-r border-border/60 px-4 py-2 font-medium">
-                      <div className="flex items-center gap-2">
-                        {isExpanded ? (
-                          <ChevronDownIcon className="size-4 shrink-0 text-primary" />
-                        ) : (
-                          <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
-                        )}
-                        <span className="inline-flex rounded-md bg-accent px-2 py-0.5 text-small-2 font-semibold text-secondary">
-                          {groupingLabel(group.grouping)}
-                        </span>
-                        <span className="text-[11px] text-muted-foreground font-normal">
-                          ({group.permissions.length})
-                        </span>
-                      </div>
-                    </td>
-
-                    <td className="px-4 py-2">
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-[12px] text-muted-foreground">
-                          {groupCheckedCount} / {group.permissions.length} granted
-                        </span>
-                        <span className="text-[11px] text-primary hover:underline font-medium">
-                          {isExpanded
-                            ? t("collapse", { defaultValue: "Hide" })
-                            : t("expand", { defaultValue: "Show permissions" })}
-                        </span>
-                      </div>
-                    </td>
-
-                    <td
-                      className="w-16 px-3 py-2 text-center"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={isAllGroupChecked}
-                        ref={(el) => {
-                          if (el) {
-                            el.indeterminate = isGroupIndeterminate
-                          }
-                        }}
-                        onChange={() => toggleGroupPermissions(group)}
-                        className="size-4 cursor-pointer rounded border-border accent-primary"
-                        aria-label={`Toggle all ${groupingLabel(group.grouping)} permissions`}
-                      />
-                    </td>
-                  </tr>
-
-                  {/* Expandable Permissions (Hidden by default / "hide first") */}
-                  {isExpanded &&
-                    group.permissions.map((permission, pIdx) => {
-                      const isChecked = selectedIds.has(permission.id)
-                      const isLast = pIdx === group.permissions.length - 1
+            {/* Granted Permissions Table */}
+            {grantedPermissions.length === 0 ? (
+              <PageEmptyState
+                title={t("overview.empty_title", {
+                  defaultValue: "No granted permissions",
+                })}
+                description={t("overview.empty_description", {
+                  defaultValue:
+                    "Switch to Manage Permission to grant permissions for this role.",
+                })}
+              />
+            ) : (
+              <div className="overflow-x-auto rounded-lg border border-border">
+                <table className="w-full min-w-[36rem] border-collapse text-left text-small-1">
+                  <thead>
+                    <tr className="bg-primary text-primary-foreground">
+                      <th
+                        scope="col"
+                        className="px-4 py-3 font-medium whitespace-nowrap"
+                      >
+                        {t("columns.grouping", { defaultValue: "Grouping" })}
+                      </th>
+                      <th
+                        scope="col"
+                        className="px-4 py-3 font-medium whitespace-nowrap"
+                      >
+                        {t("columns.scope", { defaultValue: "Scope" })}
+                      </th>
+                      <th
+                        scope="col"
+                        className="px-4 py-3 font-medium whitespace-nowrap"
+                      >
+                        {t("columns.permission", {
+                          defaultValue: "Permission",
+                        })}
+                      </th>
+                      <th
+                        scope="col"
+                        className="px-4 py-3 font-medium whitespace-nowrap"
+                      >
+                        {t("columns.description", {
+                          defaultValue: "Description",
+                        })}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hair bg-surface">
+                    {grantedPermissions.map((permission) => {
+                      const grouping = resolvePermissionGrouping(permission)
+                      const scope = resolvePermissionScope(permission)
 
                       return (
                         <tr
-                          key={`grant-${permission.id || permission.code}`}
-                          title={permission.code}
-                          onClick={() => togglePermission(permission.id)}
-                          className={`cursor-pointer transition-colors ${
-                            isChecked
-                              ? "bg-primary/5 hover:bg-primary/10"
-                              : "hover:bg-accent/30 bg-muted/10"
-                          } ${isLast ? "border-b border-border" : "border-b border-hair"}`}
+                          key={permission.id}
+                          className="transition-colors hover:bg-muted/30"
                         >
-                          {/* Indented spacer column under Grouping (code removed) */}
-                          <td className="w-52 border-r border-border/50 py-1.5 pl-9 pr-4" />
-
-                          {/* Permission details */}
-                          <td className="px-4 py-1.5">
-                            <div className="flex items-center gap-2">
-                              <span className="font-medium text-foreground text-small-2">
-                                {permissionLabel(permission)}
-                              </span>
-                              {permission.description ? (
-                                <span className="text-[11px] text-muted-foreground">
-                                  — {permission.description}
-                                </span>
-                              ) : null}
-                            </div>
+                          <td className="px-4 py-3.5 font-medium text-foreground">
+                            {groupingLabel(grouping)}
                           </td>
-
-                          {/* Checkbox */}
-                          <td
-                            className="w-16 px-3 py-1.5 text-center"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={isChecked}
-                              onChange={() => togglePermission(permission.id)}
-                              className="size-4 cursor-pointer rounded border-border accent-primary"
-                              aria-label={`Grant ${permission.code}`}
-                            />
+                          <td className="px-4 py-3.5 text-muted-foreground">
+                            {scope === "PLATFORM"
+                              ? t("scopes.platform_short", {
+                                  defaultValue: "Platform",
+                                })
+                              : t("scopes.org_short", {
+                                  defaultValue: "Organization",
+                                })}
+                          </td>
+                          <td className="px-4 py-3.5 font-medium text-foreground">
+                            {permissionLabel(permission)}
+                          </td>
+                          <td className="px-4 py-3.5 text-muted-foreground">
+                            {permission.description || "—"}
                           </td>
                         </tr>
                       )
                     })}
-                </Fragment>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-      </>
-    )
-  }
-
-  return (
-    <div className="flex min-w-0 flex-col gap-6">
-      {/* Role Header Card */}
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5 shadow-xs">
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <ShieldCheckIcon className="size-4.5" />
-            </span>
-            <div className="flex min-w-0 flex-col">
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <h2 className="text-body-1 font-semibold break-words text-foreground">
-                  {role.roleName}
-                </h2>
-                <span className="font-mono text-small-2 text-muted-foreground">
-                  ({role.roleCode})
-                </span>
+                  </tbody>
+                </table>
               </div>
-              {role.description ? (
-                <p className="text-small-2 text-muted-foreground">
-                  {role.description}
-                </p>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <ToneBadge tone="brand">
-              {t("selected_count", { count: role.permissions.length })}
-            </ToneBadge>
-          </div>
-        </div>
-      </div>
-
-      {/* Access Section (Direct Permission List) */}
-      <section className="flex flex-col gap-3">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-          <div className="flex items-center gap-2">
-            <KeyRoundIcon className="size-4 text-muted-foreground" />
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              {t("sections.access", { defaultValue: "Access" })}
-            </h3>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-small-2 text-muted-foreground">
-              {t("active_count", {
-                count: role.permissions.length,
-                defaultValue: `${role.permissions.length} granted permissions`,
-              })}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              onClick={() => setIsAccessExpanded((prev) => !prev)}
-              className="gap-1.5 text-small-2"
-            >
-              {isAccessExpanded ? (
-                <>
-                  <ChevronsDownUpIcon className="size-3" />
-                  {t("collapse_list", { defaultValue: "Collapse list" })}
-                </>
-              ) : (
-                <>
-                  <ChevronsUpDownIcon className="size-3" />
-                  {t("expand_list", { defaultValue: "Expand list" })}
-                </>
-              )}
-            </Button>
-          </div>
-        </div>
-
-        {isAccessExpanded && (
-          <>
-          <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-xs md:hidden">
-            {currentAccessPermissions.length === 0 ? (
-              <p className="p-4 text-center text-small-2 text-muted-foreground">
-                {t("permissions.none", {
-                  defaultValue: "This role has no permissions.",
-                })}
-              </p>
-            ) : (
-              currentAccessPermissions.map((permission) => {
-                const grouping = resolvePermissionGrouping(permission)
-                const scope = resolvePermissionScope(permission)
-
-                return (
-                  <div
-                    key={`access-mobile-${permission.id || permission.code}`}
-                    className="flex flex-col gap-1.5 border-b border-hair p-3 last:border-b-0"
-                  >
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center rounded-md bg-accent px-2.5 py-0.5 text-small-2 font-medium text-secondary">
-                        {groupingLabel(grouping)}
-                      </span>
-                      <ToneBadge tone={scope === "PLATFORM" ? "brand" : "neutral"}>
-                        {scope}
-                      </ToneBadge>
-                    </div>
-                    <p className="text-small-1 font-medium break-words text-foreground">
-                      {permissionLabel(permission)}
-                    </p>
-                    {permission.description ? (
-                      <p className="text-small-2 break-words text-muted-foreground">
-                        {permission.description}
-                      </p>
-                    ) : null}
-                  </div>
-                )
-              })
             )}
           </div>
-          <div className="hidden overflow-x-auto rounded-lg border border-border bg-surface shadow-xs md:block">
-            <table className="w-full min-w-[32rem] border-collapse text-small-1">
-              <thead>
-                <tr className="bg-muted/40">
-                  <th
-                    scope="col"
-                    className="h-11 w-40 border-b border-border px-4 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
+        ) : (
+          <div className="flex flex-col gap-5">
+            {/* Permission Scope Cards (Platform Portal) */}
+            {isPlatform && (
+              <div className="flex flex-col gap-3">
+                <h2 className="text-small-1 font-semibold text-foreground">
+                  {t("scopes.heading", { defaultValue: "Permission Scope" })}
+                </h2>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => setActiveScope("PLATFORM")}
+                    className={cn(
+                      "flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3.5 text-left transition-all outline-none",
+                      activeScope === "PLATFORM"
+                        ? "border-primary bg-primary/8"
+                        : "border-border bg-surface hover:border-primary/40"
+                    )}
                   >
-                    {t("columns.grouping", { defaultValue: "Grouping" })}
-                  </th>
-                  <th
-                    scope="col"
-                    className="h-11 w-28 border-b border-border px-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
-                  >
-                    {t("columns.scope", { defaultValue: "Scope" })}
-                  </th>
-                  <th
-                    scope="col"
-                    className="h-11 w-44 border-b border-border px-4 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
-                  >
-                    {t("columns.permission", { defaultValue: "Permission" })}
-                  </th>
-                  <th
-                    scope="col"
-                    className="h-11 border-b border-border px-4 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
-                  >
-                    {t("columns.description", { defaultValue: "Description" })}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {currentAccessPermissions.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={4}
-                      className="h-16 px-4 text-center text-small-2 text-muted-foreground"
+                    <span
+                      className={cn(
+                        "flex size-9 shrink-0 items-center justify-center rounded-lg",
+                        activeScope === "PLATFORM"
+                          ? "bg-primary/15 text-primary"
+                          : "bg-muted text-muted-foreground"
+                      )}
                     >
-                      {t("permissions.none", {
-                        defaultValue: "This role has no permissions.",
-                      })}
-                    </td>
-                  </tr>
-                ) : (
-                  currentAccessPermissions.map((permission) => {
-                    const grouping = resolvePermissionGrouping(permission)
-                    const scope = resolvePermissionScope(permission)
-
-                    return (
-                      <tr
-                        key={`access-${permission.id || permission.code}`}
-                        title={permission.code}
-                        className="border-b border-hair hover:bg-accent/40 transition-colors"
+                      <LayersIcon className="size-4" />
+                    </span>
+                    <div className="flex min-w-0 flex-col">
+                      <span
+                        className={cn(
+                          "text-small-1 font-semibold",
+                          activeScope === "PLATFORM"
+                            ? "text-primary"
+                            : "text-foreground"
+                        )}
                       >
-                        <td className="h-12 px-4 py-2.5 font-medium text-foreground">
-                          <span className="inline-flex items-center rounded-md bg-accent px-2.5 py-0.5 text-small-2 font-medium text-secondary">
-                            {groupingLabel(grouping)}
-                          </span>
-                        </td>
-                        <td className="h-12 px-3 py-2.5">
-                          <ToneBadge tone={scope === "PLATFORM" ? "brand" : "neutral"}>
-                            {scope}
-                          </ToneBadge>
-                        </td>
-                        <td className="h-12 px-4 py-2.5 font-medium text-foreground">
-                          {permissionLabel(permission)}
-                        </td>
-                        <td className="h-12 px-4 py-2.5 text-small-2 text-muted-foreground">
-                          {permission.description || "—"}
-                        </td>
-                      </tr>
-                    )
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-          </>
-        )}
-      </section>
-
-      {/* Visual Separator: More Space between Access & Grant Permissions */}
-      <div className="my-4 border-t border-border md:my-8" />
-
-      {/* Grant Permissions Section */}
-      <section className="flex flex-col gap-3">
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
-            <CheckIcon className="size-4 text-primary" />
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              {t("sections.grant_permissions", {
-                defaultValue: "(Grant permissions)",
-              })}
-            </h3>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-small-2 font-medium text-foreground">
-              {t("selected_permissions_counter", {
-                selected: selectedIds.size,
-                total: allPermissions.length,
-                defaultValue: `${selectedIds.size} of ${allPermissions.length} selected`,
-              })}
-            </span>
-            {isDirty ? (
-              <span className="inline-flex items-center rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                {t("unsaved_changes", { defaultValue: "Unsaved changes" })}
-              </span>
-            ) : null}
-            <Button
-              type="button"
-              variant="default"
-              size="sm"
-              loading={updateMutation.isPending}
-              disabled={!isDirty || updateMutation.isPending}
-              onClick={handleSave}
-              className="w-full gap-1.5 sm:w-auto"
-            >
-              <SaveIcon className="size-3.5" />
-              {t("save", { defaultValue: "Save" })}
-            </Button>
-          </div>
-        </div>
-
-        {/* Filter Bar with Scope Switcher, Grouping Dropdown & Right-aligned Search/Actions */}
-        <div className="rounded-lg border border-border bg-surface p-2 shadow-xs">
-          <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
-            <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-              {isPlatform ? (
-                <div className="flex w-full items-center gap-0.5 overflow-x-auto rounded-md border border-border bg-muted/20 p-0.5 sm:w-auto">
-                  <button
-                    type="button"
-                    onClick={() => setScopeTab("ALL")}
-                    className={`shrink-0 cursor-pointer whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium transition-all ${
-                      scopeTab === "ALL"
-                        ? "bg-surface text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    {t("scopes.all", { defaultValue: "All" })} ({allPermissions.length})
+                        {t("scopes.platform", {
+                          defaultValue: "Platform permissions",
+                        })}
+                      </span>
+                      <span className="text-caption text-muted-foreground">
+                        {platformSelectedCount}/{platformPermissions.length}{" "}
+                        {t("selected_suffix", { defaultValue: "selected" })}
+                      </span>
+                    </div>
                   </button>
+
                   <button
                     type="button"
-                    onClick={() => setScopeTab("PLATFORM")}
-                    className={`flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium transition-all ${
-                      scopeTab === "PLATFORM"
-                        ? "bg-surface text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
+                    onClick={() => setActiveScope("ORG")}
+                    className={cn(
+                      "flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3.5 text-left transition-all outline-none",
+                      activeScope === "ORG"
+                        ? "border-primary bg-primary/8"
+                        : "border-border bg-surface hover:border-primary/40"
+                    )}
                   >
-                    <LayersIcon className="size-3 text-primary" />
-                    <span>{t("scopes.platform", { defaultValue: "Platform" })}</span>
-                    <span className="text-[10px] text-muted-foreground font-normal">
-                      ({platformSelectedCount}/{totalPlatformCount})
+                    <span
+                      className={cn(
+                        "flex size-9 shrink-0 items-center justify-center rounded-lg",
+                        activeScope === "ORG"
+                          ? "bg-primary/15 text-primary"
+                          : "bg-muted text-muted-foreground"
+                      )}
+                    >
+                      <Building2Icon className="size-4" />
                     </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setScopeTab("ORG")}
-                    className={`flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium transition-all ${
-                      scopeTab === "ORG"
-                        ? "bg-surface text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    <Building2Icon className="size-3 text-muted-foreground" />
-                    <span>{t("scopes.org", { defaultValue: "Organization" })}</span>
-                    <span className="text-[10px] text-muted-foreground font-normal">
-                      ({orgSelectedCount}/{totalOrgCount})
-                    </span>
+                    <div className="flex min-w-0 flex-col">
+                      <span
+                        className={cn(
+                          "text-small-1 font-semibold",
+                          activeScope === "ORG"
+                            ? "text-primary"
+                            : "text-foreground"
+                        )}
+                      >
+                        {t("scopes.organization", {
+                          defaultValue: "Organization permissions",
+                        })}
+                      </span>
+                      <span className="text-caption text-muted-foreground">
+                        {orgSelectedCount}/{orgPermissions.length}{" "}
+                        {t("selected_suffix", { defaultValue: "selected" })}
+                      </span>
+                    </div>
                   </button>
                 </div>
-              ) : null}
+              </div>
+            )}
 
-              {/* Grouping Filter Dropdown */}
-              <FilterSelect
-                items={groupingItems}
-                value={effectiveGroupFilter}
-                label={t("columns.grouping", { defaultValue: "Grouping" })}
-                onValueChange={setActiveGroupFilter}
-                className="!h-9 w-full text-xs data-[size=default]:!h-9 sm:!h-7 sm:w-36 sm:data-[size=default]:!h-7 [&>button]:!h-9 [&>button]:px-2 [&>button]:text-xs sm:[&>button]:!h-7"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center">
-              <SearchBox
-                value={search}
-                onValueChange={setSearch}
-                placeholder={t("search_placeholder", {
-                  defaultValue: "Search permissions...",
+            {/* Collapsible Permission Groups */}
+            {visibleGroups.length === 0 ? (
+              <PageEmptyState
+                title={t("empty.permissions_title", {
+                  defaultValue: "No permissions available",
                 })}
-                className="h-9 w-full text-xs sm:!h-7 sm:w-40 [&>div]:!pl-2 [&>div]:!pr-1.5 [&_input]:!h-9 [&_input]:!text-xs sm:[&_input]:!h-7 [&_svg]:!size-3"
+                description={t("empty.permissions_description", {
+                  defaultValue:
+                    "There are no permissions configured for this scope.",
+                })}
               />
-
-              <div className="flex flex-wrap gap-1.5">
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={isAllExpanded ? handleCollapseAll : handleExpandAll}
-                className="h-9 flex-1 gap-1 px-2 text-xs sm:!h-7 sm:flex-none"
-              >
-                {isAllExpanded ? (
-                  <>
-                    <ChevronsDownUpIcon className="size-3" />
-                    {t("collapse_all", { defaultValue: "Collapse all" })}
-                  </>
-                ) : (
-                  <>
-                    <ChevronsUpDownIcon className="size-3" />
-                    {t("expand_all", { defaultValue: "Expand all" })}
-                  </>
-                )}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={handleSelectAllFiltered}
-                className="h-9 flex-1 px-2 text-xs sm:!h-7 sm:flex-none"
-              >
-                {t("select_all", { defaultValue: "Select all" })}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={handleDeselectAllFiltered}
-                className="h-9 flex-1 px-2 text-xs sm:!h-7 sm:flex-none"
-              >
-                {t("deselect_all", { defaultValue: "Deselect all" })}
-              </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Section 1: Platform Permissions */}
-        {isPlatform && (scopeTab === "ALL" || scopeTab === "PLATFORM") && (
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-col gap-1 border-b border-border pb-1.5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-2">
-                <LayersIcon className="size-4 text-primary" />
-                <h4 className="text-small-1 font-semibold text-foreground">
-                  {t("scopes.platform_permissions", {
-                    defaultValue: "Platform Permissions",
-                  })}
-                </h4>
-                <ToneBadge tone="brand">PLATFORM</ToneBadge>
-              </div>
-              <span className="text-[12px] text-muted-foreground">
-                {platformSelectedCount} / {totalPlatformCount} granted
-              </span>
-            </div>
-            {renderScopeTable("PLATFORM", platformGrantGroups)}
-          </div>
-        )}
-
-        {/* Section 2: Organization Permissions */}
-        {(scopeTab === "ALL" || scopeTab === "ORG") && (
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-col gap-1 border-b border-border pb-1.5 pt-2 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-2">
-                <Building2Icon className="size-4 text-muted-foreground" />
-                <h4 className="text-small-1 font-semibold text-foreground">
-                  {t("scopes.org_permissions", {
-                    defaultValue: "Organization Permissions",
-                  })}
-                </h4>
-                <ToneBadge tone="neutral">ORG</ToneBadge>
-              </div>
-              <span className="text-[12px] text-muted-foreground">
-                {orgSelectedCount} / {totalOrgCount} granted
-              </span>
-            </div>
-            {renderScopeTable("ORG", orgGrantGroups)}
-          </div>
-        )}
-
-        {/* Bottom Save Bar */}
-        <div className="flex flex-col-reverse gap-3 rounded-xl border border-border bg-surface p-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-          <div className="flex items-center gap-2">
-            {isDirty ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="w-full sm:w-auto"
-                onClick={handleReset}
-                disabled={updateMutation.isPending}
-              >
-                <Undo2Icon className="size-4" />
-                {t("discard_changes", { defaultValue: "Discard changes" })}
-              </Button>
             ) : (
-              <span className="text-small-2 text-muted-foreground">
-                {t("no_unsaved_changes", {
-                  defaultValue: "All changes are saved.",
+              <div className="flex flex-col gap-3">
+                {visibleGroups.map((group) => {
+                  const key = `${activeScope}:${group.grouping}`
+                  const isExpanded = expandedGroups.has(key)
+                  const selectedInGroup = group.permissions.filter((p) =>
+                    selectedIds.has(p.id)
+                  ).length
+                  const allSelected =
+                    group.permissions.length > 0 &&
+                    selectedInGroup === group.permissions.length
+                  const someSelected = selectedInGroup > 0 && !allSelected
+
+                  return (
+                    <div
+                      key={key}
+                      className="overflow-hidden rounded-xl border border-border bg-surface"
+                    >
+                      {/* Group Header */}
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        aria-expanded={isExpanded}
+                        onClick={() => toggleGroupExpanded(key)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault()
+                            toggleGroupExpanded(key)
+                          }
+                        }}
+                        className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition-colors select-none hover:bg-muted/25"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={
+                              allSelected
+                                ? true
+                                : someSelected
+                                  ? "mixed"
+                                  : false
+                            }
+                            aria-label={groupingLabel(group.grouping)}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              toggleGroupPermissions(group.permissions)
+                            }}
+                            className={cn(
+                              "flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-[4px] border transition-colors",
+                              allSelected || someSelected
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : "border-border bg-surface hover:border-primary/60"
+                            )}
+                          >
+                            {allSelected ? (
+                              <CheckIcon className="size-3 stroke-[3]" />
+                            ) : someSelected ? (
+                              <MinusIcon className="size-3 stroke-[3]" />
+                            ) : null}
+                          </button>
+
+                          <span className="text-small-1 font-semibold text-foreground">
+                            {groupingLabel(group.grouping)}
+                          </span>
+
+                          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                            {t("group_permission_count", {
+                              count: group.permissions.length,
+                              defaultValue: `${group.permissions.length} permissions`,
+                            })}
+                          </span>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-2 text-small-2 text-muted-foreground">
+                          <span>
+                            {selectedInGroup}/{group.permissions.length}{" "}
+                            {t("granted_suffix", { defaultValue: "granted" })}
+                          </span>
+                          {isExpanded ? (
+                            <ChevronUpIcon className="size-4" />
+                          ) : (
+                            <ChevronDownIcon className="size-4" />
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Expanded Permissions List */}
+                      {isExpanded && (
+                        <div className="divide-y divide-hair border-t border-hair">
+                          {group.permissions.map((permission) => {
+                            const isChecked = selectedIds.has(permission.id)
+                            return (
+                              <div
+                                key={permission.id}
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => togglePermission(permission.id)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault()
+                                    togglePermission(permission.id)
+                                  }
+                                }}
+                                className="flex cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3.5 pl-11 transition-colors hover:bg-muted/20"
+                              >
+                                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-1">
+                                  <div className="flex min-w-[13rem] items-center gap-3">
+                                    <span
+                                      aria-hidden
+                                      className={cn(
+                                        "flex size-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors",
+                                        isChecked
+                                          ? "border-primary bg-primary text-primary-foreground"
+                                          : "border-border bg-surface"
+                                      )}
+                                    >
+                                      {isChecked ? (
+                                        <CheckIcon className="size-3 stroke-[3]" />
+                                      ) : null}
+                                    </span>
+                                    <span className="text-small-1 font-semibold text-foreground">
+                                      {permissionLabel(permission)}
+                                    </span>
+                                  </div>
+                                  <span className="text-small-2 text-muted-foreground">
+                                    {permission.description || "—"}
+                                  </span>
+                                </div>
+
+                                <span
+                                  className={cn(
+                                    "inline-flex shrink-0 items-center rounded-md px-2.5 py-1 text-xs font-medium",
+                                    isChecked
+                                      ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
+                                      : "bg-muted text-muted-foreground"
+                                  )}
+                                >
+                                  {isChecked
+                                    ? t("status.granted", {
+                                        defaultValue: "Granted",
+                                      })
+                                    : t("status.not_granted", {
+                                        defaultValue: "Not granted",
+                                      })}
+                                </span>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )
                 })}
-              </span>
+              </div>
             )}
           </div>
+        )}
+      </div>
 
+      {/* Bottom Action Bar (Platform Portal only) */}
+      {isPlatform && (
+        <div className="flex items-center justify-end gap-3">
           <Button
             type="button"
-            variant="default"
-            loading={updateMutation.isPending}
+            variant="outline"
             disabled={!isDirty || updateMutation.isPending}
-            onClick={handleSave}
-            className="w-full gap-2 sm:w-auto"
+            onClick={handleReset}
+          >
+            {tCommon("actions.cancel", { defaultValue: "Cancel" })}
+          </Button>
+          <Button
+            type="button"
+            disabled={!isDirty}
+            loading={updateMutation.isPending}
+            onClick={() => void handleSave()}
           >
             <SaveIcon className="size-4" />
-            {t("save", { defaultValue: "Save permissions" })}
+            {t("save_changes", { defaultValue: "Save Changes" })}
           </Button>
         </div>
-      </section>
+      )}
     </div>
   )
 }

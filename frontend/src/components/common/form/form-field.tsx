@@ -50,7 +50,7 @@ export function FormFieldShell({
   children,
 }: FormFieldShellProps) {
   const labelNode = (
-    <FieldLabel htmlFor={htmlFor} className="gap-1">
+    <FieldLabel htmlFor={htmlFor} className="gap-1 text-small-1 font-semibold text-foreground">
       {label}
       {required ? (
         <span className="text-destructive" aria-hidden>

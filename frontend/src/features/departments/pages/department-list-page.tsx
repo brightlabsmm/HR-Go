@@ -15,6 +15,7 @@ import { MotionStack } from "@/components/common/motion-stack"
 import { PageEmptyState } from "@/components/common/page-empty-state"
 import { PageHeader } from "@/components/common/page-header"
 import { Pagination } from "@/components/common/pagination"
+import { SearchBox } from "@/components/common/search-box"
 import { StatusBadge } from "@/components/common/status-badge"
 import { TableSkeleton } from "@/components/common/table-skeleton"
 import { Button } from "@/components/ui/button"
@@ -32,30 +33,53 @@ import { parsePageParam, parsePageSizeParam } from "@/util/pagination"
 import type { Department } from "@/shared/services/department.service"
 
 const column = createDataTableColumns<Department>()
+const SEARCH_PARAM = "search"
 
 export function DepartmentListPage() {
   const { t } = useTranslation("departments")
   const { t: tCommon } = useTranslation("common")
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const {
     sorting,
     setSorting,
     filters,
     applyColumnDialog,
-    clearAllFilters,
-    hasFilters,
+    hasFilters: hasColumnFilters,
     listSortParams,
     listFilterParams,
   } = useListTableParams()
+  const search = searchParams.get(SEARCH_PARAM) ?? ""
+  const hasFilters = Boolean(search || hasColumnFilters)
   const page = parsePageParam(searchParams.get(PAGE_PARAM))
   const limit = parsePageSizeParam(searchParams.get(PAGE_SIZE_PARAM))
   const departmentsQuery = useDepartmentsQuery({
     page,
     limit,
+    search: search || undefined,
     ...listSortParams,
     ...listFilterParams,
   })
+
+  function setSearch(value: string) {
+    const next = new URLSearchParams(searchParams)
+    if (!value) {
+      next.delete(SEARCH_PARAM)
+    } else {
+      next.set(SEARCH_PARAM, value)
+    }
+    next.delete(PAGE_PARAM)
+    setSearchParams(next)
+  }
+
+  function resetFilters() {
+    const next = new URLSearchParams()
+    const limitValue = searchParams.get(PAGE_SIZE_PARAM)
+    if (limitValue) {
+      next.set(PAGE_SIZE_PARAM, limitValue)
+    }
+    setSearchParams(next)
+  }
   const branchesQuery = useBranchesQuery({ limit: 100 })
   const deactivateMutation = useDeactivateDepartmentMutation()
   const [target, setTarget] = useState<Department | null>(null)
@@ -182,7 +206,7 @@ export function DepartmentListPage() {
           title={tCommon("states.no_results_title")}
           description={tCommon("states.no_results_description")}
           action={
-            <Button type="button" variant="outline" onClick={clearAllFilters}>
+            <Button type="button" variant="outline" onClick={resetFilters}>
               {tCommon("actions.reset_filters")}
             </Button>
           }
@@ -211,10 +235,13 @@ export function DepartmentListPage() {
       <PageHeader title={t("title")} description={t("subtitle")} actions={addButton} />
       <ListCard
         toolbar={
-          <FilterBar hasFilters={hasFilters} onReset={clearAllFilters}>
-            <span className="text-small-2 text-muted-foreground">
-              {tCommon("table.filter_hint")}
-            </span>
+          <FilterBar hasFilters={hasFilters} onReset={resetFilters}>
+            <SearchBox
+              value={search}
+              onValueChange={setSearch}
+              placeholder={t("search_placeholder")}
+              className="w-[22rem] max-w-full shrink-0"
+            />
           </FilterBar>
         }
         footer={

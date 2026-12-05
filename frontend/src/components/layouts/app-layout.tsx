@@ -67,7 +67,7 @@ export function AppLayout() {
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
       />
-      <div className="flex min-w-0 flex-1 flex-col bg-surface">
+      <div className="flex min-w-0 flex-1 flex-col bg-background">
         <Header onOpenSidebar={() => setIsSidebarOpen(true)} />
         {user?.suspensionNotice ? (
           <div
@@ -92,10 +92,10 @@ export function AppLayout() {
           ref={mainRef}
           className="min-h-0 flex-1 overflow-auto px-4 py-10 pb-14 md:px-12"
         >
-          <div className="w-full md:h-full bg-card">
+          <div className="flex min-h-full w-full flex-col">
             <motion.div
               key={location.pathname}
-              className="md:h-full"
+              className="flex min-h-full flex-1 flex-col"
               initial="hidden"
               animate="visible"
               variants={pageTransition}

@@ -25,12 +25,14 @@ import { MotionStack } from "@/components/common/motion-stack"
 import { PageEmptyState } from "@/components/common/page-empty-state"
 import { PageHeader } from "@/components/common/page-header"
 import { Pagination } from "@/components/common/pagination"
+import { SearchBox } from "@/components/common/search-box"
 import { TableSkeleton } from "@/components/common/table-skeleton"
 import { type BadgeTone, ToneBadge } from "@/components/common/tone-badge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PAGE_PARAM, PAGE_SIZE_PARAM } from "@/constants/pagination"
+import { useListTableParams } from "@/shared/hooks/use-list-table-params"
 import { usePermissions } from "@/shared/hooks/use-permissions"
 import { useBranchesQuery } from "@/shared/queries/branch.query"
 import {
@@ -43,11 +45,12 @@ import type {
   Holiday,
 } from "@/shared/services/holiday.service"
 import { toast } from "@/shared/stores/toast.store"
+import { SELECT_FILTER_OPS } from "@/util/column-filter"
 import { formatDate, formatLocalDateInput } from "@/util/format-date"
 import { parsePageParam, parsePageSizeParam } from "@/util/pagination"
 
 const column = createDataTableColumns<Holiday>()
-const FILTER_KEYS = ["type", "branch", "q"] as const
+const SEARCH_PARAM = "search"
 
 interface HolidayStyleConfig {
   tone: BadgeTone
@@ -143,11 +146,23 @@ export function HolidayListPage() {
     ? selectedDateState
     : defaultSelectedForMonth
 
+  const {
+    sorting,
+    setSorting,
+    filters,
+    applyColumnDialog,
+    hasFilters: hasColumnFilters,
+    listSortParams,
+    listFilterParams,
+  } = useListTableParams()
+
   const holidayType = searchParams.get("type") ?? undefined
   const branchId = searchParams.get("branch") ?? undefined
-  const search = searchParams.get("q") ?? undefined
+  const search = searchParams.get(SEARCH_PARAM) ?? ""
 
-  const hasFilters = FILTER_KEYS.some((key) => searchParams.has(key))
+  const hasFilters = Boolean(
+    search || holidayType || branchId || hasColumnFilters
+  )
   const page = parsePageParam(searchParams.get(PAGE_PARAM))
   const limit = parsePageSizeParam(searchParams.get(PAGE_SIZE_PARAM))
 
@@ -156,8 +171,10 @@ export function HolidayListPage() {
     limit,
     holidayType,
     branchId,
-    search,
+    search: search || undefined,
     year: viewMode === "calendar" ? currentYear : undefined,
+    ...listSortParams,
+    ...listFilterParams,
   })
 
   const calendarQuery = useHolidayCalendarQuery({
@@ -231,40 +248,62 @@ export function HolidayListPage() {
   }
 
   function resetFilters() {
-    const next = new URLSearchParams(searchParams)
-    for (const key of FILTER_KEYS) {
-      next.delete(key)
-    }
-    next.delete(PAGE_PARAM)
+    const next = new URLSearchParams()
+    const view = searchParams.get("view")
+    const month = searchParams.get("month")
+    const limitValue = searchParams.get(PAGE_SIZE_PARAM)
+    if (view) next.set("view", view)
+    if (month) next.set("month", month)
+    if (limitValue) next.set(PAGE_SIZE_PARAM, limitValue)
     setSearchParams(next)
   }
 
-  const typeItems = [
-    { value: "all", label: t("all_types") },
+  const typeOptions = [
     { value: "PUBLIC", label: t("types.PUBLIC") },
     { value: "COMPANY", label: t("types.COMPANY") },
     { value: "OPTIONAL", label: t("types.OPTIONAL") },
   ]
 
+  const paidOptions = [
+    { value: "true", label: t("paid_yes") },
+    { value: "false", label: t("paid_no") },
+  ]
+
+  const branchOptions = (branchesQuery.data?.items ?? []).map((b) => ({
+    value: b.id,
+    label: b.branchName,
+  }))
+
+  const typeItems = [
+    { value: "all", label: t("all_types") },
+    ...typeOptions,
+  ]
+
   const branchItems = [
     { value: "all", label: t("all_branches") },
-    ...(branchesQuery.data?.items ?? []).map((b) => ({
-      value: b.id,
-      label: b.branchName,
-    })),
+    ...branchOptions,
   ]
 
   const columns = column.columns([
     column.accessor("holidayName", {
+      id: "name",
       header: t("columns.name"),
-      enableSorting: false,
+      enableSorting: true,
+      meta: {
+        filter: {
+          field: "name",
+          valueType: "text",
+          defaultOp: "ilike",
+        },
+      },
       cell: ({ getValue }) => (
         <span className="font-medium text-foreground">{getValue()}</span>
       ),
     }),
     column.accessor("startDate", {
+      id: "startDate",
       header: t("columns.dates"),
-      enableSorting: false,
+      enableSorting: true,
       cell: ({ row }) => (
         <span className="text-small-2 text-muted-foreground">
           {formatRange(
@@ -276,8 +315,18 @@ export function HolidayListPage() {
       ),
     }),
     column.accessor("holidayType", {
+      id: "type",
       header: t("columns.type"),
-      enableSorting: false,
+      enableSorting: true,
+      meta: {
+        filter: {
+          field: "type",
+          valueType: "select",
+          ops: SELECT_FILTER_OPS,
+          defaultOp: "eq",
+          options: typeOptions,
+        },
+      },
       cell: ({ getValue }) => {
         const type = getValue()
         return (
@@ -288,8 +337,18 @@ export function HolidayListPage() {
       },
     }),
     column.accessor("isPaid", {
+      id: "isPaid",
       header: t("columns.paid"),
-      enableSorting: false,
+      enableSorting: true,
+      meta: {
+        filter: {
+          field: "isPaid",
+          valueType: "select",
+          ops: SELECT_FILTER_OPS,
+          defaultOp: "eq",
+          options: paidOptions,
+        },
+      },
       cell: ({ getValue }) => (
         <Badge variant={getValue() ? "default" : "secondary"}>
           {getValue() ? t("paid_yes") : t("paid_no")}
@@ -297,8 +356,18 @@ export function HolidayListPage() {
       ),
     }),
     column.accessor("branchName", {
+      id: "branchId",
       header: t("columns.branch"),
       enableSorting: false,
+      meta: {
+        filter: {
+          field: "branchId",
+          valueType: "select",
+          ops: SELECT_FILTER_OPS,
+          defaultOp: "eq",
+          options: branchOptions,
+        },
+      },
       cell: ({ getValue }) => getValue() || t("all_branches_label"),
     }),
     ...(canUpdate || canDelete
@@ -748,6 +817,10 @@ export function HolidayListPage() {
         data={rows}
         getRowId={(holiday) => holiday.id}
         label={t("title")}
+        sorting={sorting}
+        onSortingChange={setSorting}
+        columnFilters={filters}
+        onColumnDialogApply={applyColumnDialog}
         onRowClick={
           canUpdate
             ? (holiday) => void navigate(`/holidays/${holiday.id}/edit`)
@@ -767,28 +840,30 @@ export function HolidayListPage() {
       <ListCard
         toolbar={
           <FilterBar hasFilters={hasFilters} onReset={resetFilters}>
-            <div className="w-56">
-              <Input
-                placeholder={t("search_placeholder")}
-                value={search ?? ""}
-                onChange={(e) => patch("q", e.target.value || null)}
-                className="h-9"
-              />
-            </div>
-            <FilterSelect
-              items={typeItems}
-              value={holidayType ?? "all"}
-              label={t("all_types")}
-              onValueChange={(val) => patch("type", val)}
-              className="w-44"
+            <SearchBox
+              value={search}
+              onValueChange={(value) => patch(SEARCH_PARAM, value || null)}
+              placeholder={t("search_placeholder")}
+              className="w-[22rem] max-w-full shrink-0"
             />
-            <FilterSelect
-              items={branchItems}
-              value={branchId ?? "all"}
-              label={t("all_branches")}
-              onValueChange={(val) => patch("branch", val)}
-              className="w-44"
-            />
+            {viewMode === "calendar" ? (
+              <>
+                <FilterSelect
+                  items={typeItems}
+                  value={holidayType ?? "all"}
+                  label={t("all_types")}
+                  onValueChange={(val) => patch("type", val)}
+                  className="w-44"
+                />
+                <FilterSelect
+                  items={branchItems}
+                  value={branchId ?? "all"}
+                  label={t("all_branches")}
+                  onValueChange={(val) => patch("branch", val)}
+                  className="w-44"
+                />
+              </>
+            ) : null}
           </FilterBar>
         }
         footer={

@@ -3,6 +3,7 @@
   "not_found": "Position not found.",
   "subtitle": "Manage positions, optionally by department.",
   "add": "Add position",
+  "search_placeholder": "Search by code or position name",
   "all_status": "All status",
   "all_departments": "All departments",
   "columns": {

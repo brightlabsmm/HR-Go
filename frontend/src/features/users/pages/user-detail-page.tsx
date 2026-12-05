@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { CheckCircleIcon, PencilIcon, Trash2Icon } from "lucide-react"
+import { CheckCircleIcon, MailIcon, PencilIcon, ShieldCheckIcon, UserXIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { useNavigate, useParams } from "react-router"
 
@@ -10,9 +10,11 @@ import { DetailList } from "@/components/common/detail-list"
 import { FormSkeleton } from "@/components/common/form-skeleton"
 import { MotionStack } from "@/components/common/motion-stack"
 import { NotFoundState } from "@/components/common/not-found-state"
-import { ProfileSummaryCard } from "@/components/common/profile-summary-card"
+import { SplitSectionCard } from "@/components/common/split-section-card"
 import { StatusBadge } from "@/components/common/status-badge"
 import { ToneBadge } from "@/components/common/tone-badge"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Skeleton } from "@/components/ui/skeleton"
 import { RolePermissionReview } from "@/features/users/components/role-permission-review"
 import { UserDetailHeader } from "@/features/users/components/user-detail-header"
 import { usePermissions } from "@/shared/hooks/use-permissions"
@@ -62,6 +64,12 @@ export function UserDetailPage() {
   }
 
   const name = user?.fullName ?? ""
+  const roleBadge = roleName ? (
+    <ToneBadge tone="brand">
+      <ShieldCheckIcon className="size-3.5" aria-hidden />
+      {roleName}
+    </ToneBadge>
+  ) : null
   const profileItems = [
     { label: t("form.full_name"), value: user?.fullName },
     { label: t("form.email"), value: user?.email },
@@ -69,98 +77,111 @@ export function UserDetailPage() {
       label: t("last_login_at"),
       value: user ? formatDateTime(user.lastLoginAt, i18n.language) : null,
     },
+    {
+      label: t("columns.status"),
+      value: user ? <StatusBadge status={user.status} /> : null,
+    },
   ]
-  const roleBadge = roleName ? (
-    <ToneBadge tone="brand">{roleName}</ToneBadge>
+
+  const avatar = userQuery.isPending ? (
+    <Skeleton className="size-14 rounded-xl sm:size-16" />
+  ) : (
+    <Avatar className="size-14 rounded-xl after:rounded-xl sm:size-16">
+      <AvatarFallback className="rounded-xl bg-accent text-body-1 font-semibold text-accent-foreground sm:text-subtitle-2">
+        {getInitials(...name.split(" "))}
+      </AvatarFallback>
+    </Avatar>
+  )
+
+  const headerDescription = user ? (
+    <div className="flex flex-col items-start gap-2">
+      <span className="inline-flex min-w-0 items-center gap-1.5 break-all">
+        <MailIcon className="size-4 shrink-0" aria-hidden />
+        {user.email}
+      </span>
+      {roleBadge}
+    </div>
   ) : null
 
+  const actions = (
+    <>
+      {canUpdate ? (
+        <DetailActionButton
+          tone="primary"
+          className="max-sm:flex-1"
+          onClick={() => void navigate(`/users/${id}/edit`)}
+        >
+          <PencilIcon />
+          {tCommon("actions.edit")}
+        </DetailActionButton>
+      ) : null}
+      {canUpdate && user && isInactive && !isSelf ? (
+        <DetailActionButton
+          tone="success"
+          className="max-sm:flex-1"
+          loading={reactivateMutation.isPending}
+          onClick={() => setShowReactivateDialog(true)}
+        >
+          <CheckCircleIcon />
+          {t("detail.reactivate")}
+        </DetailActionButton>
+      ) : null}
+      {canDeactivate && user && !isInactive && !isSelf ? (
+        <DetailActionButton
+          tone="destructive"
+          className="max-sm:flex-1"
+          onClick={() => setShowDeactivateDialog(true)}
+        >
+          <UserXIcon />
+          {t("detail.deactivate")}
+        </DetailActionButton>
+      ) : null}
+    </>
+  )
+
   return (
-    <MotionStack className="flex flex-col gap-8 pb-2">
+    <MotionStack className="flex flex-col gap-6 pb-2">
       <UserDetailHeader
         userId={id}
-        actions={
-          <>
-            {canUpdate ? (
-              <DetailActionButton
-                onClick={() => void navigate(`/users/${id}/edit`)}
-              >
-                <PencilIcon />
-                {tCommon("actions.edit")}
-              </DetailActionButton>
-            ) : null}
-            {canUpdate && user && isInactive && !isSelf ? (
-              <DetailActionButton
-                tone="success"
-                loading={reactivateMutation.isPending}
-                onClick={() => setShowReactivateDialog(true)}
-              >
-                <CheckCircleIcon />
-                {t("detail.reactivate")}
-              </DetailActionButton>
-            ) : null}
-            {canDeactivate && user && !isInactive && !isSelf ? (
-              <DetailActionButton
-                tone="destructive"
-                onClick={() => setShowDeactivateDialog(true)}
-              >
-                <Trash2Icon />
-                {t("detail.deactivate")}
-              </DetailActionButton>
-            ) : null}
-          </>
-        }
+        leading={avatar}
+        description={headerDescription}
+        actions={actions}
       />
-      <div className="grid items-start gap-12 lg:grid-cols-[18.75rem_minmax(0,1fr)]">
-        <ProfileSummaryCard
-          isLoading={userQuery.isPending}
-          avatarSize="xl"
-          title={name}
-          subtitle={user?.email}
-          initials={getInitials(...name.split(" "))}
-          badges={
-            user ? (
-              <>
-                <StatusBadge status={user.status} />
-                {roleBadge}
-              </>
-            ) : null
-          }
-        />
-        <div className="flex min-w-0 flex-col gap-8">
-          {userQuery.isPending ? (
-            <FormSkeleton fields={4} columns={2} />
-          ) : (
-            <>
-              <section className="border-t border-hair pt-6">
-                <h2 className="mb-6 text-body-2 font-semibold text-foreground">
-                  {t("sections.profile")}
-                </h2>
-                <DetailList columns={2} items={profileItems} />
-              </section>
-              <section className="border-t border-hair pt-6">
-                <h2 className="mb-6 text-body-2 font-semibold text-foreground">
-                  {t("sections.access")}
-                </h2>
-                <div className="flex flex-col gap-8">
-                  <DetailList items={[{ label: t("form.role"), value: roleBadge }]} />
-                  <div className="flex flex-col gap-3">
-                    <h3 className="text-small-1 font-medium text-foreground">
-                      {t("form.permissions")}
-                    </h3>
-                    <RolePermissionReview role={assignedRole} />
-                  </div>
-                </div>
-              </section>
-            </>
-          )}
-        </div>
-      </div>
+      <SplitSectionCard
+        title={t("sections.profile")}
+        description={t("sections.profile_description")}
+      >
+        {userQuery.isPending ? (
+          <FormSkeleton fields={4} columns={2} />
+        ) : (
+          <DetailList columns={2} items={profileItems} />
+        )}
+      </SplitSectionCard>
+      <SplitSectionCard
+        title={t("sections.access")}
+        description={t("sections.access_description")}
+      >
+        {userQuery.isPending ? (
+          <FormSkeleton fields={2} columns={1} />
+        ) : (
+          <div className="flex flex-col gap-6">
+            <DetailList items={[{ label: t("form.role"), value: roleBadge }]} />
+            <div className="flex flex-col gap-3">
+              <h3 className="text-small-2 font-medium text-muted-foreground">
+                {t("form.permissions")}
+              </h3>
+              <RolePermissionReview role={assignedRole} layout="rows" />
+            </div>
+          </div>
+        )}
+      </SplitSectionCard>
       <ConfirmDialog
         open={showDeactivateDialog}
         title={t("deactivate.title")}
         description={t("deactivate.description")}
         confirmLabel={t("deactivate.confirm")}
         confirmVariant="destructive"
+        illustration="suspend"
         isPending={deactivateMutation.isPending}
         onOpenChange={setShowDeactivateDialog}
         onConfirm={() => {
