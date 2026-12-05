@@ -284,7 +284,7 @@ export function BranchDetailPage() {
           onClick={() => setShowDeleteDialog(true)}
         >
           <Trash2Icon />
-          {tCommon("actions.delete")}
+          {tCommon("actions.deactivate")}
         </DetailActionButton>
       ) : null}
     </>

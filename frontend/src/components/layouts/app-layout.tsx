@@ -53,7 +53,7 @@ export function AppLayout() {
           <motion.button
             key="sidebar-backdrop"
             type="button"
-            className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px] md:hidden"
+            className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px] lg:hidden"
             aria-label={t("header.close_menu")}
             initial="hidden"
             animate="visible"

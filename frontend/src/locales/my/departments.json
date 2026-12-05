@@ -18,10 +18,10 @@
     "confirm": "ပိတ်ရန်"
   },
   "delete": {
-    "title": "{{name}} ကို ဖျက်မလား?",
+    "title": "{{name}} ကို ပိတ်မလား?",
     "description": "{{name}} ကို ပိတ်မည်။",
-    "confirm": "ဖျက်ရန်",
-    "success": "ဌာနကို ဖျက်ပြီးပါပြီ။"
+    "confirm": "ပိတ်ရန်",
+    "success": "ဌာနကို ပိတ်ပြီးပါပြီ။"
   },
   "form": {
     "create_title": "ဌာန ထည့်ရန်",

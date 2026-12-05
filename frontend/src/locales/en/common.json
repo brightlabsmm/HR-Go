@@ -44,6 +44,7 @@
     "close": "Close",
     "edit": "Edit",
     "delete": "Delete",
+    "deactivate": "Deactivate",
     "view": "View details",
     "back": "Back",
     "apply": "Apply",
@@ -60,6 +61,7 @@
     "no_results": "No results found",
     "phone_code": "Country code",
     "phone_placeholder": "912345678",
+    "phone_hint": "Enter the number without the country code, for example 912345678.",
     "stay_after_create": "Stay on this page to add another"
   },
   "status": {

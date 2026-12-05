@@ -16,7 +16,7 @@ import { FormFieldGrid } from "@/components/common/form-field-grid"
 import { FormSkeleton } from "@/components/common/form-skeleton"
 import { FormSection } from "@/components/common/form-section"
 import { FormPhoneInput } from "@/components/common/form/form-phone-input"
-import { FormSelectInput } from "@/components/common/form/form-select-input"
+import { FormComboBoxInput } from "@/components/common/form/form-combo-box-input"
 import { FormTextInput } from "@/components/common/form/form-text-input"
 import { FormTextareaInput } from "@/components/common/form/form-textarea-input"
 import { MotionStack } from "@/components/common/motion-stack"
@@ -204,7 +204,7 @@ export function OrganizationSettingsPage() {
                     required
                     maxLength={255}
                     label={t("fields.display_name")}
-                    className="md:col-span-2"
+                    className="lg:col-span-2"
                   />
                 </FormFieldGrid>
               )}
@@ -232,8 +232,9 @@ export function OrganizationSettingsPage() {
                     name="contactPhone"
                     required
                     label={t("fields.phone")}
+                    className="lg:col-span-2"
                   />
-                  <FormSelectInput
+                  <FormComboBoxInput
                     control={control}
                     name="country"
                     required
@@ -246,7 +247,7 @@ export function OrganizationSettingsPage() {
                     required
                     maxLength={2000}
                     label={t("fields.address")}
-                    className="md:col-span-2"
+                    className="lg:col-span-2"
                   />
                 </FormFieldGrid>
               )}

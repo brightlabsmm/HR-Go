@@ -226,7 +226,7 @@ export function KPIFormPage() {
                 maxLength={2000}
                 label="Notes"
                 placeholder="Performance review notes..."
-                className="md:col-span-2"
+                className="lg:col-span-2"
                 disabled={isPending}
               />
             </FormFieldGrid>
