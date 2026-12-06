@@ -43,7 +43,7 @@ function alignClass(align: "start" | "end" | undefined) {
   return align === "end" ? "text-right" : undefined
 }
 
-function hideBelowClass(hideBelow: "sm" | "md" | "lg" | undefined) {
+function hideBelowClass(hideBelow: "sm" | "md" | "lg" | "xl" | "2xl" | undefined) {
   if (hideBelow === "sm") {
     return "hidden sm:table-cell"
   }
@@ -52,6 +52,12 @@ function hideBelowClass(hideBelow: "sm" | "md" | "lg" | undefined) {
   }
   if (hideBelow === "lg") {
     return "hidden lg:table-cell"
+  }
+  if (hideBelow === "xl") {
+    return "hidden xl:table-cell"
+  }
+  if (hideBelow === "2xl") {
+    return "hidden 2xl:table-cell"
   }
 }
 

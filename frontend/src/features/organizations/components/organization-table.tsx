@@ -77,13 +77,13 @@ export function OrganizationTable({
     column.accessor("contactEmail", {
       header: t("columns.email"),
       enableSorting: false,
-      meta: { hideBelow: "md" },
+      meta: { hideBelow: "xl" },
       cell: ({ getValue }) => getValue() || "—",
     }),
     column.accessor("country", {
       header: t("columns.country"),
       enableSorting: false,
-      meta: { hideBelow: "md" },
+      meta: { hideBelow: "2xl" },
       cell: ({ getValue }) => getCountryLabel(getValue()),
     }),
     column.accessor("status", {
@@ -108,7 +108,7 @@ export function OrganizationTable({
     column.accessor("createdAt", {
       header: t("created_at"),
       enableSorting: true,
-      meta: { hideBelow: "md" },
+      meta: { hideBelow: "2xl" },
       cell: ({ getValue }) => (
         <span className="text-muted-foreground">{formatDate(getValue(), i18n.language)}</span>
       ),
