@@ -44,6 +44,7 @@
     "close": "关闭",
     "edit": "编辑",
     "delete": "删除",
+    "deactivate": "停用",
     "view": "查看详情",
     "back": "返回",
     "apply": "应用",
@@ -60,6 +61,7 @@
     "no_results": "未找到结果",
     "phone_code": "国家区号",
     "phone_placeholder": "912345678",
+    "phone_hint": "请输入不含国家区号的号码，例如 912345678。",
     "stay_after_create": "保存后留在此页以继续新增"
   },
   "status": {

@@ -18,10 +18,10 @@
     "confirm": "Deactivate"
   },
   "delete": {
-    "title": "Delete {{name}}?",
+    "title": "Deactivate {{name}}?",
     "description": "This will deactivate {{name}}.",
-    "confirm": "Delete",
-    "success": "Position deleted successfully."
+    "confirm": "Deactivate",
+    "success": "Position deactivated successfully."
   },
   "form": {
     "create_title": "Add position",

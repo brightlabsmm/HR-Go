@@ -49,7 +49,7 @@ export function PageHeader({
         </Link>
       ) : null}
       <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
-        <div className="flex min-w-0 flex-1 items-center gap-4">
+        <div className="flex min-w-0 flex-1 items-center gap-4 sm:min-w-80">
           {leading ? <div className="shrink-0">{leading}</div> : null}
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <div className="flex min-w-0 flex-wrap items-center gap-3">
@@ -66,7 +66,7 @@ export function PageHeader({
           </div>
         </div>
         {actions ? (
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:justify-end">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto sm:justify-end">
             {actions}
           </div>
         ) : null}
