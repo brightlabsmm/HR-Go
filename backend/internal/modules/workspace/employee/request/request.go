@@ -1,5 +1,10 @@
 package request
 
+import (
+	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/sorting"
+)
+
 type CreateEmployeeRequest struct {
 	EmployeeCode     string  `json:"employeeCode" binding:"omitempty,max=50"`
 	FirstName        string  `json:"firstName" binding:"required,max=100"`
@@ -57,4 +62,16 @@ type ListEmployeesQuery struct {
 	Q            string `form:"q"`
 	Page         int    `form:"page,default=1"`
 	PageSize     int    `form:"pageSize,default=20"`
+	sorting.Query
+	filtering.Params
+}
+
+type ListPositionHistoryQuery struct {
+	From     string `form:"from"`
+	To       string `form:"to"`
+	Q        string `form:"q"`
+	Page     int    `form:"page,default=1"`
+	PageSize int    `form:"pageSize,default=20"`
+	sorting.Query
+	filtering.Params
 }

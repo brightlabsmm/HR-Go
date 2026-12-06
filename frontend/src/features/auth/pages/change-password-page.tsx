@@ -110,7 +110,7 @@ export function ChangePasswordPage() {
       variants={slideUp}
     >
       <div className="flex flex-col">
-        <h1 className="text-title-1 font-semibold tracking-[-0.01em] text-secondary">
+        <h1 className="text-title-1 font-semibold tracking-[-0.01em] text-foreground">
           {t("change_password.title")}
         </h1>
         <p className="mt-1.5 mb-6 text-body-2 text-muted-foreground">

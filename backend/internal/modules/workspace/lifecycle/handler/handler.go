@@ -35,12 +35,23 @@ func (h *Handler) ListContracts(c *gin.Context) {
 		responses.Fail(c, apperrors.Unauthorized("Unauthorized"))
 		return
 	}
-	res, appErr := h.svc.ListContracts(c.Request.Context(), claims.OrganizationID, c.Param("id"))
+	var q request.ListContractsQuery
+	if err := c.ShouldBindQuery(&q); err != nil {
+		responses.Fail(c, apperrors.BindError(err))
+		return
+	}
+	if q.Page <= 0 {
+		q.Page = 1
+	}
+	if q.PageSize <= 0 {
+		q.PageSize = 20
+	}
+	res, total, appErr := h.svc.ListContracts(c.Request.Context(), claims.OrganizationID, c.Param("id"), q)
 	if appErr != nil {
 		responses.Fail(c, appErr)
 		return
 	}
-	responses.OK(c, gin.H{"items": res})
+	responses.Page(c, res, q.Page, q.PageSize, total)
 }
 
 func (h *Handler) CreateContract(c *gin.Context) {
@@ -103,12 +114,23 @@ func (h *Handler) ListDocuments(c *gin.Context) {
 		responses.Fail(c, apperrors.Unauthorized("Unauthorized"))
 		return
 	}
-	res, appErr := h.svc.ListDocuments(c.Request.Context(), claims.OrganizationID, c.Param("id"))
+	var q request.ListDocumentsQuery
+	if err := c.ShouldBindQuery(&q); err != nil {
+		responses.Fail(c, apperrors.BindError(err))
+		return
+	}
+	if q.Page <= 0 {
+		q.Page = 1
+	}
+	if q.PageSize <= 0 {
+		q.PageSize = 20
+	}
+	res, total, appErr := h.svc.ListDocuments(c.Request.Context(), claims.OrganizationID, c.Param("id"), q)
 	if appErr != nil {
 		responses.Fail(c, appErr)
 		return
 	}
-	responses.OK(c, gin.H{"items": res})
+	responses.Page(c, res, q.Page, q.PageSize, total)
 }
 
 func (h *Handler) CreateDocument(c *gin.Context) {
@@ -151,12 +173,23 @@ func (h *Handler) ListServiceYears(c *gin.Context) {
 		responses.Fail(c, apperrors.Unauthorized("Unauthorized"))
 		return
 	}
-	res, appErr := h.svc.ListServiceYears(c.Request.Context(), claims.OrganizationID, c.Param("id"))
+	var q request.ListServiceYearsQuery
+	if err := c.ShouldBindQuery(&q); err != nil {
+		responses.Fail(c, apperrors.BindError(err))
+		return
+	}
+	if q.Page <= 0 {
+		q.Page = 1
+	}
+	if q.PageSize <= 0 {
+		q.PageSize = 20
+	}
+	res, total, appErr := h.svc.ListServiceYears(c.Request.Context(), claims.OrganizationID, c.Param("id"), q)
 	if appErr != nil {
 		responses.Fail(c, appErr)
 		return
 	}
-	responses.OK(c, gin.H{"items": res})
+	responses.Page(c, res, q.Page, q.PageSize, total)
 }
 
 func (h *Handler) RecalculateServiceYear(c *gin.Context) {
@@ -185,12 +218,23 @@ func (h *Handler) ListExits(c *gin.Context) {
 		responses.Fail(c, apperrors.Unauthorized("Unauthorized"))
 		return
 	}
-	res, appErr := h.svc.ListExitRecords(c.Request.Context(), claims.OrganizationID, c.Param("id"))
+	var q request.ListExitRecordsQuery
+	if err := c.ShouldBindQuery(&q); err != nil {
+		responses.Fail(c, apperrors.BindError(err))
+		return
+	}
+	if q.Page <= 0 {
+		q.Page = 1
+	}
+	if q.PageSize <= 0 {
+		q.PageSize = 20
+	}
+	res, total, appErr := h.svc.ListExitRecords(c.Request.Context(), claims.OrganizationID, c.Param("id"), q)
 	if appErr != nil {
 		responses.Fail(c, appErr)
 		return
 	}
-	responses.OK(c, gin.H{"items": res})
+	responses.Page(c, res, q.Page, q.PageSize, total)
 }
 
 func (h *Handler) RecordExit(c *gin.Context) {
@@ -219,10 +263,21 @@ func (h *Handler) ListHistories(c *gin.Context) {
 		responses.Fail(c, apperrors.Unauthorized("Unauthorized"))
 		return
 	}
-	res, appErr := h.svc.ListHistories(c.Request.Context(), claims.OrganizationID, c.Param("id"))
+	var q request.ListHistoriesQuery
+	if err := c.ShouldBindQuery(&q); err != nil {
+		responses.Fail(c, apperrors.BindError(err))
+		return
+	}
+	if q.Page <= 0 {
+		q.Page = 1
+	}
+	if q.PageSize <= 0 {
+		q.PageSize = 20
+	}
+	res, total, appErr := h.svc.ListHistories(c.Request.Context(), claims.OrganizationID, c.Param("id"), q)
 	if appErr != nil {
 		responses.Fail(c, appErr)
 		return
 	}
-	responses.OK(c, gin.H{"items": res})
+	responses.Page(c, res, q.Page, q.PageSize, total)
 }

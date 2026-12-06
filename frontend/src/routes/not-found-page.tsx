@@ -17,7 +17,7 @@ export function NotFoundPage() {
         <p className="mt-5 text-title-1 font-semibold tracking-tight text-primary">
           {t("states.page_not_found_code")}
         </p>
-        <h1 className="mt-2 text-subtitle-2 font-semibold text-secondary">
+        <h1 className="mt-2 text-subtitle-2 font-semibold text-foreground">
           {t("states.page_not_found_title")}
         </h1>
         <p className="mt-2 text-small-1 text-muted-foreground">

@@ -12,6 +12,8 @@ import (
 	"hrgo/backend/internal/modules/workspace/attendance/models"
 	"hrgo/backend/internal/modules/workspace/attendance/request"
 	shiftmodels "hrgo/backend/internal/modules/workspace/shift/models"
+	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/sorting"
 )
 
 type SummaryAggregate struct {
@@ -138,6 +140,49 @@ func (r *repository) ListRecords(ctx context.Context, orgID string, q request.Li
 	if q.To != "" {
 		query = query.Where("a.attendance_date <= ?", q.To)
 	}
+	if term := strings.TrimSpace(q.Q); term != "" {
+		like := "%" + strings.ToLower(term) + "%"
+		query = query.Where(
+			"(LOWER(e.employee_code) LIKE ? OR LOWER(TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, ''))) LIKE ? OR LOWER(COALESCE(s.shift_name, '')) LIKE ?)",
+			like, like, like,
+		)
+	}
+
+	recordFilterCols := map[string]string{
+		"employeeid":        "a.employee_id",
+		"employee_id":       "a.employee_id",
+		"employeecode":      "e.employee_code",
+		"employee_code":     "e.employee_code",
+		"employeename":      "TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, ''))",
+		"employee_name":     "TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, ''))",
+		"branchid":          "e.branch_id",
+		"branch_id":         "e.branch_id",
+		"branchname":        "b.name",
+		"departmentid":      "e.department_id",
+		"department_id":     "e.department_id",
+		"departmentname":    "d.name",
+		"shiftid":           "a.shift_id",
+		"shift_id":          "a.shift_id",
+		"shiftname":         "s.shift_name",
+		"attendancedate":    "a.attendance_date",
+		"attendance_date":   "a.attendance_date",
+		"date":              "a.attendance_date",
+		"status":            "a.attendance_status",
+		"attendancestatus":  "a.attendance_status",
+		"attendance_status": "a.attendance_status",
+		"source":            "a.source",
+		"lateminutes":       "a.late_minutes",
+		"late_minutes":      "a.late_minutes",
+		"workedminutes":     "a.worked_minutes",
+		"worked_minutes":    "a.worked_minutes",
+		"checkin":           "a.check_in",
+		"check_in":          "a.check_in",
+		"checkout":          "a.check_out",
+		"check_out":         "a.check_out",
+		"createdat":         "a.created_at",
+		"created_at":        "a.created_at",
+	}
+	query = filtering.Apply(query, q.Filter, filtering.Options{Allowed: recordFilterCols})
 
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
@@ -155,7 +200,11 @@ func (r *repository) ListRecords(ctx context.Context, orgID string, q request.Li
 	offset := (page - 1) * pageSize
 
 	var items []models.AttendanceRecord
-	if err := query.Order("a.attendance_date DESC, a.check_in DESC").Offset(offset).Limit(pageSize).Scan(&items).Error; err != nil {
+	if err := sorting.Apply(query, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      recordFilterCols,
+		Default:      "a.attendance_date DESC, a.check_in DESC",
+		DefaultOrder: "DESC",
+	}).Offset(offset).Limit(pageSize).Scan(&items).Error; err != nil {
 		return nil, 0, err
 	}
 
@@ -197,6 +246,9 @@ func (r *repository) GetAssignedShift(ctx context.Context, orgID, employeeID str
 	dateOnly := date.Format("2006-01-02")
 	var shift shiftmodels.Shift
 	err := r.db.WithContext(ctx).Table("shifts s").
+		// Without Select, a joined query lists every model field, including the
+		// read-only BranchName, which shifts does not have.
+		Select("s.*").
 		Joins("JOIN employee_shift_assignments a ON a.shift_id = s.id").
 		Where("a.organization_id = ? AND a.employee_id = ? AND a.status = 'ACTIVE' AND a.deleted_at IS NULL AND s.deleted_at IS NULL", orgID, employeeID).
 		Where("a.effective_from <= ? AND (a.effective_to IS NULL OR a.effective_to >= ?)", dateOnly, dateOnly).
@@ -208,7 +260,10 @@ func (r *repository) GetAssignedShift(ctx context.Context, orgID, employeeID str
 				Where("organization_id = ? AND is_default = TRUE AND status = 'ACTIVE' AND deleted_at IS NULL", orgID).
 				First(&shift).Error
 			if err != nil {
-				return nil, nil
+				if errors.Is(err, gorm.ErrRecordNotFound) {
+					return nil, nil
+				}
+				return nil, err
 			}
 			return &shift, nil
 		}
@@ -320,6 +375,34 @@ func (r *repository) ListCorrections(ctx context.Context, orgID string, q reques
 	if q.To != "" {
 		query = query.Where("c.attendance_date <= ?", q.To)
 	}
+	if term := strings.TrimSpace(q.Q); term != "" {
+		like := "%" + strings.ToLower(term) + "%"
+		query = query.Where(
+			"(LOWER(e.employee_code) LIKE ? OR LOWER(TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, ''))) LIKE ? OR LOWER(c.reason) LIKE ?)",
+			like, like, like,
+		)
+	}
+
+	correctionFilterCols := map[string]string{
+		"employeeid":      "c.employee_id",
+		"employee_id":     "c.employee_id",
+		"employeecode":    "e.employee_code",
+		"employee_code":   "e.employee_code",
+		"employeename":    "TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, ''))",
+		"employee_name":   "TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, ''))",
+		"attendancedate":  "c.attendance_date",
+		"attendance_date": "c.attendance_date",
+		"date":            "c.attendance_date",
+		"status":          "c.request_status",
+		"requeststatus":   "c.request_status",
+		"request_status":  "c.request_status",
+		"reason":          "c.reason",
+		"reviewedat":      "c.reviewed_at",
+		"reviewed_at":     "c.reviewed_at",
+		"createdat":       "c.created_at",
+		"created_at":      "c.created_at",
+	}
+	query = filtering.Apply(query, q.Filter, filtering.Options{Allowed: correctionFilterCols})
 
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
@@ -337,7 +420,11 @@ func (r *repository) ListCorrections(ctx context.Context, orgID string, q reques
 	offset := (page - 1) * pageSize
 
 	var items []models.AttendanceCorrectionRequest
-	if err := query.Order("c.created_at DESC").Offset(offset).Limit(pageSize).Scan(&items).Error; err != nil {
+	if err := sorting.Apply(query, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      correctionFilterCols,
+		Default:      "c.created_at DESC",
+		DefaultOrder: "DESC",
+	}).Offset(offset).Limit(pageSize).Scan(&items).Error; err != nil {
 		return nil, 0, err
 	}
 

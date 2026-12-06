@@ -120,6 +120,42 @@ import (
 	overtimeroutes "hrgo/backend/internal/modules/workspace/overtime/routes"
 	overtimesvc "hrgo/backend/internal/modules/workspace/overtime/service"
 
+	// Phase 3: Workflows, KPI, Reporting, Platform Settings/Audit & Mobile Integration
+	ctrlauditloghandler "hrgo/backend/internal/modules/control/auditlog/handler"
+	ctrlauditlogrepo "hrgo/backend/internal/modules/control/auditlog/repository"
+	ctrlauditlogroutes "hrgo/backend/internal/modules/control/auditlog/routes"
+	ctrlauditlogsvc "hrgo/backend/internal/modules/control/auditlog/service"
+
+	ctrlreporthandler "hrgo/backend/internal/modules/control/report/handler"
+	ctrlreportrepo "hrgo/backend/internal/modules/control/report/repository"
+	ctrlreportroutes "hrgo/backend/internal/modules/control/report/routes"
+	ctrlreportsvc "hrgo/backend/internal/modules/control/report/service"
+
+	ctrlsettinghandler "hrgo/backend/internal/modules/control/setting/handler"
+	ctrlsettingrepo "hrgo/backend/internal/modules/control/setting/repository"
+	ctrlsettingroutes "hrgo/backend/internal/modules/control/setting/routes"
+	ctrlsettingsvc "hrgo/backend/internal/modules/control/setting/service"
+
+	kpihandler "hrgo/backend/internal/modules/workspace/kpi/handler"
+	kpirepo "hrgo/backend/internal/modules/workspace/kpi/repository"
+	kpiroutes "hrgo/backend/internal/modules/workspace/kpi/routes"
+	kpisvc "hrgo/backend/internal/modules/workspace/kpi/service"
+
+	mobilehubhandler "hrgo/backend/internal/modules/workspace/mobilehub/handler"
+	mobilehubrepo "hrgo/backend/internal/modules/workspace/mobilehub/repository"
+	mobilehubroutes "hrgo/backend/internal/modules/workspace/mobilehub/routes"
+	mobilehubsvc "hrgo/backend/internal/modules/workspace/mobilehub/service"
+
+	wsreporthandler "hrgo/backend/internal/modules/workspace/report/handler"
+	wsreportrepo "hrgo/backend/internal/modules/workspace/report/repository"
+	wsreportroutes "hrgo/backend/internal/modules/workspace/report/routes"
+	wsreportsvc "hrgo/backend/internal/modules/workspace/report/service"
+
+	workflowhandler "hrgo/backend/internal/modules/workspace/workflow/handler"
+	workflowrepo "hrgo/backend/internal/modules/workspace/workflow/repository"
+	workflowroutes "hrgo/backend/internal/modules/workspace/workflow/routes"
+	workflowsvc "hrgo/backend/internal/modules/workspace/workflow/service"
+
 	"hrgo/backend/internal/shared/audit"
 	apperrors "hrgo/backend/internal/shared/errors"
 	"hrgo/backend/internal/shared/responses"
@@ -324,6 +360,36 @@ func NewEngine(deps Dependencies) *gin.Engine {
 		overtimeRepo := overtimerepo.New(deps.DB)
 		overtimeService := overtimesvc.New(overtimeRepo)
 		overtimeroutes.Register(v1, overtimehandler.New(overtimeService), secMiddleware)
+
+		// Phase 3: Platform Settings, Audit Logs & Reporting
+		ctrlSettingRepo := ctrlsettingrepo.New(deps.DB)
+		ctrlSettingService := ctrlsettingsvc.New(ctrlSettingRepo, auditRecorder)
+		ctrlsettingroutes.Register(v1, ctrlsettinghandler.New(ctrlSettingService), secMiddleware)
+
+		ctrlAuditLogRepo := ctrlauditlogrepo.New(deps.DB)
+		ctrlAuditLogService := ctrlauditlogsvc.New(ctrlAuditLogRepo)
+		ctrlauditlogroutes.Register(v1, ctrlauditloghandler.New(ctrlAuditLogService), secMiddleware)
+
+		ctrlReportRepo := ctrlreportrepo.New(deps.DB)
+		ctrlReportService := ctrlreportsvc.New(ctrlReportRepo)
+		ctrlreportroutes.Register(v1, ctrlreporthandler.New(ctrlReportService), secMiddleware)
+
+		// Phase 3: Approval Workflows, KPI, Organization Reporting & Mobile Hub
+		workflowRepo := workflowrepo.New(deps.DB)
+		workflowService := workflowsvc.New(workflowRepo)
+		workflowroutes.Register(v1, workflowhandler.New(workflowService), secMiddleware)
+
+		kpiRepo := kpirepo.New(deps.DB)
+		kpiService := kpisvc.New(kpiRepo)
+		kpiroutes.Register(v1, kpihandler.New(kpiService), secMiddleware)
+
+		wsReportRepo := wsreportrepo.New(deps.DB)
+		wsReportService := wsreportsvc.New(wsReportRepo)
+		wsreportroutes.Register(v1, wsreporthandler.New(wsReportService), secMiddleware)
+
+		mobileHubRepo := mobilehubrepo.New(deps.DB)
+		mobileHubService := mobilehubsvc.New(mobileHubRepo)
+		mobilehubroutes.Register(v1, mobilehubhandler.New(mobileHubService), secMiddleware)
 	}
 
 	engine.GET("/ping", func(c *gin.Context) {

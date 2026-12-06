@@ -18,8 +18,12 @@
     "attendance_imports": "考勤导入与导出",
     "leave": "请假管理",
     "overtime": "加班管理",
+    "workflows": "审批流程",
+    "kpis": "KPI 考核",
+    "reports": "报表中心",
     "audit_logs": "审计日志",
     "organization_settings": "组织设置",
+    "platform_settings": "平台设置",
     "account": "我的账户"
   },
   "header": {

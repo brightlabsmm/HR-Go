@@ -12,6 +12,8 @@ import (
 	"hrgo/backend/internal/modules/workspace/employee/models"
 	"hrgo/backend/internal/modules/workspace/employee/request"
 	"hrgo/backend/internal/modules/workspace/employee/response"
+	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/sorting"
 )
 
 type Repository interface {
@@ -26,7 +28,7 @@ type Repository interface {
 	SoftDelete(ctx context.Context, orgID, id string) error
 	GetProfile(ctx context.Context, orgID, employeeID string) (*models.EmployeeProfile, error)
 	AddPositionHistory(ctx context.Context, history *models.EmployeePositionHistory) error
-	ListPositionHistory(ctx context.Context, orgID, employeeID string) ([]models.EmployeePositionHistory, error)
+	ListPositionHistory(ctx context.Context, orgID, employeeID string, q request.ListPositionHistoryQuery) ([]models.EmployeePositionHistory, int64, error)
 	ValidateBranch(ctx context.Context, orgID, branchID string) (bool, error)
 	ValidateDepartment(ctx context.Context, orgID, departmentID string) (bool, error)
 	ValidatePosition(ctx context.Context, orgID, positionID string) (bool, error)
@@ -199,6 +201,30 @@ func (r *repository) List(ctx context.Context, orgID string, q request.ListEmplo
 		query = query.Where("(LOWER(e.employee_code) LIKE ? OR LOWER(e.first_name) LIKE ? OR LOWER(e.last_name) LIKE ? OR LOWER(e.email) LIKE ?)", search, search, search, search)
 	}
 
+	employeeFilterCols := map[string]string{
+		"name":              "TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, ''))",
+		"code":              "e.employee_code",
+		"employeecode":      "e.employee_code",
+		"employee_code":     "e.employee_code",
+		"email":             "e.email",
+		"branchid":          "e.branch_id",
+		"branch_id":         "e.branch_id",
+		"departmentid":      "e.department_id",
+		"department_id":     "e.department_id",
+		"positionid":        "e.position_id",
+		"position_id":       "e.position_id",
+		"roleid":            "r.role_id",
+		"role_id":           "r.role_id",
+		"status":            "e.employment_status",
+		"employmentstatus":  "e.employment_status",
+		"employment_status": "e.employment_status",
+		"dateofjoining":     "e.date_of_joining",
+		"date_of_joining":   "e.date_of_joining",
+		"createdat":         "e.created_at",
+		"created_at":        "e.created_at",
+	}
+	query = filtering.Apply(query, q.Filter, filtering.Options{Allowed: employeeFilterCols})
+
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err
@@ -215,7 +241,32 @@ func (r *repository) List(ctx context.Context, orgID string, q request.ListEmplo
 	offset := (page - 1) * pageSize
 
 	var items []models.Employee
-	if err := query.Order("e.created_at DESC").Offset(offset).Limit(pageSize).Scan(&items).Error; err != nil {
+	if err := sorting.Apply(query, q.SortBy, q.Orders(), sorting.Options{
+		Allowed: map[string]string{
+			"name":              "LOWER(TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, '')))",
+			"code":              "e.employee_code",
+			"employeecode":      "e.employee_code",
+			"employee_code":     "e.employee_code",
+			"branch":            "b.name",
+			"branchname":        "b.name",
+			"department":        "d.name",
+			"departmentname":    "d.name",
+			"position":          "p.name",
+			"positiontitle":     "p.name",
+			"role":              "r.role_name",
+			"rolename":          "r.role_name",
+			"status":            "e.employment_status",
+			"employmentstatus":  "e.employment_status",
+			"employment_status": "e.employment_status",
+			"dateofjoining":     "e.date_of_joining",
+			"date_of_joining":   "e.date_of_joining",
+			"joined":            "e.date_of_joining",
+			"createdat":         "e.created_at",
+			"created_at":        "e.created_at",
+		},
+		Default:      "e.created_at DESC",
+		DefaultOrder: "DESC",
+	}).Offset(offset).Limit(pageSize).Scan(&items).Error; err != nil {
 		return nil, 0, err
 	}
 
@@ -385,16 +436,61 @@ func (r *repository) AddPositionHistory(ctx context.Context, history *models.Emp
 	return r.db.WithContext(ctx).Create(history).Error
 }
 
-func (r *repository) ListPositionHistory(ctx context.Context, orgID, employeeID string) ([]models.EmployeePositionHistory, error) {
-	var items []models.EmployeePositionHistory
-	err := r.db.WithContext(ctx).Table("employee_position_histories h").
+func (r *repository) ListPositionHistory(ctx context.Context, orgID, employeeID string, q request.ListPositionHistoryQuery) ([]models.EmployeePositionHistory, int64, error) {
+	query := r.db.WithContext(ctx).Table("employee_position_histories h").
 		Select("h.*, p_old.name as old_position_title, p_new.name as new_position_title").
 		Joins("LEFT JOIN positions p_old ON p_old.id = h.old_position_id").
 		Joins("LEFT JOIN positions p_new ON p_new.id = h.new_position_id").
-		Where("h.organization_id = ? AND h.employee_id = ?", orgID, employeeID).
-		Order("h.effective_date DESC, h.created_at DESC").
-		Scan(&items).Error
-	return items, err
+		Where("h.organization_id = ? AND h.employee_id = ?", orgID, employeeID)
+
+	if q.From != "" {
+		query = query.Where("h.effective_date >= ?", q.From)
+	}
+	if q.To != "" {
+		query = query.Where("h.effective_date <= ?", q.To)
+	}
+	if term := strings.TrimSpace(q.Q); term != "" {
+		like := "%" + strings.ToLower(term) + "%"
+		query = query.Where("(LOWER(COALESCE(p_old.name, '')) LIKE ? OR LOWER(COALESCE(p_new.name, '')) LIKE ? OR LOWER(COALESCE(h.remarks, '')) LIKE ?)", like, like, like)
+	}
+
+	histCols := map[string]string{
+		"oldpositionid":    "h.old_position_id",
+		"old_position_id":  "h.old_position_id",
+		"newpositionid":    "h.new_position_id",
+		"new_position_id":  "h.new_position_id",
+		"oldpositiontitle": "p_old.name",
+		"newpositiontitle": "p_new.name",
+		"effectivedate":    "h.effective_date",
+		"effective_date":   "h.effective_date",
+		"remarks":          "h.remarks",
+		"createdat":        "h.created_at",
+		"created_at":       "h.created_at",
+	}
+	query = filtering.Apply(query, q.Filter, filtering.Options{Allowed: histCols})
+
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	page := q.Page
+	if page < 1 {
+		page = 1
+	}
+	pageSize := q.PageSize
+	if pageSize < 1 || pageSize > 100 {
+		pageSize = 20
+	}
+	offset := (page - 1) * pageSize
+
+	var items []models.EmployeePositionHistory
+	err := sorting.Apply(query, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      histCols,
+		Default:      "h.effective_date DESC, h.created_at DESC",
+		DefaultOrder: "DESC",
+	}).Offset(offset).Limit(pageSize).Scan(&items).Error
+	return items, total, err
 }
 
 func appendUnassignedBucket(items []response.WorkforceCountItem, total, active int64) []response.WorkforceCountItem {

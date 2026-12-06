@@ -131,7 +131,7 @@ func (h *Handler) AssignShift(c *gin.Context) {
 		return
 	}
 
-	res, appErr := h.svc.AssignShift(c.Request.Context(), claims.OrganizationID, claims.Subject, req)
+	res, appErr := h.svc.AssignShift(c.Request.Context(), claims.OrganizationID, claims.UserID, req)
 	if appErr != nil {
 		responses.Fail(c, appErr)
 		return
@@ -187,13 +187,19 @@ func (h *Handler) ListEmployeeAssignments(c *gin.Context) {
 	}
 
 	employeeID := c.Param("id")
-	res, appErr := h.svc.ListEmployeeAssignments(c.Request.Context(), claims.OrganizationID, employeeID)
+	var q request.ListAssignmentsQuery
+	if err := c.ShouldBindQuery(&q); err != nil {
+		responses.Fail(c, apperrors.BadRequest("Invalid query parameters."))
+		return
+	}
+
+	items, page, pageSize, total, appErr := h.svc.ListEmployeeAssignments(c.Request.Context(), claims.OrganizationID, employeeID, q)
 	if appErr != nil {
 		responses.Fail(c, appErr)
 		return
 	}
 
-	responses.OK(c, res)
+	responses.Page(c, items, page, pageSize, total)
 }
 
 func (h *Handler) ListAssignmentHistory(c *gin.Context) {
@@ -204,11 +210,17 @@ func (h *Handler) ListAssignmentHistory(c *gin.Context) {
 	}
 
 	employeeID := c.Param("id")
-	res, appErr := h.svc.ListAssignmentHistory(c.Request.Context(), claims.OrganizationID, employeeID)
+	var q request.ListAssignmentHistoryQuery
+	if err := c.ShouldBindQuery(&q); err != nil {
+		responses.Fail(c, apperrors.BadRequest("Invalid query parameters."))
+		return
+	}
+
+	items, page, pageSize, total, appErr := h.svc.ListAssignmentHistory(c.Request.Context(), claims.OrganizationID, employeeID, q)
 	if appErr != nil {
 		responses.Fail(c, appErr)
 		return
 	}
 
-	responses.OK(c, res)
+	responses.Page(c, items, page, pageSize, total)
 }

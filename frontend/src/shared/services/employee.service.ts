@@ -180,10 +180,13 @@ export function deleteEmployee(id: string) {
   )
 }
 
-export function getPositionHistory(employeeId: string) {
-  return unwrap<PositionHistory[]>(
-    apiClient.get(workspacePath(`/employees/${employeeId}/position-history`))
+export async function getPositionHistory(employeeId: string) {
+  const res = await unwrap<PositionHistory[] | { items: PositionHistory[] }>(
+    apiClient.get(workspacePath(`/employees/${employeeId}/position-history`), {
+      params: { pageSize: 100 },
+    })
   )
+  return Array.isArray(res) ? res : (res.items ?? [])
 }
 
 export function changePosition(employeeId: string, input: ChangePositionInput) {

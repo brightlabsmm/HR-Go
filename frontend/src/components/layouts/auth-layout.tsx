@@ -30,14 +30,14 @@ function BrandPanel({ pathname }: BrandPanelProps) {
   const banner = resolveBanner(pathname)
 
   return (
-    <aside className="relative hidden h-svh shrink-0 overflow-hidden rounded-none bg-auth-banner lg:block">
+    <aside className="relative hidden overflow-hidden bg-auth-banner lg:block">
       <img
         src={banner.src}
         alt={t(banner.altKey)}
         width={585}
         height={860}
         draggable={false}
-        className="block h-full w-auto max-w-none"
+        className="block h-full w-full object-cover object-center"
       />
     </aside>
   )
@@ -62,15 +62,19 @@ export function AuthLayout() {
   }
 
   return (
-    <div className="grid min-h-svh w-full bg-surface lg:h-svh lg:grid-cols-[auto_minmax(0,1fr)] lg:overflow-hidden">
-      <BrandPanel pathname={location.pathname} />
-      <div className="flex min-h-svh flex-col px-6 py-7 lg:h-svh lg:min-h-0 lg:overflow-y-auto lg:px-12">
-        <div className="flex items-center justify-between gap-4">
-          <Logo className="h-9 w-auto lg:invisible" />
-          <LanguageSwitcher appearance="plain" />
-        </div>
-        <div className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center py-10">
-          <Outlet />
+    <div className="flex min-h-svh w-full items-center justify-center bg-background p-4 sm:p-6 lg:p-10">
+      <div className="grid w-full max-w-[960px] overflow-hidden rounded-2xl border border-border/60 bg-surface shadow-md lg:grid-cols-2">
+        <BrandPanel pathname={location.pathname} />
+        <div className="flex flex-col px-6 py-7 sm:px-10 sm:py-8 lg:px-12 lg:py-9">
+          <div className="flex items-center justify-between gap-4">
+            <Logo className="h-8 w-auto lg:hidden" />
+            <div className="ml-auto">
+              <LanguageSwitcher appearance="plain" />
+            </div>
+          </div>
+          <div className="mx-auto flex w-full max-w-[380px] flex-1 flex-col justify-center py-6 lg:py-8">
+            <Outlet />
+          </div>
         </div>
       </div>
     </div>

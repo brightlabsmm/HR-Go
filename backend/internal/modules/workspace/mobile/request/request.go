@@ -1,6 +1,11 @@
 package request
 
-import "time"
+import (
+	"time"
+
+	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/sorting"
+)
 
 type MobileLoginRequest struct {
 	OrganizationCode string `json:"organizationCode" binding:"omitempty,max=50"`
@@ -50,8 +55,11 @@ type MobileSyncRequest struct {
 type MobileAttendanceHistoryQuery struct {
 	StartDate *string `form:"startDate"`
 	EndDate   *string `form:"endDate"`
-	Page      int     `form:"page"`
-	PageSize  int     `form:"pageSize"`
+	Status    *string `form:"status"`
+	Page      int     `form:"page,default=1"`
+	PageSize  int     `form:"pageSize,default=20"`
+	sorting.Query
+	filtering.Params
 }
 
 type MobileCalendarQuery struct {
@@ -61,6 +69,10 @@ type MobileCalendarQuery struct {
 
 type ListMobileCorrectionsQuery struct {
 	Status   *string `form:"status"`
-	Page     int     `form:"page"`
-	PageSize int     `form:"pageSize"`
+	From     *string `form:"from"`
+	To       *string `form:"to"`
+	Page     int     `form:"page,default=1"`
+	PageSize int     `form:"pageSize,default=20"`
+	sorting.Query
+	filtering.Params
 }

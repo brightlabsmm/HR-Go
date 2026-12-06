@@ -27,8 +27,8 @@ type Service interface {
 	AssignShift(ctx context.Context, orgID, accountID string, req request.AssignShiftRequest) (*response.AssignmentResponse, *apperrors.Error)
 	GetAssignmentByID(ctx context.Context, orgID, id string) (*response.AssignmentResponse, *apperrors.Error)
 	ListAssignments(ctx context.Context, orgID string, q request.ListAssignmentsQuery) (*response.AssignmentListResponse, *apperrors.Error)
-	ListEmployeeAssignments(ctx context.Context, orgID, employeeID string) ([]response.AssignmentResponse, *apperrors.Error)
-	ListAssignmentHistory(ctx context.Context, orgID, employeeID string) ([]response.AssignmentHistoryResponse, *apperrors.Error)
+	ListEmployeeAssignments(ctx context.Context, orgID, employeeID string, q request.ListAssignmentsQuery) ([]response.AssignmentResponse, int, int, int64, *apperrors.Error)
+	ListAssignmentHistory(ctx context.Context, orgID, employeeID string, q request.ListAssignmentHistoryQuery) ([]response.AssignmentHistoryResponse, int, int, int64, *apperrors.Error)
 }
 
 type service struct {
@@ -409,18 +409,34 @@ func (s *service) ListAssignments(ctx context.Context, orgID string, q request.L
 	}, nil
 }
 
-func (s *service) ListEmployeeAssignments(ctx context.Context, orgID, employeeID string) ([]response.AssignmentResponse, *apperrors.Error) {
-	items, err := s.repo.ListEmployeeAssignments(ctx, orgID, employeeID)
-	if err != nil {
-		return nil, apperrors.Internal()
+func (s *service) ListEmployeeAssignments(ctx context.Context, orgID, employeeID string, q request.ListAssignmentsQuery) ([]response.AssignmentResponse, int, int, int64, *apperrors.Error) {
+	page := q.Page
+	if page < 1 {
+		page = 1
 	}
-	return mapper.ToAssignmentResponses(items), nil
+	pageSize := q.PageSize
+	if pageSize < 1 || pageSize > 100 {
+		pageSize = 20
+	}
+	items, total, err := s.repo.ListEmployeeAssignments(ctx, orgID, employeeID, q)
+	if err != nil {
+		return nil, page, pageSize, 0, apperrors.Internal()
+	}
+	return mapper.ToAssignmentResponses(items), page, pageSize, total, nil
 }
 
-func (s *service) ListAssignmentHistory(ctx context.Context, orgID, employeeID string) ([]response.AssignmentHistoryResponse, *apperrors.Error) {
-	items, err := s.repo.ListAssignmentHistory(ctx, orgID, employeeID)
-	if err != nil {
-		return nil, apperrors.Internal()
+func (s *service) ListAssignmentHistory(ctx context.Context, orgID, employeeID string, q request.ListAssignmentHistoryQuery) ([]response.AssignmentHistoryResponse, int, int, int64, *apperrors.Error) {
+	page := q.Page
+	if page < 1 {
+		page = 1
 	}
-	return mapper.ToAssignmentHistoryResponses(items), nil
+	pageSize := q.PageSize
+	if pageSize < 1 || pageSize > 100 {
+		pageSize = 20
+	}
+	items, total, err := s.repo.ListAssignmentHistory(ctx, orgID, employeeID, q)
+	if err != nil {
+		return nil, page, pageSize, 0, apperrors.Internal()
+	}
+	return mapper.ToAssignmentHistoryResponses(items), page, pageSize, total, nil
 }

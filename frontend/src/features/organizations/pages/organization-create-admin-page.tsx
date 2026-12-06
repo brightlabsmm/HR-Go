@@ -1,5 +1,6 @@
 import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { UserPlusIcon } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { useNavigate, useParams } from "react-router"
@@ -128,7 +129,7 @@ export function OrganizationCreateAdminPage() {
         subtitle={t("create_admin.subtitle")}
       />
 
-      <FormSection legend={t("create_admin.title")}>
+      <FormSection legend={t("create_admin.title")} icon={<UserPlusIcon />}>
         <FormFieldGrid>
           <FormTextInput
             control={control}

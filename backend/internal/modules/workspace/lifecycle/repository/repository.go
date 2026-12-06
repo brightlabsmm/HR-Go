@@ -3,12 +3,16 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
 	"hrgo/backend/internal/modules/workspace/lifecycle/models"
+	"hrgo/backend/internal/modules/workspace/lifecycle/request"
+	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/sorting"
 )
 
 type EmployeeSnapshotSource struct {
@@ -23,22 +27,22 @@ type Repository interface {
 	ValidateEmployee(ctx context.Context, orgID, employeeID string) (bool, error)
 	GetEmployeeSnapshotSource(ctx context.Context, orgID, employeeID string) (*EmployeeSnapshotSource, error)
 
-	ListContracts(ctx context.Context, orgID, employeeID string) ([]models.EmploymentContract, error)
+	ListContracts(ctx context.Context, orgID, employeeID string, q request.ListContractsQuery) ([]models.EmploymentContract, int64, error)
 	FindContractByID(ctx context.Context, orgID, employeeID, contractID string) (*models.EmploymentContract, error)
 	CreateContract(ctx context.Context, m *models.EmploymentContract) error
 	UpdateContract(ctx context.Context, m *models.EmploymentContract) error
 	SoftDeleteContract(ctx context.Context, orgID, employeeID, contractID string) error
 
-	ListDocuments(ctx context.Context, orgID, employeeID string) ([]models.EmployeeDocument, error)
+	ListDocuments(ctx context.Context, orgID, employeeID string, q request.ListDocumentsQuery) ([]models.EmployeeDocument, int64, error)
 	FindDocumentByID(ctx context.Context, orgID, employeeID, documentID string) (*models.EmployeeDocument, error)
 	CreateDocument(ctx context.Context, m *models.EmployeeDocument) error
 	SoftDeleteDocument(ctx context.Context, orgID, employeeID, documentID string) error
 
-	ListServiceYears(ctx context.Context, orgID, employeeID string) ([]models.EmployeeServiceYear, error)
+	ListServiceYears(ctx context.Context, orgID, employeeID string, q request.ListServiceYearsQuery) ([]models.EmployeeServiceYear, int64, error)
 	UpsertServiceYear(ctx context.Context, m *models.EmployeeServiceYear) error
 
-	ListExitRecords(ctx context.Context, orgID, employeeID string) ([]models.EmployeeExitRecord, error)
-	ListHistories(ctx context.Context, orgID, employeeID string) ([]models.EmployeeHistory, error)
+	ListExitRecords(ctx context.Context, orgID, employeeID string, q request.ListExitRecordsQuery) ([]models.EmployeeExitRecord, int64, error)
+	ListHistories(ctx context.Context, orgID, employeeID string, q request.ListHistoriesQuery) ([]models.EmployeeHistory, int64, error)
 	RecordExitWithSnapshot(
 		ctx context.Context,
 		exit *models.EmployeeExitRecord,
@@ -107,13 +111,47 @@ func (r *repo) GetEmployeeSnapshotSource(ctx context.Context, orgID, employeeID 
 	return src, nil
 }
 
-func (r *repo) ListContracts(ctx context.Context, orgID, employeeID string) ([]models.EmploymentContract, error) {
+func (r *repo) ListContracts(ctx context.Context, orgID, employeeID string, q request.ListContractsQuery) ([]models.EmploymentContract, int64, error) {
+	tx := r.db.WithContext(ctx).Model(&models.EmploymentContract{}).
+		Where("organization_id = ? AND employee_id = ? AND deleted_at IS NULL", orgID, employeeID)
+	if q.ContractType != "" {
+		tx = tx.Where("LOWER(contract_type) = LOWER(?)", q.ContractType)
+	}
+	if q.Status != "" {
+		tx = tx.Where("LOWER(contract_status) = LOWER(?)", q.Status)
+	}
+	if term := strings.TrimSpace(q.Q); term != "" {
+		like := "%" + strings.ToLower(term) + "%"
+		tx = tx.Where("(LOWER(contract_type) LIKE ? OR LOWER(COALESCE(notes, '')) LIKE ?)", like, like)
+	}
+
+	cols := map[string]string{
+		"contracttype":   "contract_type",
+		"contract_type":  "contract_type",
+		"startdate":      "start_date",
+		"start_date":     "start_date",
+		"enddate":        "end_date",
+		"end_date":       "end_date",
+		"status":         "contract_status",
+		"contractstatus": "contract_status",
+		"createdat":      "created_at",
+		"created_at":     "created_at",
+	}
+	tx = filtering.Apply(tx, q.Filter, filtering.Options{Allowed: cols})
+
+	var total int64
+	if err := tx.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	page, pageSize := normalizePage(q.Page, q.PageSize)
+
 	var items []models.EmploymentContract
-	err := r.db.WithContext(ctx).
-		Where("organization_id = ? AND employee_id = ? AND deleted_at IS NULL", orgID, employeeID).
-		Order("start_date DESC").
-		Find(&items).Error
-	return items, err
+	err := sorting.Apply(tx, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      cols,
+		Default:      "start_date DESC",
+		DefaultOrder: "DESC",
+	}).Offset((page - 1) * pageSize).Limit(pageSize).Find(&items).Error
+	return items, total, err
 }
 
 func (r *repo) FindContractByID(ctx context.Context, orgID, employeeID, contractID string) (*models.EmploymentContract, error) {
@@ -143,13 +181,43 @@ func (r *repo) SoftDeleteContract(ctx context.Context, orgID, employeeID, contra
 		Updates(map[string]any{"deleted_at": now, "updated_at": now}).Error
 }
 
-func (r *repo) ListDocuments(ctx context.Context, orgID, employeeID string) ([]models.EmployeeDocument, error) {
+func (r *repo) ListDocuments(ctx context.Context, orgID, employeeID string, q request.ListDocumentsQuery) ([]models.EmployeeDocument, int64, error) {
+	tx := r.db.WithContext(ctx).Model(&models.EmployeeDocument{}).
+		Where("organization_id = ? AND employee_id = ? AND deleted_at IS NULL", orgID, employeeID)
+	if q.DocumentType != "" {
+		tx = tx.Where("LOWER(document_type) = LOWER(?)", q.DocumentType)
+	}
+	if term := strings.TrimSpace(q.Q); term != "" {
+		like := "%" + strings.ToLower(term) + "%"
+		tx = tx.Where("(LOWER(document_name) LIKE ? OR LOWER(document_type) LIKE ?)", like, like)
+	}
+
+	cols := map[string]string{
+		"documenttype":  "document_type",
+		"document_type": "document_type",
+		"documentname":  "document_name",
+		"document_name": "document_name",
+		"name":          "document_name",
+		"expirydate":    "expiry_date",
+		"expiry_date":   "expiry_date",
+		"createdat":     "created_at",
+		"created_at":    "created_at",
+	}
+	tx = filtering.Apply(tx, q.Filter, filtering.Options{Allowed: cols})
+
+	var total int64
+	if err := tx.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	page, pageSize := normalizePage(q.Page, q.PageSize)
+
 	var items []models.EmployeeDocument
-	err := r.db.WithContext(ctx).
-		Where("organization_id = ? AND employee_id = ? AND deleted_at IS NULL", orgID, employeeID).
-		Order("created_at DESC").
-		Find(&items).Error
-	return items, err
+	err := sorting.Apply(tx, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      cols,
+		Default:      "created_at DESC",
+		DefaultOrder: "DESC",
+	}).Offset((page - 1) * pageSize).Limit(pageSize).Find(&items).Error
+	return items, total, err
 }
 
 func (r *repo) FindDocumentByID(ctx context.Context, orgID, employeeID, documentID string) (*models.EmployeeDocument, error) {
@@ -175,13 +243,39 @@ func (r *repo) SoftDeleteDocument(ctx context.Context, orgID, employeeID, docume
 		Updates(map[string]any{"deleted_at": now, "updated_at": now}).Error
 }
 
-func (r *repo) ListServiceYears(ctx context.Context, orgID, employeeID string) ([]models.EmployeeServiceYear, error) {
+func (r *repo) ListServiceYears(ctx context.Context, orgID, employeeID string, q request.ListServiceYearsQuery) ([]models.EmployeeServiceYear, int64, error) {
+	tx := r.db.WithContext(ctx).Model(&models.EmployeeServiceYear{}).
+		Where("organization_id = ? AND employee_id = ?", orgID, employeeID)
+	if q.From != "" {
+		tx = tx.Where("calculation_date >= ?", q.From)
+	}
+	if q.To != "" {
+		tx = tx.Where("calculation_date <= ?", q.To)
+	}
+
+	cols := map[string]string{
+		"calculationdate":  "calculation_date",
+		"calculation_date": "calculation_date",
+		"serviceyears":     "service_years",
+		"service_years":    "service_years",
+		"createdat":        "created_at",
+		"created_at":       "created_at",
+	}
+	tx = filtering.Apply(tx, q.Filter, filtering.Options{Allowed: cols})
+
+	var total int64
+	if err := tx.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	page, pageSize := normalizePage(q.Page, q.PageSize)
+
 	var items []models.EmployeeServiceYear
-	err := r.db.WithContext(ctx).
-		Where("organization_id = ? AND employee_id = ?", orgID, employeeID).
-		Order("calculation_date DESC").
-		Find(&items).Error
-	return items, err
+	err := sorting.Apply(tx, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      cols,
+		Default:      "calculation_date DESC",
+		DefaultOrder: "DESC",
+	}).Offset((page - 1) * pageSize).Limit(pageSize).Find(&items).Error
+	return items, total, err
 }
 
 func (r *repo) UpsertServiceYear(ctx context.Context, m *models.EmployeeServiceYear) error {
@@ -193,22 +287,100 @@ func (r *repo) UpsertServiceYear(ctx context.Context, m *models.EmployeeServiceY
 	}).Create(m).Error
 }
 
-func (r *repo) ListExitRecords(ctx context.Context, orgID, employeeID string) ([]models.EmployeeExitRecord, error) {
+func (r *repo) ListExitRecords(ctx context.Context, orgID, employeeID string, q request.ListExitRecordsQuery) ([]models.EmployeeExitRecord, int64, error) {
+	tx := r.db.WithContext(ctx).Model(&models.EmployeeExitRecord{}).
+		Where("organization_id = ? AND employee_id = ?", orgID, employeeID)
+	if q.ExitType != "" {
+		tx = tx.Where("LOWER(exit_type) = LOWER(?)", q.ExitType)
+	}
+	if q.DecisionStatus != "" {
+		tx = tx.Where("LOWER(decision_status) = LOWER(?)", q.DecisionStatus)
+	}
+	if q.From != "" {
+		tx = tx.Where("effective_date >= ?", q.From)
+	}
+	if q.To != "" {
+		tx = tx.Where("effective_date <= ?", q.To)
+	}
+	if term := strings.TrimSpace(q.Q); term != "" {
+		like := "%" + strings.ToLower(term) + "%"
+		tx = tx.Where("(LOWER(exit_type) LIKE ? OR LOWER(COALESCE(reason, '')) LIKE ?)", like, like)
+	}
+
+	cols := map[string]string{
+		"exittype":        "exit_type",
+		"exit_type":       "exit_type",
+		"effectivedate":   "effective_date",
+		"effective_date":  "effective_date",
+		"decisionstatus":  "decision_status",
+		"decision_status": "decision_status",
+		"status":          "decision_status",
+		"recordedat":      "recorded_at",
+		"recorded_at":     "recorded_at",
+		"createdat":       "created_at",
+	}
+	tx = filtering.Apply(tx, q.Filter, filtering.Options{Allowed: cols})
+
+	var total int64
+	if err := tx.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	page, pageSize := normalizePage(q.Page, q.PageSize)
+
 	var items []models.EmployeeExitRecord
-	err := r.db.WithContext(ctx).
-		Where("organization_id = ? AND employee_id = ?", orgID, employeeID).
-		Order("effective_date DESC").
-		Find(&items).Error
-	return items, err
+	err := sorting.Apply(tx, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      cols,
+		Default:      "effective_date DESC",
+		DefaultOrder: "DESC",
+	}).Offset((page - 1) * pageSize).Limit(pageSize).Find(&items).Error
+	return items, total, err
 }
 
-func (r *repo) ListHistories(ctx context.Context, orgID, employeeID string) ([]models.EmployeeHistory, error) {
+func (r *repo) ListHistories(ctx context.Context, orgID, employeeID string, q request.ListHistoriesQuery) ([]models.EmployeeHistory, int64, error) {
+	tx := r.db.WithContext(ctx).Model(&models.EmployeeHistory{}).
+		Where("organization_id = ? AND employee_id = ?", orgID, employeeID)
+	if q.SnapshotReason != "" {
+		tx = tx.Where("LOWER(snapshot_reason) = LOWER(?)", q.SnapshotReason)
+	}
+	if q.From != "" {
+		tx = tx.Where("snapshot_at >= ?", q.From)
+	}
+	if q.To != "" {
+		tx = tx.Where("snapshot_at <= ?", q.To)
+	}
+
+	cols := map[string]string{
+		"snapshotreason":  "snapshot_reason",
+		"snapshot_reason": "snapshot_reason",
+		"snapshotat":      "snapshot_at",
+		"snapshot_at":     "snapshot_at",
+		"exitrecordid":    "exit_record_id",
+	}
+	tx = filtering.Apply(tx, q.Filter, filtering.Options{Allowed: cols})
+
+	var total int64
+	if err := tx.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	page, pageSize := normalizePage(q.Page, q.PageSize)
+
 	var items []models.EmployeeHistory
-	err := r.db.WithContext(ctx).
-		Where("organization_id = ? AND employee_id = ?", orgID, employeeID).
-		Order("snapshot_at DESC").
-		Find(&items).Error
-	return items, err
+	err := sorting.Apply(tx, q.SortBy, q.Orders(), sorting.Options{
+		Allowed:      cols,
+		Default:      "snapshot_at DESC",
+		DefaultOrder: "DESC",
+	}).Offset((page - 1) * pageSize).Limit(pageSize).Find(&items).Error
+	return items, total, err
+}
+
+func normalizePage(page, pageSize int) (int, int) {
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 || pageSize > 100 {
+		pageSize = 20
+	}
+	return page, pageSize
 }
 
 func (r *repo) RecordExitWithSnapshot(

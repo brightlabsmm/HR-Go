@@ -69,7 +69,7 @@ func (h *Handler) ListBatches(c *gin.Context) {
 		q.PageSize = 20
 	}
 
-	items, total, appErr := h.svc.ListBatches(c.Request.Context(), claims.OrganizationID, q.Page, q.PageSize)
+	items, total, appErr := h.svc.ListBatches(c.Request.Context(), claims.OrganizationID, q)
 	if appErr != nil {
 		responses.Fail(c, appErr)
 		return

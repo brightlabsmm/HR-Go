@@ -1,5 +1,6 @@
 import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { ShieldCheckIcon, UserIcon } from "lucide-react"
 import { useForm, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router"
@@ -76,7 +77,7 @@ export function UserCreatePage() {
   }
 
   return (
-    <section className="pb-6">
+    <section className="flex min-h-full flex-1 flex-col">
       <form
         className={formStackClassName}
         onSubmit={handleSubmit(async (values) => {
@@ -108,7 +109,7 @@ export function UserCreatePage() {
               : "Create an organization user and assign a role.",
           })}
         />
-        <FormSection legend={t("sections.profile")}>
+        <FormSection legend={t("sections.profile")} icon={<UserIcon />}>
           <FormFieldGrid>
             <FormTextInput
               control={control}
@@ -137,7 +138,7 @@ export function UserCreatePage() {
             />
           </FormFieldGrid>
         </FormSection>
-        <FormSection legend={t("sections.access")}>
+        <FormSection legend={t("sections.access")} icon={<ShieldCheckIcon />}>
           {rolesQuery.isPending ? (
             <FormSkeleton fields={1} />
           ) : (
