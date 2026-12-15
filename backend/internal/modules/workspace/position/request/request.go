@@ -6,13 +6,13 @@ import (
 )
 
 type CreatePositionRequest struct {
-	PositionCode string  `json:"positionCode" binding:"required"`
-	PositionName string  `json:"positionName" binding:"required"`
+	PositionCode string  `json:"positionCode" binding:"required,max=50"`
+	PositionName string  `json:"positionName" binding:"required,max=150"`
 	DepartmentID *string `json:"departmentId"`
 }
 
 type UpdatePositionRequest struct {
-	PositionName *string `json:"positionName"`
+	PositionName *string `json:"positionName" binding:"omitempty,max=150"`
 	DepartmentID *string `json:"departmentId"`
 }
 

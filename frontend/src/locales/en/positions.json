@@ -36,7 +36,9 @@
     "cancel": "Cancel",
     "errors": {
       "code": "Position code is required.",
-      "name": "Position name is required."
+      "name": "Position name is required.",
+      "name_max": "Position name must not exceed 150 characters.",
+      "code_max": "Position code must not exceed 50 characters, including the prefix."
     }
   },
   "empty": {

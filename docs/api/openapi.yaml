@@ -744,6 +744,7 @@ components:
       properties:
         branchName:
           type: string
+          maxLength: 150
           example: Mandalay Branch
         parentId:
           type: string
@@ -758,6 +759,7 @@ components:
       properties:
         branchName:
           type: string
+          maxLength: 150
           example: Mandalay Regional Office
         parentId:
           type: string
@@ -856,9 +858,11 @@ components:
       properties:
         positionCode:
           type: string
+          maxLength: 50
           example: SWE-SR
         positionName:
           type: string
+          maxLength: 150
           example: Senior Software Engineer
         departmentId:
           type: string
@@ -870,6 +874,7 @@ components:
       properties:
         positionName:
           type: string
+          maxLength: 150
           example: Lead Software Engineer
         departmentId:
           type: string
