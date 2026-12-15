@@ -9,12 +9,17 @@ import {
   checkInAttendance,
   checkOutAttendance,
   createAttendanceCorrection,
+  createAttendanceLock,
   getAttendanceCorrection,
   getAttendanceRecord,
   getAttendanceSummary,
   listAttendanceCorrections,
+  listAttendanceLocks,
+  listAttendancePunches,
   listAttendanceRecords,
   manualAttendanceEntry,
+  recalculateAttendance,
+  releaseAttendanceLock,
   reviewAttendanceCorrection,
   type AttendanceListParams,
   type AttendanceSummaryParams,
@@ -22,7 +27,11 @@ import {
   type CheckOutInput,
   type CorrectionListParams,
   type CreateCorrectionInput,
+  type CreateLockInput,
+  type LockListParams,
   type ManualAttendanceInput,
+  type PunchListParams,
+  type RecalculateAttendanceInput,
   type ReviewCorrectionInput,
 } from "@/shared/services/attendance.service"
 import { useAuthStore } from "@/shared/stores/auth.store"
@@ -41,6 +50,12 @@ export const attendanceKeys = {
     [...attendanceKeys.corrections(), "list", params ?? {}] as const,
   correctionDetail: (id: string) =>
     [...attendanceKeys.corrections(), "detail", id] as const,
+  punches: () => [...attendanceKeys.all, "punches"] as const,
+  punchList: (params?: PunchListParams) =>
+    [...attendanceKeys.punches(), "list", params ?? {}] as const,
+  locks: () => [...attendanceKeys.all, "locks"] as const,
+  lockList: (params?: LockListParams) =>
+    [...attendanceKeys.locks(), "list", params ?? {}] as const,
 }
 
 export function useAttendanceRecordsQuery(params?: AttendanceListParams) {
@@ -159,15 +174,63 @@ export function useReviewCorrectionMutation() {
     }) => reviewAttendanceCorrection(id, input),
     onSuccess: (data, { id }) => {
       queryClient.setQueryData(attendanceKeys.correctionDetail(id), data)
-      void queryClient.invalidateQueries({
-        queryKey: [...attendanceKeys.corrections(), "list"],
-      })
-      void queryClient.invalidateQueries({
-        queryKey: attendanceKeys.records(),
-      })
-      void queryClient.invalidateQueries({
-        queryKey: [...attendanceKeys.all, "summary"],
-      })
+      void queryClient.invalidateQueries({ queryKey: attendanceKeys.all })
+    },
+  })
+}
+
+export function useAttendancePunchesQuery(params?: PunchListParams) {
+  const accessToken = useAuthStore((state) => state.accessToken)
+
+  return useQuery({
+    queryKey: attendanceKeys.punchList(params),
+    queryFn: () => listAttendancePunches(params),
+    enabled: Boolean(accessToken),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useAttendanceLocksQuery(params?: LockListParams) {
+  const accessToken = useAuthStore((state) => state.accessToken)
+
+  return useQuery({
+    queryKey: attendanceKeys.lockList(params),
+    queryFn: () => listAttendanceLocks(params),
+    enabled: Boolean(accessToken),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useCreateLockMutation() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (input: CreateLockInput) => createAttendanceLock(input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: attendanceKeys.all })
+    },
+  })
+}
+
+export function useReleaseLockMutation() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (id: string) => releaseAttendanceLock(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: attendanceKeys.all })
+    },
+  })
+}
+
+export function useRecalculateAttendanceMutation() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (input: RecalculateAttendanceInput) =>
+      recalculateAttendance(input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: attendanceKeys.all })
     },
   })
 }

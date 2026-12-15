@@ -6,7 +6,10 @@
   "quick_punch": "Quick Punch",
   "manual_entry": "Manual Attendance Entry",
   "tab_records": "Attendance Records",
+  "tab_punches": "Raw Punches",
   "tab_corrections": "Correction Requests",
+  "tab_locks": "Period Locks",
+  "recalculate": "Recalculate",
   "all_status": "All status",
   "month_label": "Month:",
   "date_label": "Date:",
@@ -62,6 +65,7 @@
     "rejection_placeholder": "Explanation for rejection...",
     "approval_placeholder": "Optional approval note...",
     "rejection_reason": "Reason for Rejection",
+    "workflow_step": "Step {{current}}/{{total}}",
     "empty_title": "No correction requests",
     "empty_description": "Pending time-clock adjustment requests will appear here for review.",
     "columns": {
@@ -175,5 +179,35 @@
       "title": "No CSV import batches yet",
       "description": "Download the CSV layout template, fill in attendance records, and import them here."
     }
+  },
+  "punches": {
+    "type": "Punch Type",
+    "time": "Punch Time",
+    "empty_title": "No punch events found",
+    "empty_description": "Raw check-in and check-out events from web, mobile, and imports will appear here."
+  },
+  "locks": {
+    "create": "Lock Period",
+    "create_description": "Lock a date range to prevent check-ins, edits, imports, and corrections.",
+    "date_range": "Locked Range",
+    "scope": "Scope",
+    "all_branches": "All Branches (Organization-wide)",
+    "status_locked": "Locked",
+    "status_released": "Released",
+    "locked_badge": "Locked",
+    "locked_by": "Locked By",
+    "release": "Release",
+    "confirm": "Confirm Lock",
+    "reason_placeholder": "Optional reason (e.g. Monthly payroll cutoff)...",
+    "create_success": "Attendance period locked.",
+    "release_success": "Attendance lock released.",
+    "empty_title": "No attendance locks",
+    "empty_description": "Create a period lock during payroll processing to freeze attendance records."
+  },
+  "recalculate_dialog": {
+    "title": "Recalculate Attendance",
+    "description": "Recompute daily attendance summaries from raw punches, shifts, holidays, and approved leaves. Locked dates are skipped.",
+    "all_employees": "All Employees",
+    "success": "Recalculated {{count}} day(s) ({{skipped}} locked skipped)."
   }
 }

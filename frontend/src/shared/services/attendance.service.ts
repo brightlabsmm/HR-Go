@@ -28,11 +28,54 @@ export interface AttendanceRecord {
   checkIn?: string | null // RFC3339
   checkOut?: string | null // RFC3339
   attendanceStatus: AttendanceStatus | string
+  scheduledMinutes?: number
   lateMinutes: number
   earlyLeaveMinutes: number
   workedMinutes: number
+  overtimeMinutes?: number
   source: string
+  isLocked?: boolean
   remarks?: string | null
+  lastCalculatedAt?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AttendancePunch {
+  id: string
+  organizationId: string
+  employeeId: string
+  employeeCode?: string
+  employeeName?: string
+  attendanceDayId?: string | null
+  punchType: "CHECK_IN" | "CHECK_OUT" | string
+  punchTime: string
+  workDate: string
+  source: string
+  deviceId?: string | null
+  latitude?: number | null
+  longitude?: number | null
+  locationName?: string | null
+  isOffline: boolean
+  notes?: string | null
+  createdAt: string
+}
+
+export interface AttendanceLock {
+  id: string
+  organizationId: string
+  branchId?: string | null
+  branchName?: string | null
+  fromDate: string
+  toDate: string
+  reason?: string | null
+  status: "LOCKED" | "RELEASED" | string
+  lockedBy?: string | null
+  lockedByName?: string | null
+  lockedAt: string
+  releasedBy?: string | null
+  releasedByName?: string | null
+  releasedAt?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -45,6 +88,8 @@ export interface AttendanceSummary {
   lateDays: number
   absentDays: number
   halfDays: number
+  onLeaveDays?: number
+  holidayDays?: number
   totalWorkedMinutes: number
   totalLateMinutes: number
 }
@@ -53,12 +98,19 @@ export interface AttendanceCorrection {
   id: string
   organizationId: string
   attendanceId?: string | null
+  approvalRequestId?: string | null
+  workflowId?: string | null
+  currentStepOrder?: number
+  totalSteps?: number
   employeeId: string
   employeeCode: string
   employeeName: string
   attendanceDate: string
+  originalCheckIn?: string | null
+  originalCheckOut?: string | null
   requestedCheckIn?: string | null
   requestedCheckOut?: string | null
+  requestedStatus?: string | null
   reason: string
   requestStatus: CorrectionRequestStatus | string
   reviewedByAccountId?: string | null
@@ -190,10 +242,86 @@ export function createAttendanceCorrection(input: CreateCorrectionInput) {
   )
 }
 
+export interface PunchListParams {
+  employeeId?: string
+  date?: string
+  from?: string
+  to?: string
+  punchType?: string
+  source?: string
+  page?: number
+  pageSize?: number
+}
+
+export interface LockListParams {
+  branchId?: string
+  status?: string
+  page?: number
+  pageSize?: number
+}
+
+export interface CreateLockInput {
+  branchId?: string | null
+  fromDate: string
+  toDate: string
+  reason?: string | null
+}
+
+export interface RecalculateAttendanceInput {
+  fromDate: string
+  toDate: string
+  employeeId?: string | null
+  branchId?: string | null
+}
+
+export interface RecalculateAttendanceResult {
+  fromDate: string
+  toDate: string
+  recalculatedDays: number
+  skippedLocked: number
+}
+
 export function reviewAttendanceCorrection(id: string, input: ReviewCorrectionInput) {
   return unwrap<AttendanceCorrection>(
     apiClient.post(
       workspacePath(`/attendance/corrections/${id}/review`),
+      compactParams(input)
+    )
+  )
+}
+
+export function listAttendancePunches(params?: PunchListParams) {
+  return unwrapPage<AttendancePunch>(
+    apiClient.get(workspacePath("/attendance/punches"), {
+      params: compactParams(params ?? {}),
+    })
+  )
+}
+
+export function listAttendanceLocks(params?: LockListParams) {
+  return unwrapPage<AttendanceLock>(
+    apiClient.get(workspacePath("/attendance/locks"), {
+      params: compactParams(params ?? {}),
+    })
+  )
+}
+
+export function createAttendanceLock(input: CreateLockInput) {
+  return unwrap<AttendanceLock>(
+    apiClient.post(workspacePath("/attendance/locks"), compactParams(input))
+  )
+}
+
+export function releaseAttendanceLock(id: string) {
+  return unwrap<AttendanceLock>(
+    apiClient.post(workspacePath(`/attendance/locks/${id}/release`), {})
+  )
+}
+
+export function recalculateAttendance(input: RecalculateAttendanceInput) {
+  return unwrap<RecalculateAttendanceResult>(
+    apiClient.post(
+      workspacePath("/attendance/recalculate"),
       compactParams(input)
     )
   )
