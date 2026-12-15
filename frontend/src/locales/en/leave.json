@@ -1,0 +1,103 @@
+{
+  "types": {
+    "title": "Leave Types & Policies",
+    "subtitle": "Configure organization leave categories, annual quotas, accrual rules, and approval workflows",
+    "paid": "Paid",
+    "unpaid": "Unpaid",
+    "tracked": "Balance tracked",
+    "no_balance": "No balance limit",
+    "untracked": "Untracked",
+    "allowance_days": "{{count}}d / year",
+    "notice_short": "{{count}}d notice",
+    "carry_short": "{{count}}d carry",
+    "half_day_ok": "Half-day allowed",
+    "columns": {
+      "code": "Code",
+      "name": "Leave Type",
+      "allowance": "Allowance",
+      "compensation": "Compensation & Tracking",
+      "policy": "Policy & Workflow",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "filters": {
+      "search_placeholder": "Search leave code or name...",
+      "all_status": "All status",
+      "all_paid": "Paid & Unpaid"
+    },
+    "actions": {
+      "create": "Add Leave Type",
+      "edit": "Edit leave type",
+      "configure_rule": "Configure rule & workflow",
+      "activate": "Activate leave type",
+      "deactivate": "Deactivate leave type",
+      "delete": "Delete leave type",
+      "load_defaults": "Load Starter Types"
+    },
+    "dialog": {
+      "create_title": "Create Leave Type",
+      "edit_title": "Edit Leave Type",
+      "description": "Define leave entitlement, compensation, and baseline policy rules."
+    },
+    "form": {
+      "code": "Leave Code",
+      "name": "Leave Type Name",
+      "name_placeholder": "Annual Leave",
+      "description": "Description",
+      "description_placeholder": "Optional policy description shown to HR...",
+      "allowance": "Annual Allowance (Days)",
+      "is_paid": "Paid Leave",
+      "requires_balance": "Track Leave Balance",
+      "active_status": "Active Status",
+      "initial_rule": "Initial Leave Policy Rule"
+    },
+    "delete_dialog": {
+      "title": "Delete Leave Type?",
+      "description": "Are you sure you want to remove {{name}} ({{code}})? Existing requests will remain in history."
+    },
+    "empty": {
+      "title": "No leave types configured",
+      "description": "Add a leave type or load starter templates (Annual, Sick, Casual, Unpaid) to begin."
+    },
+    "toast": {
+      "created": "Leave type created.",
+      "updated": "Leave type updated.",
+      "deleted": "Leave type deleted.",
+      "activated": "Leave type activated.",
+      "deactivated": "Leave type deactivated.",
+      "seeded": "Loaded {{count}} starter leave type(s).",
+      "already_seeded": "Starter leave types are already configured."
+    }
+  },
+  "rules": {
+    "dialog": {
+      "title": "Configure Leave Rule"
+    },
+    "form": {
+      "rule_name": "Rule Label (Optional)",
+      "rule_name_placeholder": "Standard Full-Time Policy",
+      "entitlement": "Entitlement Override (Days)",
+      "workflow": "Approval Workflow",
+      "workflow_placeholder": "Select approval workflow",
+      "default_single_step": "Single-step default approval",
+      "workflow_option": "{{name}} ({{count}} steps)",
+      "accrual_type": "Accrual Type",
+      "min_notice": "Min Notice (d)",
+      "max_consecutive": "Max Consec (d)",
+      "carry_over": "Carry-Over (d)",
+      "unlimited": "Unlimited",
+      "allow_half_day": "Allow Half-Day Requests"
+    },
+    "accrual": {
+      "ANNUAL_UPFRONT": "Annual Upfront",
+      "MONTHLY_ACCRUAL": "Monthly Accrual",
+      "NONE": "None"
+    },
+    "actions": {
+      "save": "Save Rule"
+    },
+    "toast": {
+      "saved": "Leave rule saved."
+    }
+  }
+}
