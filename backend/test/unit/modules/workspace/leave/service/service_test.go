@@ -53,6 +53,9 @@ func (f *fakeLeaveRepo) CreateLeaveTypeWithRule(_ context.Context, lt *models.Le
 	f.rule = rule
 	return nil
 }
+func (f *fakeLeaveRepo) SeedDefaultLeaveTypes(_ context.Context, _ string) (int, error) {
+	return 4, nil
+}
 func (f *fakeLeaveRepo) UpdateLeaveType(_ context.Context, _ *models.LeaveType) error { return nil }
 func (f *fakeLeaveRepo) SoftDeleteLeaveType(_ context.Context, _, _ string) error     { return nil }
 func (f *fakeLeaveRepo) UpsertLeaveRule(_ context.Context, rule *models.LeaveRule) error {
@@ -235,5 +238,32 @@ func TestLeaveRequestReserveAndApproveFlow(t *testing.T) {
 	}
 	if manual.Source != "HR_MANUAL" || manual.RequestStatus != "APPROVED" || repo.bal.UsedDays != 3 || repo.bal.RemainingDays != 7 {
 		t.Fatalf("unexpected manual leave result: req=%+v bal=%+v", manual, repo.bal)
+	}
+}
+
+func TestLeaveService_SeedDefaultTypesAndUpdateStatus(t *testing.T) {
+	repo := &fakeLeaveRepo{
+		lt: models.LeaveType{ID: "lt-1", OrganizationID: "org-1", Code: "ANNUAL", Name: "Annual Leave", Status: "ACTIVE"},
+	}
+	svc := service.New(repo)
+	ctx := context.Background()
+
+	seedRes, err := svc.SeedDefaultTypes(ctx, "org-1")
+	if err != nil {
+		t.Fatalf("expected seed defaults to succeed, got %+v", err)
+	}
+	if seedRes.CreatedCount != 4 {
+		t.Fatalf("expected 4 seeded leave types, got %d", seedRes.CreatedCount)
+	}
+
+	inactive := "INACTIVE"
+	updated, updErr := svc.UpdateType(ctx, "org-1", "lt-1", request.UpdateLeaveTypeRequest{Status: &inactive})
+	if updErr != nil || updated.Status != "INACTIVE" {
+		t.Fatalf("expected INACTIVE update to succeed, got res=%+v err=%+v", updated, updErr)
+	}
+
+	bad := "ARCHIVED"
+	if _, badErr := svc.UpdateType(ctx, "org-1", "lt-1", request.UpdateLeaveTypeRequest{Status: &bad}); badErr == nil {
+		t.Fatalf("expected validation error for unsupported leave type status")
 	}
 }

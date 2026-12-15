@@ -13,6 +13,7 @@ func Register(rg *gin.RouterGroup, h *handler.Handler, sec *security.Middleware)
 	{
 		group.GET("/types", sec.RequirePermission("org.leave.read"), h.ListTypes)
 		group.POST("/types", sec.RequirePermission("org.leave.manage"), h.CreateType)
+		group.POST("/types/seed-defaults", sec.RequirePermission("org.leave.manage"), h.SeedDefaultTypes)
 		group.PUT("/types/:id", sec.RequirePermission("org.leave.manage"), h.UpdateType)
 		group.DELETE("/types/:id", sec.RequirePermission("org.leave.manage"), h.DeleteType)
 		group.PUT("/types/:id/rule", sec.RequirePermission("org.leave.manage"), h.UpdateRule)
