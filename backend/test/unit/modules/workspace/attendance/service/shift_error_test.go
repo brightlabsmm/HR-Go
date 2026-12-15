@@ -25,9 +25,9 @@ func TestAttendanceService_ShiftLookupFailureSavesNothing(t *testing.T) {
 		t.Errorf("manual entry: err=%v records=%+v", appErr, repo.records)
 	}
 
-	repo.records = []models.AttendanceRecord{{
+	repo.records = []models.AttendanceDay{{
 		ID: "rec-1", EmployeeID: "emp-1", CheckIn: &checkedIn,
-		AttendanceDate: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC),
+		WorkDate: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC),
 	}}
 	if _, appErr := service.New(repo).CheckOut(ctx, "org-1", request.CheckOutRequest{EmployeeID: "emp-1", CheckOutTime: &out}); appErr == nil {
 		t.Error("check-out: expected an error")

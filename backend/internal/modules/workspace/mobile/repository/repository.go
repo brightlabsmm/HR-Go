@@ -35,14 +35,16 @@ type Repository interface {
 	UpdatePassword(ctx context.Context, accountID, passwordHash string) error
 
 	GetAssignedShift(ctx context.Context, orgID, employeeID string, date time.Time) (*shiftmodels.Shift, error)
-	GetTodayAttendance(ctx context.Context, orgID, employeeID string, date time.Time) (*attendancemodels.AttendanceRecord, error)
-	SaveAttendance(ctx context.Context, record *attendancemodels.AttendanceRecord) error
-	ListAttendanceHistory(ctx context.Context, orgID, employeeID string, q request.MobileAttendanceHistoryQuery) ([]attendancemodels.AttendanceRecord, int64, error)
-	GetMonthlyAttendance(ctx context.Context, orgID, employeeID string, startDate, endDate time.Time) ([]attendancemodels.AttendanceRecord, error)
+	IsDateLocked(ctx context.Context, orgID, employeeID string, date time.Time) (bool, error)
+	CreatePunch(ctx context.Context, punch *attendancemodels.AttendancePunch) error
+	GetTodayAttendance(ctx context.Context, orgID, employeeID string, date time.Time) (*attendancemodels.AttendanceDay, error)
+	SaveAttendance(ctx context.Context, record *attendancemodels.AttendanceDay) error
+	ListAttendanceHistory(ctx context.Context, orgID, employeeID string, q request.MobileAttendanceHistoryQuery) ([]attendancemodels.AttendanceDay, int64, error)
+	GetMonthlyAttendance(ctx context.Context, orgID, employeeID string, startDate, endDate time.Time) ([]attendancemodels.AttendanceDay, error)
 	GetMonthlyHolidays(ctx context.Context, orgID string, branchID *string, startDate, endDate time.Time) ([]holidaymodels.Holiday, error)
 
-	CreateCorrection(ctx context.Context, corr *attendancemodels.AttendanceCorrectionRequest) error
-	FindRecordByID(ctx context.Context, orgID, recordID string) (*attendancemodels.AttendanceRecord, error)
+	CreateCorrection(ctx context.Context, corr *attendancemodels.AttendanceCorrection) error
+	FindRecordByID(ctx context.Context, orgID, recordID string) (*attendancemodels.AttendanceDay, error)
 	FindCorrectionByID(ctx context.Context, orgID, employeeID, id string) (*models.MobileCorrectionRow, error)
 	ListCorrections(ctx context.Context, orgID, employeeID string, q request.ListMobileCorrectionsQuery) ([]models.MobileCorrectionRow, int64, error)
 
@@ -284,13 +286,40 @@ func (r *repository) GetAssignedShift(ctx context.Context, orgID, employeeID str
 	return &shift, nil
 }
 
-func (r *repository) GetTodayAttendance(ctx context.Context, orgID, employeeID string, date time.Time) (*attendancemodels.AttendanceRecord, error) {
+func (r *repository) IsDateLocked(ctx context.Context, orgID, employeeID string, date time.Time) (bool, error) {
 	dateOnly := date.Format("2006-01-02")
-	var record attendancemodels.AttendanceRecord
-	err := r.db.WithContext(ctx).Table("attendance_records a").
+	var branchID *string
+	if err := r.db.WithContext(ctx).Table("employee_identities").
+		Select("branch_id").
+		Where("organization_id = ? AND id = ? AND deleted_at IS NULL", orgID, employeeID).
+		Limit(1).Scan(&branchID).Error; err != nil {
+		return false, err
+	}
+	tx := r.db.WithContext(ctx).Table("attendance_locks").
+		Where("organization_id = ? AND status = 'LOCKED' AND from_date <= ? AND to_date >= ?", orgID, dateOnly, dateOnly)
+	if branchID != nil && *branchID != "" {
+		tx = tx.Where("(branch_id IS NULL OR branch_id = ?)", *branchID)
+	} else {
+		tx = tx.Where("branch_id IS NULL")
+	}
+	var count int64
+	if err := tx.Count(&count).Error; err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
+func (r *repository) CreatePunch(ctx context.Context, punch *attendancemodels.AttendancePunch) error {
+	return r.db.WithContext(ctx).Create(punch).Error
+}
+
+func (r *repository) GetTodayAttendance(ctx context.Context, orgID, employeeID string, date time.Time) (*attendancemodels.AttendanceDay, error) {
+	dateOnly := date.Format("2006-01-02")
+	var record attendancemodels.AttendanceDay
+	err := r.db.WithContext(ctx).Table("attendance_days a").
 		Select("a.*, s.shift_name").
 		Joins("LEFT JOIN shifts s ON s.id = a.shift_id").
-		Where("a.organization_id = ? AND a.employee_id = ? AND a.attendance_date = ?", orgID, employeeID, dateOnly).
+		Where("a.organization_id = ? AND a.employee_id = ? AND a.work_date = ?", orgID, employeeID, dateOnly).
 		First(&record).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -301,50 +330,64 @@ func (r *repository) GetTodayAttendance(ctx context.Context, orgID, employeeID s
 	return &record, nil
 }
 
-func (r *repository) SaveAttendance(ctx context.Context, record *attendancemodels.AttendanceRecord) error {
-	var existing attendancemodels.AttendanceRecord
-	dateOnly := record.AttendanceDate.Format("2006-01-02")
-	err := r.db.WithContext(ctx).
-		Where("organization_id = ? AND employee_id = ? AND attendance_date = ?", record.OrganizationID, record.EmployeeID, dateOnly).
-		First(&existing).Error
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return r.db.WithContext(ctx).Create(record).Error
+func (r *repository) SaveAttendance(ctx context.Context, record *attendancemodels.AttendanceDay) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var existing attendancemodels.AttendanceDay
+		dateOnly := record.WorkDate.Format("2006-01-02")
+		if record.LastCalculatedAt.IsZero() {
+			record.LastCalculatedAt = time.Now().UTC()
 		}
-		return err
-	}
-
-	record.ID = existing.ID
-	record.CreatedAt = existing.CreatedAt
-	return r.db.WithContext(ctx).Save(record).Error
+		err := tx.Where("organization_id = ? AND employee_id = ? AND work_date = ?", record.OrganizationID, record.EmployeeID, dateOnly).
+			First(&existing).Error
+		if err != nil {
+			if !errors.Is(err, gorm.ErrRecordNotFound) {
+				return err
+			}
+			if err := tx.Create(record).Error; err != nil {
+				return err
+			}
+		} else {
+			record.ID = existing.ID
+			record.CreatedAt = existing.CreatedAt
+			if err := tx.Save(record).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Table("attendance_punches").
+			Where("organization_id = ? AND employee_id = ? AND work_date = ? AND (attendance_day_id IS NULL OR attendance_day_id <> ?)",
+				record.OrganizationID, record.EmployeeID, dateOnly, record.ID).
+			Update("attendance_day_id", record.ID).Error
+	})
 }
 
-func (r *repository) ListAttendanceHistory(ctx context.Context, orgID, employeeID string, q request.MobileAttendanceHistoryQuery) ([]attendancemodels.AttendanceRecord, int64, error) {
-	var records []attendancemodels.AttendanceRecord
+func (r *repository) ListAttendanceHistory(ctx context.Context, orgID, employeeID string, q request.MobileAttendanceHistoryQuery) ([]attendancemodels.AttendanceDay, int64, error) {
+	var records []attendancemodels.AttendanceDay
 	var total int64
 
-	db := r.db.WithContext(ctx).Table("attendance_records a").
+	db := r.db.WithContext(ctx).Table("attendance_days a").
 		Select("a.*, s.shift_name").
 		Joins("LEFT JOIN shifts s ON s.id = a.shift_id").
 		Where("a.organization_id = ? AND a.employee_id = ?", orgID, employeeID)
 
 	if q.StartDate != nil && *q.StartDate != "" {
-		db = db.Where("a.attendance_date >= ?", *q.StartDate)
+		db = db.Where("a.work_date >= ?", *q.StartDate)
 	}
 	if q.EndDate != nil && *q.EndDate != "" {
-		db = db.Where("a.attendance_date <= ?", *q.EndDate)
+		db = db.Where("a.work_date <= ?", *q.EndDate)
 	}
 	if q.Status != nil && *q.Status != "" {
-		db = db.Where("LOWER(a.attendance_status) = LOWER(?)", *q.Status)
+		db = db.Where("LOWER(a.status) = LOWER(?)", *q.Status)
 	}
 
 	attCols := map[string]string{
-		"attendancedate":    "a.attendance_date",
-		"attendance_date":   "a.attendance_date",
-		"date":              "a.attendance_date",
-		"status":            "a.attendance_status",
-		"attendancestatus":  "a.attendance_status",
-		"attendance_status": "a.attendance_status",
+		"attendancedate":    "a.work_date",
+		"attendance_date":   "a.work_date",
+		"workdate":          "a.work_date",
+		"work_date":         "a.work_date",
+		"date":              "a.work_date",
+		"status":            "a.status",
+		"attendancestatus":  "a.status",
+		"attendance_status": "a.status",
 		"source":            "a.source",
 		"checkin":           "a.check_in",
 		"checkout":          "a.check_out",
@@ -370,18 +413,18 @@ func (r *repository) ListAttendanceHistory(ctx context.Context, orgID, employeeI
 
 	err := sorting.Apply(db, q.SortBy, q.Orders(), sorting.Options{
 		Allowed:      attCols,
-		Default:      "a.attendance_date DESC",
+		Default:      "a.work_date DESC",
 		DefaultOrder: "DESC",
 	}).Offset(offset).Limit(pageSize).Scan(&records).Error
 	return records, total, err
 }
 
-func (r *repository) GetMonthlyAttendance(ctx context.Context, orgID, employeeID string, startDate, endDate time.Time) ([]attendancemodels.AttendanceRecord, error) {
-	var records []attendancemodels.AttendanceRecord
+func (r *repository) GetMonthlyAttendance(ctx context.Context, orgID, employeeID string, startDate, endDate time.Time) ([]attendancemodels.AttendanceDay, error) {
+	var records []attendancemodels.AttendanceDay
 	err := r.db.WithContext(ctx).
-		Where("organization_id = ? AND employee_id = ? AND attendance_date >= ? AND attendance_date <= ?",
+		Where("organization_id = ? AND employee_id = ? AND work_date >= ? AND work_date <= ?",
 			orgID, employeeID, startDate.Format("2006-01-02"), endDate.Format("2006-01-02")).
-		Order("attendance_date ASC").
+		Order("work_date ASC").
 		Find(&records).Error
 	return records, err
 }
@@ -402,13 +445,54 @@ func (r *repository) GetMonthlyHolidays(ctx context.Context, orgID string, branc
 	return holidays, err
 }
 
-func (r *repository) CreateCorrection(ctx context.Context, corr *attendancemodels.AttendanceCorrectionRequest) error {
-	return r.db.WithContext(ctx).Create(corr).Error
+func (r *repository) CreateCorrection(ctx context.Context, corr *attendancemodels.AttendanceCorrection) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(corr).Error; err != nil {
+			return err
+		}
+
+		var wfID string
+		_ = tx.Table("approval_workflows").
+			Select("id").
+			Where("organization_id = ? AND module_type = 'ATTENDANCE_CORRECTION' AND is_active = TRUE AND deleted_at IS NULL", corr.OrganizationID).
+			Order("created_at ASC").
+			Limit(1).
+			Scan(&wfID).Error
+
+		var wfPtr *string
+		totalSteps := 1
+		if strings.TrimSpace(wfID) != "" {
+			wfPtr = &wfID
+			var cnt int64
+			if err := tx.Table("approval_workflow_steps").Where("workflow_id = ?", wfID).Count(&cnt).Error; err == nil && cnt > 0 {
+				totalSteps = int(cnt)
+			}
+		}
+
+		empID := corr.EmployeeID
+		ar := &attendancemodels.ApprovalRequest{
+			OrganizationID:   corr.OrganizationID,
+			WorkflowID:       wfPtr,
+			ModuleType:       "ATTENDANCE_CORRECTION",
+			EntityID:         corr.ID,
+			RequesterID:      &empID,
+			Status:           corr.Status,
+			CurrentStepOrder: 1,
+			TotalSteps:       totalSteps,
+			CreatedAt:        corr.CreatedAt,
+			UpdatedAt:        corr.UpdatedAt,
+		}
+		if err := tx.Create(ar).Error; err != nil {
+			return err
+		}
+		corr.ApprovalRequestID = &ar.ID
+		return tx.Model(corr).Update("approval_request_id", ar.ID).Error
+	})
 }
 
-func (r *repository) FindRecordByID(ctx context.Context, orgID, recordID string) (*attendancemodels.AttendanceRecord, error) {
-	var rec attendancemodels.AttendanceRecord
-	err := r.db.WithContext(ctx).Table("attendance_records a").
+func (r *repository) FindRecordByID(ctx context.Context, orgID, recordID string) (*attendancemodels.AttendanceDay, error) {
+	var rec attendancemodels.AttendanceDay
+	err := r.db.WithContext(ctx).Table("attendance_days a").
 		Select("a.*, s.shift_name").
 		Joins("LEFT JOIN shifts s ON s.id = a.shift_id").
 		Where("a.organization_id = ? AND a.id = ?", orgID, recordID).
@@ -424,10 +508,10 @@ func (r *repository) FindRecordByID(ctx context.Context, orgID, recordID string)
 
 func (r *repository) FindCorrectionByID(ctx context.Context, orgID, employeeID, id string) (*models.MobileCorrectionRow, error) {
 	var row models.MobileCorrectionRow
-	err := r.db.WithContext(ctx).Table("attendance_correction_requests c").
-		Select("c.*, e.employee_code, (e.first_name || ' ' || e.last_name) as employee_name, r.check_in as original_check_in, r.check_out as original_check_out, (u.first_name || ' ' || u.last_name) as reviewer_name").
+	err := r.db.WithContext(ctx).Table("attendance_corrections c").
+		Select("c.*, e.employee_code, (e.first_name || ' ' || e.last_name) as employee_name, COALESCE(c.original_check_in, r.check_in) as original_check_in, COALESCE(c.original_check_out, r.check_out) as original_check_out, (u.first_name || ' ' || u.last_name) as reviewer_name").
 		Joins("JOIN employee_identities e ON e.id = c.employee_id").
-		Joins("LEFT JOIN attendance_records r ON r.id = c.attendance_id").
+		Joins("LEFT JOIN attendance_days r ON r.id = c.attendance_day_id").
 		Joins("LEFT JOIN organization_accounts oa ON oa.id = c.reviewed_by_account_id").
 		Joins("LEFT JOIN employee_identities u ON u.id = oa.employee_id").
 		Where("c.organization_id = ? AND c.employee_id = ? AND c.id = ?", orgID, employeeID, id).
@@ -445,31 +529,33 @@ func (r *repository) ListCorrections(ctx context.Context, orgID, employeeID stri
 	var items []models.MobileCorrectionRow
 	var total int64
 
-	db := r.db.WithContext(ctx).Table("attendance_correction_requests c").
-		Select("c.*, e.employee_code, (e.first_name || ' ' || e.last_name) as employee_name, r.check_in as original_check_in, r.check_out as original_check_out, (u.first_name || ' ' || u.last_name) as reviewer_name").
+	db := r.db.WithContext(ctx).Table("attendance_corrections c").
+		Select("c.*, e.employee_code, (e.first_name || ' ' || e.last_name) as employee_name, COALESCE(c.original_check_in, r.check_in) as original_check_in, COALESCE(c.original_check_out, r.check_out) as original_check_out, (u.first_name || ' ' || u.last_name) as reviewer_name").
 		Joins("JOIN employee_identities e ON e.id = c.employee_id").
-		Joins("LEFT JOIN attendance_records r ON r.id = c.attendance_id").
+		Joins("LEFT JOIN attendance_days r ON r.id = c.attendance_day_id").
 		Joins("LEFT JOIN organization_accounts oa ON oa.id = c.reviewed_by_account_id").
 		Joins("LEFT JOIN employee_identities u ON u.id = oa.employee_id").
 		Where("c.organization_id = ? AND c.employee_id = ?", orgID, employeeID)
 
 	if q.Status != nil && *q.Status != "" {
-		db = db.Where("LOWER(c.request_status) = LOWER(?)", *q.Status)
+		db = db.Where("LOWER(c.status) = LOWER(?)", *q.Status)
 	}
 	if q.From != nil && *q.From != "" {
-		db = db.Where("c.attendance_date >= ?", *q.From)
+		db = db.Where("c.work_date >= ?", *q.From)
 	}
 	if q.To != nil && *q.To != "" {
-		db = db.Where("c.attendance_date <= ?", *q.To)
+		db = db.Where("c.work_date <= ?", *q.To)
 	}
 
 	corrCols := map[string]string{
-		"attendancedate":  "c.attendance_date",
-		"attendance_date": "c.attendance_date",
-		"date":            "c.attendance_date",
-		"status":          "c.request_status",
-		"requeststatus":   "c.request_status",
-		"request_status":  "c.request_status",
+		"attendancedate":  "c.work_date",
+		"attendance_date": "c.work_date",
+		"workdate":        "c.work_date",
+		"work_date":       "c.work_date",
+		"date":            "c.work_date",
+		"status":          "c.status",
+		"requeststatus":   "c.status",
+		"request_status":  "c.status",
 		"createdat":       "c.created_at",
 		"created_at":      "c.created_at",
 	}

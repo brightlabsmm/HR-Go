@@ -16,6 +16,7 @@ type CheckInRequest struct {
 type CheckOutRequest struct {
 	EmployeeID   string  `json:"employeeId" binding:"required,uuid"`
 	CheckOutTime *string `json:"checkOutTime"` // RFC3339 or empty for current time
+	Source       *string `json:"source" binding:"omitempty,max=30"`
 	Remarks      *string `json:"remarks" binding:"omitempty,max=500"`
 }
 
@@ -35,12 +36,28 @@ type CreateCorrectionRequest struct {
 	AttendanceDate    string  `json:"attendanceDate" binding:"required"` // YYYY-MM-DD
 	RequestedCheckIn  *string `json:"requestedCheckIn"`                  // RFC3339
 	RequestedCheckOut *string `json:"requestedCheckOut"`                 // RFC3339
+	RequestedStatus   *string `json:"requestedStatus" binding:"omitempty,oneof=PRESENT ABSENT LATE HALF_DAY"`
 	Reason            string  `json:"reason" binding:"required,max=1000"`
 }
 
 type ReviewCorrectionRequest struct {
-	Decision string  `json:"decision" binding:"required,oneof=APPROVED REJECTED"`
-	Reason   *string `json:"reason" binding:"omitempty,max=1000"`
+	Decision        string  `json:"decision" binding:"required,oneof=APPROVED REJECTED APPROVE REJECT"`
+	Reason          *string `json:"reason" binding:"omitempty,max=1000"`
+	RejectionReason *string `json:"rejectionReason" binding:"omitempty,max=1000"`
+}
+
+type CreateLockRequest struct {
+	BranchID *string `json:"branchId" binding:"omitempty,uuid"`
+	FromDate string  `json:"fromDate" binding:"required"`
+	ToDate   string  `json:"toDate" binding:"required"`
+	Reason   *string `json:"reason" binding:"omitempty,max=500"`
+}
+
+type RecalculateAttendanceRequest struct {
+	FromDate   string  `json:"fromDate" binding:"required"`
+	ToDate     string  `json:"toDate" binding:"required"`
+	EmployeeID *string `json:"employeeId" binding:"omitempty,uuid"`
+	BranchID   *string `json:"branchId" binding:"omitempty,uuid"`
 }
 
 type ListAttendanceQuery struct {
@@ -56,6 +73,24 @@ type ListAttendanceQuery struct {
 	PageSize     int    `form:"pageSize,default=20"`
 	sorting.Query
 	filtering.Params
+}
+
+type ListPunchesQuery struct {
+	EmployeeID string `form:"employeeId"`
+	Date       string `form:"date"`
+	From       string `form:"from"`
+	To         string `form:"to"`
+	PunchType  string `form:"punchType"`
+	Source     string `form:"source"`
+	Page       int    `form:"page,default=1"`
+	PageSize   int    `form:"pageSize,default=20"`
+}
+
+type ListLocksQuery struct {
+	BranchID string `form:"branchId"`
+	Status   string `form:"status"`
+	Page     int    `form:"page,default=1"`
+	PageSize int    `form:"pageSize,default=20"`
 }
 
 type AttendanceSummaryQuery struct {

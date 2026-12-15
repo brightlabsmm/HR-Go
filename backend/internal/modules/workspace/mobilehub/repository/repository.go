@@ -64,9 +64,9 @@ func (r *repo) GetEmployeeSummary(ctx context.Context, orgID, employeeID string)
 func (r *repo) GetTodayAttendance(ctx context.Context, orgID, employeeID, today string) (*models.MobileTodayAttendance, error) {
 	var att models.MobileTodayAttendance
 	err := r.db.WithContext(ctx).
-		Table("attendance_records").
-		Select("attendance_date, check_in, check_out, attendance_status, worked_minutes, late_minutes").
-		Where("organization_id = ? AND employee_id = ? AND attendance_date = ?", orgID, employeeID, today).
+		Table("attendance_days").
+		Select("work_date AS attendance_date, check_in, check_out, status AS attendance_status, worked_minutes, late_minutes").
+		Where("organization_id = ? AND employee_id = ? AND work_date = ?", orgID, employeeID, today).
 		Take(&att).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
@@ -119,8 +119,8 @@ func (r *repo) GetPendingCounts(ctx context.Context, orgID, employeeID string) (
 		Count(&counts.PendingOvertime).Error; err != nil {
 		return counts, err
 	}
-	if err := r.db.WithContext(ctx).Table("attendance_correction_requests").
-		Where("organization_id = ? AND employee_id = ? AND request_status = 'PENDING'", orgID, employeeID).
+	if err := r.db.WithContext(ctx).Table("attendance_corrections").
+		Where("organization_id = ? AND employee_id = ? AND status = 'PENDING'", orgID, employeeID).
 		Count(&counts.PendingCorrections).Error; err != nil {
 		return counts, err
 	}
@@ -197,16 +197,16 @@ func (r *repo) ListUnifiedRequests(ctx context.Context, orgID, employeeID string
 			ac.id,
 			'ATTENDANCE_CORRECTION' AS module_type,
 			'Attendance Correction' AS title,
-			ac.attendance_date AS start_date,
-			ac.attendance_date AS end_date,
-			ac.request_status AS status,
-			'Correction for ' || TO_CHAR(ac.attendance_date, 'YYYY-MM-DD') AS summary,
+			ac.work_date AS start_date,
+			ac.work_date AS end_date,
+			ac.status AS status,
+			'Correction for ' || TO_CHAR(ac.work_date, 'YYYY-MM-DD') AS summary,
 			ac.reason AS reason,
-			ac.rejection_reason AS decision_notes,
+			ac.review_notes AS decision_notes,
 			0 AS revision_count,
 			ac.created_at,
 			ac.updated_at
-		FROM attendance_correction_requests ac
+		FROM attendance_corrections ac
 		WHERE ac.organization_id = ? AND ac.employee_id = ?
 	) AS u`
 
