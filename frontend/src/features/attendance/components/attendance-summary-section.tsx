@@ -15,7 +15,7 @@ import type { AttendanceSummary } from "@/shared/services/attendance.service"
 interface AttendanceSummarySectionProps {
   month: string
   currentMonth: string
-  activeTab: "records" | "corrections"
+  activeTab: "records" | "punches" | "corrections" | "locks"
   status?: string
   summary?: AttendanceSummary
   onMonthChange: (month: string) => void

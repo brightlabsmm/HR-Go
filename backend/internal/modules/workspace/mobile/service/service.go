@@ -313,7 +313,7 @@ func (s *service) GetTodayAttendance(ctx context.Context, orgID, employeeID stri
 
 	status := "WORKING"
 	if record.CheckOut != nil {
-		status = record.AttendanceStatus
+		status = record.Status
 		if status == "" {
 			status = "PRESENT"
 		}
@@ -337,6 +337,14 @@ func (s *service) CheckIn(ctx context.Context, orgID, employeeID string, req req
 	nowLocal := nowUTC.In(loc)
 	attendanceDate := time.Date(nowLocal.Year(), nowLocal.Month(), nowLocal.Day(), 0, 0, 0, 0, time.UTC)
 
+	locked, lockErr := s.repo.IsDateLocked(ctx, orgID, employeeID, attendanceDate)
+	if lockErr != nil {
+		return nil, apperrors.Internal()
+	}
+	if locked {
+		return nil, apperrors.Conflict("Attendance period is locked for this date.")
+	}
+
 	record, err := s.repo.GetTodayAttendance(ctx, orgID, employeeID, attendanceDate)
 	if err != nil {
 		return nil, apperrors.Internal()
@@ -352,13 +360,14 @@ func (s *service) CheckIn(ctx context.Context, orgID, employeeID string, req req
 	grace, _ := s.repo.GetGracePeriodMinutes(ctx, orgID)
 
 	var shiftID *string
-	var shiftName string
+	var shiftName *string
 	lateMinutes := 0
 	status := "PRESENT"
 
 	if shift != nil {
 		shiftID = &shift.ID
-		shiftName = shift.ShiftName
+		sn := shift.ShiftName
+		shiftName = &sn
 		lateMinutes = calculateLateMinutes(nowUTC, shift, loc, grace)
 		if lateMinutes > 0 {
 			status = "LATE"
@@ -366,20 +375,34 @@ func (s *service) CheckIn(ctx context.Context, orgID, employeeID string, req req
 	}
 
 	remarks := buildRemarks(req.Address, req.Notes)
+	_ = s.repo.CreatePunch(ctx, &attendancemodels.AttendancePunch{
+		OrganizationID: orgID,
+		EmployeeID:     employeeID,
+		PunchType:      "CHECK_IN",
+		PunchTime:      nowUTC,
+		WorkDate:       attendanceDate,
+		Source:         "MOBILE",
+		Latitude:       req.Latitude,
+		Longitude:      req.Longitude,
+		LocationName:   req.Address,
+		Notes:          remarks,
+		CreatedAt:      nowUTC,
+	})
 
 	if record == nil {
-		record = &attendancemodels.AttendanceRecord{
+		record = &attendancemodels.AttendanceDay{
 			ID:               uuid.NewString(),
 			OrganizationID:   orgID,
 			EmployeeID:       employeeID,
 			ShiftID:          shiftID,
 			ShiftName:        shiftName,
-			AttendanceDate:   attendanceDate,
+			WorkDate:         attendanceDate,
 			CheckIn:          &nowUTC,
-			AttendanceStatus: status,
+			Status:           status,
 			LateMinutes:      lateMinutes,
 			Source:           "MOBILE",
 			Remarks:          remarks,
+			LastCalculatedAt: nowUTC,
 			CreatedAt:        nowUTC,
 			UpdatedAt:        nowUTC,
 		}
@@ -387,10 +410,11 @@ func (s *service) CheckIn(ctx context.Context, orgID, employeeID string, req req
 		record.CheckIn = &nowUTC
 		record.ShiftID = shiftID
 		record.ShiftName = shiftName
-		record.AttendanceStatus = status
+		record.Status = status
 		record.LateMinutes = lateMinutes
 		record.Source = "MOBILE"
 		record.Remarks = remarks
+		record.LastCalculatedAt = nowUTC
 		record.UpdatedAt = nowUTC
 	}
 
@@ -407,6 +431,14 @@ func (s *service) CheckOut(ctx context.Context, orgID, employeeID string, req re
 	nowUTC := time.Now().UTC()
 	nowLocal := nowUTC.In(loc)
 	attendanceDate := time.Date(nowLocal.Year(), nowLocal.Month(), nowLocal.Day(), 0, 0, 0, 0, time.UTC)
+
+	locked, lockErr := s.repo.IsDateLocked(ctx, orgID, employeeID, attendanceDate)
+	if lockErr != nil {
+		return nil, apperrors.Internal()
+	}
+	if locked {
+		return nil, apperrors.Conflict("Attendance period is locked for this date.")
+	}
 
 	record, err := s.repo.GetTodayAttendance(ctx, orgID, employeeID, attendanceDate)
 	if err != nil {
@@ -438,8 +470,8 @@ func (s *service) CheckOut(ctx context.Context, orgID, employeeID string, req re
 	if shift != nil {
 		earlyLeave := calculateEarlyLeaveMinutes(nowUTC, shift, loc)
 		record.EarlyLeaveMinutes = earlyLeave
-		if earlyLeave > 0 && record.AttendanceStatus == "PRESENT" {
-			record.AttendanceStatus = "EARLY_LEAVE"
+		if earlyLeave > 0 && record.Status == "PRESENT" {
+			record.Status = "EARLY_LEAVE"
 		}
 	}
 
@@ -452,6 +484,22 @@ func (s *service) CheckOut(ctx context.Context, orgID, employeeID string, req re
 		record.Remarks = &combined
 	}
 
+	_ = s.repo.CreatePunch(ctx, &attendancemodels.AttendancePunch{
+		OrganizationID:  orgID,
+		EmployeeID:      employeeID,
+		AttendanceDayID: &record.ID,
+		PunchType:       "CHECK_OUT",
+		PunchTime:       nowUTC,
+		WorkDate:        attendanceDate,
+		Source:          "MOBILE",
+		Latitude:        req.Latitude,
+		Longitude:       req.Longitude,
+		LocationName:    req.Address,
+		Notes:           req.Notes,
+		CreatedAt:       nowUTC,
+	})
+
+	record.LastCalculatedAt = nowUTC
 	record.UpdatedAt = nowUTC
 	if err := s.repo.SaveAttendance(ctx, record); err != nil {
 		return nil, apperrors.Internal()
@@ -532,9 +580,9 @@ func (s *service) GetCalendar(ctx context.Context, orgID, employeeID string, q r
 		workDaySet[wd] = true
 	}
 
-	recordMap := make(map[string]attendancemodels.AttendanceRecord)
+	recordMap := make(map[string]attendancemodels.AttendanceDay)
 	for _, r := range records {
-		recordMap[r.AttendanceDate.Format("2006-01-02")] = r
+		recordMap[r.WorkDate.Format("2006-01-02")] = r
 	}
 
 	holidayMap := make(map[string]string)
@@ -560,7 +608,7 @@ func (s *service) GetCalendar(ctx context.Context, orgID, employeeID string, q r
 		var checkInStr, checkOutStr *string
 
 		if hasRec {
-			status = rec.AttendanceStatus
+			status = rec.Status
 			checkInStr = mapper.FormatTime(rec.CheckIn)
 			checkOutStr = mapper.FormatTime(rec.CheckOut)
 		} else if isHol {
@@ -618,17 +666,27 @@ func (s *service) SubmitCorrection(ctx context.Context, orgID, employeeID string
 		return nil, apperrors.Forbidden("You can only request corrections for your own attendance records.")
 	}
 
+	locked, lockErr := s.repo.IsDateLocked(ctx, orgID, employeeID, record.WorkDate)
+	if lockErr != nil {
+		return nil, apperrors.Internal()
+	}
+	if locked {
+		return nil, apperrors.Conflict("Attendance period is locked for this date.")
+	}
+
 	now := time.Now().UTC()
-	corr := &attendancemodels.AttendanceCorrectionRequest{
+	corr := &attendancemodels.AttendanceCorrection{
 		ID:                uuid.NewString(),
 		OrganizationID:    orgID,
-		AttendanceID:      &record.ID,
+		AttendanceDayID:   &record.ID,
 		EmployeeID:        employeeID,
-		AttendanceDate:    record.AttendanceDate,
+		WorkDate:          record.WorkDate,
+		OriginalCheckIn:   record.CheckIn,
+		OriginalCheckOut:  record.CheckOut,
 		RequestedCheckIn:  req.RequestedCheckInTime,
 		RequestedCheckOut: req.RequestedCheckOutTime,
 		Reason:            strings.TrimSpace(req.Reason),
-		RequestStatus:     "PENDING",
+		Status:            "PENDING",
 		CreatedAt:         now,
 		UpdatedAt:         now,
 	}
@@ -645,15 +703,15 @@ func (s *service) SubmitCorrection(ctx context.Context, orgID, employeeID string
 	res := mapper.ToMobileCorrectionResponse(&models.MobileCorrectionRow{
 		ID:                corr.ID,
 		OrganizationID:    corr.OrganizationID,
-		AttendanceID:      corr.AttendanceID,
+		AttendanceID:      corr.AttendanceDayID,
 		EmployeeID:        corr.EmployeeID,
-		AttendanceDate:    corr.AttendanceDate,
+		AttendanceDate:    corr.WorkDate,
 		RequestedCheckIn:  corr.RequestedCheckIn,
 		RequestedCheckOut: corr.RequestedCheckOut,
 		OriginalCheckIn:   record.CheckIn,
 		OriginalCheckOut:  record.CheckOut,
 		Reason:            corr.Reason,
-		RequestStatus:     corr.RequestStatus,
+		RequestStatus:     corr.Status,
 		CreatedAt:         corr.CreatedAt,
 		UpdatedAt:         corr.UpdatedAt,
 	})
@@ -738,6 +796,24 @@ func (s *service) SyncOfflinePunches(ctx context.Context, orgID, employeeID stri
 
 		punchLocal := ev.LocalEventTime.In(loc)
 		eventDate := time.Date(punchLocal.Year(), punchLocal.Month(), punchLocal.Day(), 0, 0, 0, 0, time.UTC)
+
+		if locked, lockErr := s.repo.IsDateLocked(ctx, orgID, employeeID, eventDate); lockErr == nil && locked {
+			failedCount++
+			errMsg := "Attendance period is locked for date " + eventDate.Format("2006-01-02") + "."
+			_ = s.repo.RecordSyncResult(ctx, &models.SynchronizationResult{
+				OfflineEventID: eventModel.ID,
+				ResultStatus:   "REJECTED",
+				ErrorMessage:   &errMsg,
+				ProcessedAt:    now,
+			})
+			results = append(results, response.SyncResultItem{
+				LocalEventID: localID,
+				ResultStatus: "REJECTED",
+				ErrorMessage: &errMsg,
+			})
+			continue
+		}
+
 		record, err := s.repo.GetTodayAttendance(ctx, orgID, employeeID, eventDate)
 		if err != nil {
 			failedCount++
@@ -797,28 +873,45 @@ func (s *service) SyncOfflinePunches(ctx context.Context, orgID, employeeID stri
 			}
 
 			remarks := buildRemarks(ev.Address, ev.Notes)
+			_ = s.repo.CreatePunch(ctx, &attendancemodels.AttendancePunch{
+				OrganizationID: orgID,
+				EmployeeID:     employeeID,
+				PunchType:      "CHECK_IN",
+				PunchTime:      punchTime,
+				WorkDate:       eventDate,
+				Source:         "MOBILE_OFFLINE",
+				Latitude:       ev.Latitude,
+				Longitude:      ev.Longitude,
+				LocationName:   ev.Address,
+				IsOffline:      true,
+				Notes:          remarks,
+				CreatedAt:      now,
+			})
+
 			if record == nil {
-				record = &attendancemodels.AttendanceRecord{
+				record = &attendancemodels.AttendanceDay{
 					ID:               uuid.NewString(),
 					OrganizationID:   orgID,
 					EmployeeID:       employeeID,
 					ShiftID:          shiftID,
-					AttendanceDate:   eventDate,
+					WorkDate:         eventDate,
 					CheckIn:          &punchTime,
-					AttendanceStatus: status,
+					Status:           status,
 					LateMinutes:      lateMin,
 					Source:           "MOBILE_OFFLINE",
 					Remarks:          remarks,
+					LastCalculatedAt: now,
 					CreatedAt:        now,
 					UpdatedAt:        now,
 				}
 			} else {
 				record.CheckIn = &punchTime
 				record.ShiftID = shiftID
-				record.AttendanceStatus = status
+				record.Status = status
 				record.LateMinutes = lateMin
 				record.Source = "MOBILE_OFFLINE"
 				record.Remarks = remarks
+				record.LastCalculatedAt = now
 				record.UpdatedAt = now
 			}
 			processErr = s.repo.SaveAttendance(ctx, record)
@@ -888,10 +981,26 @@ func (s *service) SyncOfflinePunches(ctx context.Context, orgID, employeeID stri
 			if shift != nil {
 				earlyLeave := calculateEarlyLeaveMinutes(punchTime, shift, loc)
 				record.EarlyLeaveMinutes = earlyLeave
-				if earlyLeave > 0 && record.AttendanceStatus == "PRESENT" {
-					record.AttendanceStatus = "EARLY_LEAVE"
+				if earlyLeave > 0 && record.Status == "PRESENT" {
+					record.Status = "EARLY_LEAVE"
 				}
 			}
+			_ = s.repo.CreatePunch(ctx, &attendancemodels.AttendancePunch{
+				OrganizationID:  orgID,
+				EmployeeID:      employeeID,
+				AttendanceDayID: &record.ID,
+				PunchType:       "CHECK_OUT",
+				PunchTime:       punchTime,
+				WorkDate:        eventDate,
+				Source:          "MOBILE_OFFLINE",
+				Latitude:        ev.Latitude,
+				Longitude:       ev.Longitude,
+				LocationName:    ev.Address,
+				IsOffline:       true,
+				Notes:           ev.Notes,
+				CreatedAt:       now,
+			})
+			record.LastCalculatedAt = now
 			record.UpdatedAt = now
 			processErr = s.repo.SaveAttendance(ctx, record)
 		}

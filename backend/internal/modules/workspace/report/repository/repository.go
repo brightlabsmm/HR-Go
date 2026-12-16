@@ -363,7 +363,7 @@ func (r *repo) QueryEmployeeReport(ctx context.Context, orgID string, f request.
 
 func (r *repo) QueryAttendanceReport(ctx context.Context, orgID string, f request.ReportFilterQuery) ([]models.AttendanceReportRow, error) {
 	tx := r.db.WithContext(ctx).
-		Table("attendance_records a").
+		Table("attendance_days a").
 		Select(`a.id AS record_id,
 			a.employee_id,
 			e.employee_code,
@@ -371,10 +371,10 @@ func (r *repo) QueryAttendanceReport(ctx context.Context, orgID string, f reques
 			COALESCE(b.name, '') AS branch_name,
 			COALESCE(d.name, '') AS department_name,
 			COALESCE(s.shift_name, '') AS shift_name,
-			a.attendance_date,
+			a.work_date AS attendance_date,
 			a.check_in,
 			a.check_out,
-			a.attendance_status,
+			a.status AS attendance_status,
 			a.late_minutes,
 			a.early_leave_minutes,
 			a.worked_minutes,
@@ -386,10 +386,10 @@ func (r *repo) QueryAttendanceReport(ctx context.Context, orgID string, f reques
 		Where("a.organization_id = ?", orgID)
 
 	if f.From != "" {
-		tx = tx.Where("a.attendance_date >= ?", f.From)
+		tx = tx.Where("a.work_date >= ?", f.From)
 	}
 	if f.To != "" {
-		tx = tx.Where("a.attendance_date <= ?", f.To)
+		tx = tx.Where("a.work_date <= ?", f.To)
 	}
 	if f.BranchID != "" {
 		tx = tx.Where("e.branch_id = ?", f.BranchID)
@@ -401,7 +401,7 @@ func (r *repo) QueryAttendanceReport(ctx context.Context, orgID string, f reques
 		tx = tx.Where("a.employee_id = ?", f.EmployeeID)
 	}
 	if f.Status != "" {
-		tx = tx.Where("LOWER(a.attendance_status) = LOWER(?)", f.Status)
+		tx = tx.Where("LOWER(a.status) = LOWER(?)", f.Status)
 	}
 	if term := strings.TrimSpace(f.Q); term != "" {
 		like := "%" + strings.ToLower(term) + "%"
@@ -409,7 +409,7 @@ func (r *repo) QueryAttendanceReport(ctx context.Context, orgID string, f reques
 	}
 
 	var rows []models.AttendanceReportRow
-	err := tx.Order("a.attendance_date DESC, e.employee_code ASC").Scan(&rows).Error
+	err := tx.Order("a.work_date DESC, e.employee_code ASC").Scan(&rows).Error
 	return rows, err
 }
 
@@ -608,21 +608,21 @@ func (r *repo) QueryHolidayReport(ctx context.Context, orgID string, f request.R
 
 func (r *repo) QueryMobileAttendanceTotals(ctx context.Context, orgID, employeeID, from, to string) (models.MobileAttendanceTotals, error) {
 	tx := r.db.WithContext(ctx).
-		Table("attendance_records").
+		Table("attendance_days").
 		Select(`COUNT(*) AS total_days,
-			COUNT(*) FILTER (WHERE UPPER(attendance_status) IN ('PRESENT', 'LATE', 'HALF_DAY')) AS present_days,
-			COUNT(*) FILTER (WHERE UPPER(attendance_status) = 'LATE' OR late_minutes > 0) AS late_days,
-			COUNT(*) FILTER (WHERE UPPER(attendance_status) = 'ABSENT') AS absent_days,
+			COUNT(*) FILTER (WHERE UPPER(status) IN ('PRESENT', 'LATE', 'HALF_DAY')) AS present_days,
+			COUNT(*) FILTER (WHERE UPPER(status) = 'LATE' OR late_minutes > 0) AS late_days,
+			COUNT(*) FILTER (WHERE UPPER(status) = 'ABSENT') AS absent_days,
 			COALESCE(SUM(worked_minutes), 0) AS worked_minutes,
 			COALESCE(SUM(late_minutes), 0) AS late_minutes,
 			COALESCE(SUM(early_leave_minutes), 0) AS early_leave_minutes`).
 		Where("organization_id = ? AND employee_id = ?", orgID, employeeID)
 
 	if from != "" {
-		tx = tx.Where("attendance_date >= ?", from)
+		tx = tx.Where("work_date >= ?", from)
 	}
 	if to != "" {
-		tx = tx.Where("attendance_date <= ?", to)
+		tx = tx.Where("work_date <= ?", to)
 	}
 
 	var totals models.MobileAttendanceTotals

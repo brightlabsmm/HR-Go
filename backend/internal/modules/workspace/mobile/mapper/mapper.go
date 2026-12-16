@@ -174,10 +174,10 @@ func ToMobileShiftResponse(shift *shiftmodels.Shift, graceMinutes int, workDays 
 	}
 }
 
-func ToMobileAttendanceRecordResponse(rec *attendancemodels.AttendanceRecord) response.MobileAttendanceRecordResponse {
+func ToMobileAttendanceRecordResponse(rec *attendancemodels.AttendanceDay) response.MobileAttendanceRecordResponse {
 	var shiftName *string
-	if rec.ShiftName != "" {
-		s := rec.ShiftName
+	if rec.ShiftName != nil && *rec.ShiftName != "" {
+		s := *rec.ShiftName
 		shiftName = &s
 	}
 
@@ -196,8 +196,8 @@ func ToMobileAttendanceRecordResponse(rec *attendancemodels.AttendanceRecord) re
 		EmployeeID:            rec.EmployeeID,
 		ShiftID:               rec.ShiftID,
 		ShiftName:             shiftName,
-		AttendanceDate:        rec.AttendanceDate.Format("2006-01-02"),
-		Status:                rec.AttendanceStatus,
+		AttendanceDate:        rec.WorkDate.Format("2006-01-02"),
+		Status:                rec.Status,
 		CheckInTime:           FormatTime(rec.CheckIn),
 		CheckOutTime:          FormatTime(rec.CheckOut),
 		CheckInSource:         checkInSource,
@@ -205,7 +205,7 @@ func ToMobileAttendanceRecordResponse(rec *attendancemodels.AttendanceRecord) re
 		WorkMinutes:           rec.WorkedMinutes,
 		LateMinutes:           rec.LateMinutes,
 		EarlyDepartureMinutes: rec.EarlyLeaveMinutes,
-		OvertimeMinutes:       0,
+		OvertimeMinutes:       rec.OvertimeMinutes,
 		Notes:                 rec.Remarks,
 		CreatedAt:             rec.CreatedAt,
 		UpdatedAt:             rec.UpdatedAt,

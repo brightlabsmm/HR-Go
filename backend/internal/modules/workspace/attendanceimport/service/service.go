@@ -134,6 +134,14 @@ func (s *svc) ImportCSV(ctx context.Context, orgID, accountID string, req reques
 			empCache[empCode] = empID
 		}
 
+		if locked, lockErr := s.repo.IsDateLocked(ctx, orgID, empID, attDate); lockErr == nil && locked {
+			rowErrors = append(rowErrors, response.ImportBatchError{
+				Row:     rowNum,
+				Message: fmt.Sprintf("attendance period is locked for %s", dateStr),
+			})
+			continue
+		}
+
 		if statusStr == "" {
 			statusStr = "PRESENT"
 		}
