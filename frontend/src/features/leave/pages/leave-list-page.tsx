@@ -52,13 +52,14 @@ import {
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { PAGE_PARAM, PAGE_SIZE_PARAM } from "@/constants/pagination"
+import { LeaveRuleDialog } from "@/features/leave/components/leave-rule-dialog"
+import { LeaveTypeDialog } from "@/features/leave/components/leave-type-dialog"
 import { usePermissions } from "@/shared/hooks/use-permissions"
 import { useEmployeesQuery } from "@/shared/queries/employee.query"
 import {
   useAdjustLeaveBalanceMutation,
   useAllocateLeaveBalancesMutation,
   useCreateLeaveRequestMutation,
-  useCreateLeaveTypeMutation,
   useCreateManualLeaveRequestMutation,
   useDeleteLeaveTypeMutation,
   useEditRejectedLeaveRequestMutation,
@@ -69,8 +70,6 @@ import {
   useLeaveRulesQuery,
   useLeaveTypesQuery,
   useReviewLeaveRequestMutation,
-  useUpdateLeaveRuleMutation,
-  useUpdateLeaveTypeMutation,
 } from "@/shared/queries/leave.query"
 import { useWorkflowsQuery } from "@/shared/queries/workflow.query"
 import type {
@@ -138,10 +137,7 @@ export function LeaveListPage() {
     q: q || undefined,
   })
 
-  const createTypeMut = useCreateLeaveTypeMutation()
-  const updateTypeMut = useUpdateLeaveTypeMutation()
   const deleteTypeMut = useDeleteLeaveTypeMutation()
-  const updateRuleMut = useUpdateLeaveRuleMutation()
   const allocateMut = useAllocateLeaveBalancesMutation()
   const adjustMut = useAdjustLeaveBalanceMutation()
   const createReqMut = useCreateLeaveRequestMutation()
@@ -197,23 +193,10 @@ export function LeaveListPage() {
   const [adjDays, setAdjDays] = useState("1")
   const [adjReason, setAdjReason] = useState("")
 
-  // Leave Type create/edit dialog
+  // Leave Type & Rule dialogs
   const [showTypeDialog, setShowTypeDialog] = useState(false)
   const [editingType, setEditingType] = useState<LeaveType | null>(null)
-  const [typeCode, setTypeCode] = useState("")
-  const [typeName, setTypeName] = useState("")
-  const [typeAllowance, setTypeAllowance] = useState("10")
-  const [typeIsPaid, setTypeIsPaid] = useState(true)
-  const [typeReqBalance, setTypeReqBalance] = useState(true)
-
-  // Leave Rule dialog
   const [ruleType, setRuleType] = useState<LeaveType | null>(null)
-  const [ruleWorkflowId, setRuleWorkflowId] = useState("none")
-  const [ruleAccrualType, setRuleAccrualType] = useState("ANNUAL_UPFRONT")
-  const [ruleMinNotice, setRuleMinNotice] = useState("0")
-  const [ruleMaxConsec, setRuleMaxConsec] = useState("")
-  const [ruleHalfDay, setRuleHalfDay] = useState(true)
-  const [ruleCarryOver, setRuleCarryOver] = useState("0")
 
   const employees = useMemo(
     () => employeesQuery.data?.items ?? [],
@@ -299,37 +282,12 @@ export function LeaveListPage() {
   }
 
   function openTypeDialog(lt?: LeaveType) {
-    if (lt) {
-      setEditingType(lt)
-      setTypeCode(lt.code)
-      setTypeName(lt.name)
-      setTypeAllowance(String(lt.annualAllowance))
-      setTypeIsPaid(lt.isPaid)
-      setTypeReqBalance(lt.requiresBalance)
-    } else {
-      setEditingType(null)
-      setTypeCode("")
-      setTypeName("")
-      setTypeAllowance("10")
-      setTypeIsPaid(true)
-      setTypeReqBalance(true)
-    }
+    setEditingType(lt ?? null)
     setShowTypeDialog(true)
   }
 
   function openRuleDialog(lt: LeaveType) {
-    const existing = rulesByType.get(lt.id)
     setRuleType(lt)
-    setRuleWorkflowId(existing?.approvalWorkflowId ?? "none")
-    setRuleAccrualType(existing?.accrualType ?? "ANNUAL_UPFRONT")
-    setRuleMinNotice(String(existing?.minNoticeDays ?? 0))
-    setRuleMaxConsec(
-      existing?.maxConsecutiveDays != null
-        ? String(existing.maxConsecutiveDays)
-        : ""
-    )
-    setRuleHalfDay(existing?.allowHalfDay ?? true)
-    setRuleCarryOver(String(existing?.carryOverLimit ?? 0))
   }
 
   const requestColumns = reqCol.columns([
@@ -1489,243 +1447,22 @@ export function LeaveListPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Create / Edit Leave Type Dialog */}
-      <Dialog open={showTypeDialog} onOpenChange={setShowTypeDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {editingType ? "Edit Leave Type" : "Create Leave Type"}
-            </DialogTitle>
-            <DialogDescription>
-              Configure leave type quota and balance tracking.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-3 py-2">
-            {!editingType && (
-              <div>
-                <Label>Code</Label>
-                <Input
-                  className="mt-1"
-                  value={typeCode}
-                  onChange={(e) => setTypeCode(e.target.value)}
-                  placeholder="ANNUAL"
-                />
-              </div>
-            )}
-            <div>
-              <Label>Name</Label>
-              <Input
-                className="mt-1"
-                value={typeName}
-                onChange={(e) => setTypeName(e.target.value)}
-                placeholder="Annual Leave"
-              />
-            </div>
-            <div>
-              <Label>Annual Allowance (Days)</Label>
-              <Input
-                type="number"
-                className="mt-1"
-                value={typeAllowance}
-                onChange={(e) => setTypeAllowance(e.target.value)}
-              />
-            </div>
-            <div className="flex items-center justify-between pt-1">
-              <Label>Paid Leave</Label>
-              <Switch checked={typeIsPaid} onCheckedChange={setTypeIsPaid} />
-            </div>
-            <div className="flex items-center justify-between pt-1">
-              <Label>Track Leave Balance</Label>
-              <Switch
-                checked={typeReqBalance}
-                onCheckedChange={setTypeReqBalance}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowTypeDialog(false)}>
-              Cancel
-            </Button>
-            <Button
-              loading={createTypeMut.isPending || updateTypeMut.isPending}
-              disabled={(!editingType && !typeCode.trim()) || !typeName.trim()}
-              onClick={() => {
-                if (editingType) {
-                  updateTypeMut.mutate(
-                    {
-                      id: editingType.id,
-                      input: {
-                        name: typeName.trim(),
-                        annualAllowance: Number(typeAllowance) || 0,
-                        isPaid: typeIsPaid,
-                        requiresBalance: typeReqBalance,
-                      },
-                    },
-                    {
-                      onSuccess: () => {
-                        setShowTypeDialog(false)
-                        toast.success("Leave type updated.")
-                      },
-                      onError: (err) => notifyApiError(err),
-                    }
-                  )
-                } else {
-                  createTypeMut.mutate(
-                    {
-                      code: typeCode.trim(),
-                      name: typeName.trim(),
-                      annualAllowance: Number(typeAllowance) || 0,
-                      isPaid: typeIsPaid,
-                      requiresBalance: typeReqBalance,
-                    },
-                    {
-                      onSuccess: () => {
-                        setShowTypeDialog(false)
-                        toast.success("Leave type created.")
-                      },
-                      onError: (err) => notifyApiError(err),
-                    }
-                  )
-                }
-              }}
-            >
-              {editingType ? "Save Changes" : "Create Leave Type"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <LeaveTypeDialog
+        open={showTypeDialog}
+        editingType={editingType}
+        workflowItems={workflowItems}
+        onOpenChange={(open) => {
+          setShowTypeDialog(open)
+          if (!open) setEditingType(null)
+        }}
+      />
 
-      {/* Configure Leave Rule & Approval Workflow Dialog */}
-      <Dialog
-        open={Boolean(ruleType)}
-        onOpenChange={(open) => !open && setRuleType(null)}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Configure Leave Rule</DialogTitle>
-            <DialogDescription>
-              {ruleType ? `${ruleType.name} (${ruleType.code})` : ""}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-3 py-2">
-            <div>
-              <Label>Approval Workflow</Label>
-              <Select
-                items={workflowItems}
-                value={ruleWorkflowId}
-                onValueChange={(v) => setRuleWorkflowId(v ?? "none")}
-              >
-                <SelectTrigger className="mt-1">
-                  <SelectValue placeholder="Select approval workflow" />
-                </SelectTrigger>
-                <SelectContent>
-                  {workflowItems.map((w) => (
-                    <SelectItem key={w.value} value={w.value}>
-                      {w.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label>Accrual Type</Label>
-              <Select
-                items={[
-                  { value: "ANNUAL_UPFRONT", label: "Annual Upfront" },
-                  { value: "MONTHLY_ACCRUAL", label: "Monthly Accrual" },
-                  { value: "NONE", label: "None" },
-                ]}
-                value={ruleAccrualType}
-                onValueChange={(v) => setRuleAccrualType(v ?? "ANNUAL_UPFRONT")}
-              >
-                <SelectTrigger className="mt-1">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ANNUAL_UPFRONT">Annual Upfront</SelectItem>
-                  <SelectItem value="MONTHLY_ACCRUAL">
-                    Monthly Accrual
-                  </SelectItem>
-                  <SelectItem value="NONE">None</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <div>
-                <Label>Min Notice (d)</Label>
-                <Input
-                  type="number"
-                  min={0}
-                  className="mt-1"
-                  value={ruleMinNotice}
-                  onChange={(e) => setRuleMinNotice(e.target.value)}
-                />
-              </div>
-              <div>
-                <Label>Max Consec (d)</Label>
-                <Input
-                  type="number"
-                  min={1}
-                  className="mt-1"
-                  placeholder="Unlimited"
-                  value={ruleMaxConsec}
-                  onChange={(e) => setRuleMaxConsec(e.target.value)}
-                />
-              </div>
-              <div>
-                <Label>Carry-Over (d)</Label>
-                <Input
-                  type="number"
-                  min={0}
-                  className="mt-1"
-                  value={ruleCarryOver}
-                  onChange={(e) => setRuleCarryOver(e.target.value)}
-                />
-              </div>
-            </div>
-            <div className="flex items-center justify-between pt-1">
-              <Label>Allow Half-Day Requests</Label>
-              <Switch checked={ruleHalfDay} onCheckedChange={setRuleHalfDay} />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setRuleType(null)}>
-              Cancel
-            </Button>
-            <Button
-              loading={updateRuleMut.isPending}
-              onClick={() => {
-                if (!ruleType) return
-                updateRuleMut.mutate(
-                  {
-                    leaveTypeId: ruleType.id,
-                    input: {
-                      approvalWorkflowId:
-                        ruleWorkflowId === "none" ? "" : ruleWorkflowId,
-                      accrualType: ruleAccrualType,
-                      minNoticeDays: Number(ruleMinNotice) || 0,
-                      maxConsecutiveDays: ruleMaxConsec
-                        ? Number(ruleMaxConsec)
-                        : null,
-                      allowHalfDay: ruleHalfDay,
-                      carryOverLimit: Number(ruleCarryOver) || 0,
-                    },
-                  },
-                  {
-                    onSuccess: () => {
-                      setRuleType(null)
-                      toast.success("Leave rule saved.")
-                    },
-                    onError: (err) => notifyApiError(err),
-                  }
-                )
-              }}
-            >
-              Save Rule
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <LeaveRuleDialog
+        leaveType={ruleType}
+        existingRule={ruleType ? rulesByType.get(ruleType.id) : undefined}
+        workflowItems={workflowItems}
+        onClose={() => setRuleType(null)}
+      />
     </MotionStack>
   )
 }

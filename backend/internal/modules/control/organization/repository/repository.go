@@ -13,6 +13,7 @@ import (
 	"hrgo/backend/internal/modules/control/organization/request"
 	"hrgo/backend/internal/shared/codeformat"
 	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/leavedefaults"
 	"hrgo/backend/internal/shared/sorting"
 )
 
@@ -47,6 +48,18 @@ func (r *repository) Create(ctx context.Context, org *models.Organization) error
 			return err
 		}
 
+		defaultTimezone := "Asia/Yangon"
+		if strings.TrimSpace(org.Country) != "" {
+			var tz string
+			if err := tx.Table("countries").
+				Select("default_timezone").
+				Where("LOWER(iso_code) = LOWER(?) OR LOWER(name) = LOWER(?)", org.Country, org.Country).
+				Limit(1).
+				Scan(&tz).Error; err == nil && strings.TrimSpace(tz) != "" {
+				defaultTimezone = strings.TrimSpace(tz)
+			}
+		}
+
 		defaultSettings := []models.OrganizationSetting{
 			{
 				OrganizationID: org.ID,
@@ -58,9 +71,23 @@ func (r *repository) Create(ctx context.Context, org *models.Organization) error
 				SettingKey:     codeformat.SettingKeyDepartmentCodeFormat,
 				SettingValue:   codeformat.DefaultDepartmentCodeFormat,
 			},
+			{
+				OrganizationID: org.ID,
+				SettingKey:     "timezone",
+				SettingValue:   defaultTimezone,
+			},
+			{
+				OrganizationID: org.ID,
+				SettingKey:     "attendance_grace_period_minutes",
+				SettingValue:   "15",
+			},
 		}
 
-		return tx.Create(&defaultSettings).Error
+		if err := tx.Create(&defaultSettings).Error; err != nil {
+			return err
+		}
+		_, err := leavedefaults.SeedStarterLeaveTypesTx(tx, org.ID)
+		return err
 	})
 }
 

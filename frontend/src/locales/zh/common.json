@@ -17,6 +17,7 @@
     "attendance": "考勤",
     "attendance_imports": "考勤导入与导出",
     "leave": "请假管理",
+    "leave_types": "请假类型",
     "overtime": "加班管理",
     "workflows": "审批流程",
     "kpis": "KPI 考核",

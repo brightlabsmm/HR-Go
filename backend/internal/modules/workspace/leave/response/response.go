@@ -18,6 +18,10 @@ type LeaveTypeResponse struct {
 	CreatedAt       time.Time `json:"createdAt"`
 }
 
+type SeedLeaveTypesResponse struct {
+	CreatedCount int `json:"createdCount"`
+}
+
 type LeaveRuleResponse struct {
 	ID                 string          `json:"id"`
 	OrganizationID     string          `json:"organizationId"`

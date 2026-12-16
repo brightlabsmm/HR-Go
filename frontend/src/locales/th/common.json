@@ -17,6 +17,7 @@
     "attendance": "การเข้างาน",
     "attendance_imports": "นำเข้า/ส่งออกเวลาทำงาน",
     "leave": "การลางาน",
+    "leave_types": "ประเภทการลา",
     "overtime": "ทำงานล่วงเวลา",
     "workflows": "ขั้นตอนการอนุมัติ",
     "kpis": "การประเมิน KPI",
