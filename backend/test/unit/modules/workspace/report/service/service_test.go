@@ -11,8 +11,9 @@ import (
 )
 
 type fakeWSReportRepo struct {
-	def  *models.ReportDefinition
-	runs []models.ReportRun
+	def    *models.ReportDefinition
+	fields []models.ReportFormField
+	runs   []models.ReportRun
 }
 
 func (f *fakeWSReportRepo) ListDefinitions(_ context.Context, _ string, _ request.ListReportDefinitionsQuery) ([]models.ReportDefinition, int64, error) {
@@ -41,7 +42,7 @@ func (f *fakeWSReportRepo) ListFormsByDefinition(_ context.Context, _ string) ([
 	return nil, nil
 }
 func (f *fakeWSReportRepo) ListFieldsByForm(_ context.Context, _ string) ([]models.ReportFormField, error) {
-	return nil, nil
+	return f.fields, nil
 }
 func (f *fakeWSReportRepo) FindFormByID(_ context.Context, _, _ string) (*models.ReportForm, *models.ReportDefinition, error) {
 	return nil, nil, nil
@@ -86,6 +87,26 @@ func (f *fakeWSReportRepo) QueryShiftReport(_ context.Context, _ string, _ reque
 func (f *fakeWSReportRepo) QueryHolidayReport(_ context.Context, _ string, _ request.ReportFilterQuery) ([]models.HolidayReportRow, error) {
 	return []models.HolidayReportRow{
 		{HolidayID: "h1", HolidayName: "Union Day", StartDate: time.Date(2026, 2, 12, 0, 0, 0, 0, time.UTC), EndDate: time.Date(2026, 2, 12, 0, 0, 0, 0, time.UTC), HolidayType: "PUBLIC", IsPaid: true},
+	}, nil
+}
+func (f *fakeWSReportRepo) QueryBranchReport(_ context.Context, _ string, _ request.ReportFilterQuery) ([]models.BranchReportRow, error) {
+	return []models.BranchReportRow{
+		{BranchID: "b1", BranchCode: "HQ", BranchName: "Yangon HQ", Status: "ACTIVE", EmployeeCount: 12},
+	}, nil
+}
+func (f *fakeWSReportRepo) QueryDepartmentReport(_ context.Context, _ string, _ request.ReportFilterQuery) ([]models.DepartmentReportRow, error) {
+	return []models.DepartmentReportRow{
+		{DepartmentID: "d1", DepartmentCode: "ENG", DepartmentName: "Engineering", BranchName: "Yangon HQ", Status: "ACTIVE", EmployeeCount: 8},
+	}, nil
+}
+func (f *fakeWSReportRepo) QueryExitReport(_ context.Context, _ string, _ request.ReportFilterQuery) ([]models.ExitReportRow, error) {
+	return []models.ExitReportRow{
+		{ExitID: "ex1", EmployeeID: "e1", EmployeeCode: "EMP-001", EmployeeName: "Aung Kyaw", ExitType: "RESIGNATION", EffectiveDate: time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC), DecisionStatus: "APPROVED"},
+	}, nil
+}
+func (f *fakeWSReportRepo) QueryKPIReport(_ context.Context, _ string, _ request.ReportFilterQuery) ([]models.KPIReportRow, error) {
+	return []models.KPIReportRow{
+		{KPIID: "k1", EmployeeID: "e1", EmployeeCode: "EMP-001", EmployeeName: "Aung Kyaw", KPIName: "Delivery", Score: 92.5, EvaluationDate: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)},
 	}, nil
 }
 func (f *fakeWSReportRepo) QueryMobileAttendanceTotals(_ context.Context, _, _, _, _ string) (models.MobileAttendanceTotals, error) {
@@ -133,5 +154,21 @@ func TestWorkspaceReportGenerationAndGuards(t *testing.T) {
 	}
 	if mob.Attendance["presentDays"] != 19 || mob.Overtime["approvedMinutes"] != 120 || len(mob.Leave) != 1 {
 		t.Fatalf("unexpected mobile summary: %+v", mob)
+	}
+
+	for _, src := range []string{"BRANCHES", "DEPARTMENTS", "EXITS", "KPIS"} {
+		r, rErr := svc.GenerateBySource(context.Background(), "org-1", "acc-1", src, request.ReportFilterQuery{}, false)
+		if rErr != nil || r.TotalRows != 1 {
+			t.Fatalf("expected source %s to generate 1 row, got err=%+v res=%+v", src, rErr, r)
+		}
+	}
+
+	repo.fields = []models.ReportFormField{
+		{FieldName: "employeeCode", FieldLabel: "Code", DisplayOrder: 1},
+		{FieldName: "score", FieldLabel: "Rating", DisplayOrder: 2},
+	}
+	projRep, projErr := svc.GenerateBySource(context.Background(), "org-1", "acc-1", "KPIS", request.ReportFilterQuery{FormID: "form-kpi-1"}, false)
+	if projErr != nil || len(projRep.Columns) != 2 || projRep.Columns[1].Label != "Rating" {
+		t.Fatalf("expected form projection on KPIS report, got err=%+v cols=%+v", projErr, projRep.Columns)
 	}
 }

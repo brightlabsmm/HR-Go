@@ -33,6 +33,7 @@ type Repository interface {
 	FindRunByID(ctx context.Context, runID string) (*models.ReportRun, error)
 
 	QueryOrganizationOverview(ctx context.Context, f request.OrganizationOverviewFilter) ([]models.OrganizationOverviewRow, error)
+	QueryPlatformEmployees(ctx context.Context, f request.OrganizationOverviewFilter) ([]models.PlatformEmployeeReportRow, error)
 }
 
 type repo struct {
@@ -332,5 +333,55 @@ func (r *repo) QueryOrganizationOverview(ctx context.Context, f request.Organiza
 
 	var rows []models.OrganizationOverviewRow
 	err := tx.Order("o.created_at DESC").Scan(&rows).Error
+	return rows, err
+}
+
+func (r *repo) QueryPlatformEmployees(ctx context.Context, f request.OrganizationOverviewFilter) ([]models.PlatformEmployeeReportRow, error) {
+	tx := r.db.WithContext(ctx).
+		Table("employee_identities e").
+		Select(`e.id AS employee_id,
+			e.organization_id,
+			o.code AS organization_code,
+			o.display_name AS organization_name,
+			e.employee_code,
+			TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, '')) AS employee_name,
+			COALESCE(e.email, '') AS email,
+			COALESCE(b.name, '') AS branch_name,
+			COALESCE(d.name, '') AS department_name,
+			COALESCE(p.name, '') AS position_name,
+			e.employment_status,
+			e.date_of_joining`).
+		Joins("JOIN organizations o ON o.id = e.organization_id AND o.deleted_at IS NULL").
+		Joins("LEFT JOIN branches b ON b.id = e.branch_id").
+		Joins("LEFT JOIN departments d ON d.id = e.department_id").
+		Joins("LEFT JOIN positions p ON p.id = e.position_id").
+		Where("e.deleted_at IS NULL")
+
+	if f.OrganizationID != "" {
+		tx = tx.Where("e.organization_id = ?", f.OrganizationID)
+	}
+	if f.From != "" {
+		tx = tx.Where("e.date_of_joining >= ?", f.From)
+	}
+	if f.To != "" {
+		tx = tx.Where("e.date_of_joining <= ?", f.To)
+	}
+	if f.Status != "" {
+		tx = tx.Where("LOWER(e.employment_status) = LOWER(?)", f.Status)
+	}
+	if f.Country != "" {
+		tx = tx.Where("LOWER(o.country) = LOWER(?)", f.Country)
+	}
+	if term := strings.TrimSpace(f.Q); term != "" {
+		like := "%" + strings.ToLower(term) + "%"
+		tx = tx.Where(`(
+			LOWER(o.code) LIKE ? OR LOWER(o.display_name) LIKE ? OR
+			LOWER(e.employee_code) LIKE ? OR
+			LOWER(TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, ''))) LIKE ?
+		)`, like, like, like, like)
+	}
+
+	var rows []models.PlatformEmployeeReportRow
+	err := tx.Order("o.code ASC, e.employee_code ASC").Scan(&rows).Error
 	return rows, err
 }

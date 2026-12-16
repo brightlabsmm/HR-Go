@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"hrgo/backend/internal/modules/control/report/request"
+	"hrgo/backend/internal/modules/control/report/response"
 	"hrgo/backend/internal/modules/control/report/service"
 	apperrors "hrgo/backend/internal/shared/errors"
 	"hrgo/backend/internal/shared/export"
@@ -157,6 +158,14 @@ func (h *Handler) DeleteForm(c *gin.Context) {
 }
 
 func (h *Handler) OrganizationOverview(c *gin.Context) {
+	h.serveSource(c, "ORGANIZATIONS")
+}
+
+func (h *Handler) PlatformEmployees(c *gin.Context) {
+	h.serveSource(c, "EMPLOYEES")
+}
+
+func (h *Handler) serveSource(c *gin.Context, source string) {
 	claims := security.GetClaims(c)
 	if claims == nil {
 		responses.Fail(c, apperrors.Unauthorized("Unauthorized"))
@@ -173,7 +182,15 @@ func (h *Handler) OrganizationOverview(c *gin.Context) {
 		return
 	}
 
-	rep, appErr := h.svc.OrganizationOverview(c.Request.Context(), claims.UserID, f, true)
+	var (
+		rep    *response.PlatformGeneratedReportResponse
+		appErr *apperrors.Error
+	)
+	if source == "EMPLOYEES" {
+		rep, appErr = h.svc.PlatformEmployees(c.Request.Context(), claims.UserID, f, true)
+	} else {
+		rep, appErr = h.svc.OrganizationOverview(c.Request.Context(), claims.UserID, f, true)
+	}
 	if appErr != nil {
 		responses.Fail(c, appErr)
 		return

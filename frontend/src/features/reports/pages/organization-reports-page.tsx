@@ -77,20 +77,24 @@ import { parsePageParam, parsePageSizeParam } from "@/util/pagination"
 
 type TabKey = "core" | "definitions" | "runs"
 
-const CORE_REPORTS: { key: OrgReportSource; label: string; sourceType: string }[] = [
-  { key: "employees", label: "Employees", sourceType: "EMPLOYEES" },
-  { key: "attendance", label: "Attendance", sourceType: "ATTENDANCE" },
-  { key: "overtime", label: "Overtime", sourceType: "OVERTIME" },
-  { key: "leave", label: "Leave", sourceType: "LEAVE" },
-  { key: "shifts", label: "Shifts", sourceType: "SHIFTS" },
-  { key: "holidays", label: "Holidays", sourceType: "HOLIDAYS" },
+const CORE_REPORTS: { key: OrgReportSource; sourceType: string }[] = [
+  { key: "employees", sourceType: "EMPLOYEES" },
+  { key: "branches", sourceType: "BRANCHES" },
+  { key: "departments", sourceType: "DEPARTMENTS" },
+  { key: "attendance", sourceType: "ATTENDANCE" },
+  { key: "overtime", sourceType: "OVERTIME" },
+  { key: "leave", sourceType: "LEAVE" },
+  { key: "shifts", sourceType: "SHIFTS" },
+  { key: "holidays", sourceType: "HOLIDAYS" },
+  { key: "exits", sourceType: "EXITS" },
+  { key: "kpis", sourceType: "KPIS" },
 ]
 
 const defCol = createDataTableColumns<ReportDefinition>()
 const runCol = createDataTableColumns<ReportRun>()
 
 export function OrganizationReportsPage() {
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation("reports")
   const [searchParams, setSearchParams] = useSearchParams()
   const { can } = usePermissions()
   const canManage = can("org.report.manage")
@@ -112,6 +116,7 @@ export function OrganizationReportsPage() {
   const branchId = searchParams.get("branchId") ?? undefined
   const departmentId = searchParams.get("departmentId") ?? undefined
   const status = searchParams.get("status") ?? undefined
+  const formId = searchParams.get("formId") ?? undefined
   const q = searchParams.get("q") ?? ""
   const page = parsePageParam(searchParams.get(PAGE_PARAM))
   const pageSize = parsePageSizeParam(searchParams.get(PAGE_SIZE_PARAM))
@@ -126,9 +131,10 @@ export function OrganizationReportsPage() {
       branchId,
       departmentId,
       status,
+      formId,
       q: q || undefined,
     }),
-    [from, to, branchId, departmentId, status, q]
+    [from, to, branchId, departmentId, status, formId, q]
   )
 
   const reportQuery = useOrgReportQuery(activeSource, filters)
@@ -137,6 +143,20 @@ export function OrganizationReportsPage() {
     pageSize,
     q: q || undefined,
   })
+  const activeSourceType =
+    CORE_REPORTS.find((r) => r.key === activeSource)?.sourceType ?? "EMPLOYEES"
+  const matchedDef = (defsQuery.data?.items ?? []).find(
+    (d) => d.sourceType === activeSourceType
+  )
+  const matchedDefDetailQuery = useOrgReportDefinitionDetailQuery(
+    matchedDef?.id ?? ""
+  )
+  const availableFormItems = [
+    { value: "all", label: t("filters.default_columns") },
+    ...((matchedDefDetailQuery.data?.forms ?? [])
+      .filter((f) => f.status === "ACTIVE")
+      .map((f) => ({ value: f.id, label: `${f.formName} (v${f.version})` }))),
+  ]
   const runsQuery = useOrgReportRunsQuery({
     page,
     pageSize,
@@ -166,23 +186,23 @@ export function OrganizationReportsPage() {
 
   const branchItems = useMemo(
     () => [
-      { value: "all", label: "All branches" },
+      { value: "all", label: t("filters.all_branches") },
       ...(branchesQuery.data?.items ?? []).map((b) => ({
         value: b.id,
         label: b.branchName,
       })),
     ],
-    [branchesQuery.data]
+    [branchesQuery.data, t]
   )
   const departmentItems = useMemo(
     () => [
-      { value: "all", label: "All departments" },
+      { value: "all", label: t("filters.all_departments") },
       ...(departmentsQuery.data?.items ?? []).map((d) => ({
         value: d.id,
         label: d.departmentName,
       })),
     ],
-    [departmentsQuery.data]
+    [departmentsQuery.data, t]
   )
 
   function switchTab(nextTab: TabKey) {
@@ -206,7 +226,7 @@ export function OrganizationReportsPage() {
     setExporting(true)
     try {
       await downloadOrgReport(activeSource, filters, format)
-      toast.success(`Report exported as ${format.toUpperCase()}.`)
+      toast.success(t("toast.exported", { format: format.toUpperCase() }))
     } catch (err) {
       notifyApiError(err)
     } finally {
@@ -216,14 +236,14 @@ export function OrganizationReportsPage() {
 
   const defColumns = defCol.columns([
     defCol.accessor("reportCode", {
-      header: "Code",
+      header: t("columns.code"),
       enableSorting: false,
       cell: ({ getValue }) => (
         <span className="font-mono text-xs font-medium">{getValue()}</span>
       ),
     }),
     defCol.accessor("reportName", {
-      header: "Report Name",
+      header: t("columns.report_name"),
       enableSorting: false,
       cell: ({ row }) => (
         <div className="flex items-center gap-2">
@@ -231,24 +251,24 @@ export function OrganizationReportsPage() {
             {row.original.reportName}
           </span>
           {row.original.isSystemDefault && (
-            <ToneBadge tone="info">System Default</ToneBadge>
+            <ToneBadge tone="info">{t("columns.system_default")}</ToneBadge>
           )}
         </div>
       ),
     }),
     defCol.accessor("sourceType", {
-      header: "Data Source",
+      header: t("columns.data_source"),
       enableSorting: false,
       cell: ({ getValue }) => <Badge variant="outline">{getValue()}</Badge>,
     }),
     defCol.accessor("status", {
-      header: "Status",
+      header: t("columns.status"),
       enableSorting: false,
       cell: ({ getValue }) => <StatusBadge status={getValue()} />,
     }),
     defCol.display({
       id: "actions",
-      header: "Actions",
+      header: t("columns.actions"),
       enableSorting: false,
       meta: { align: "end" },
       cell: ({ row }) => (
@@ -259,7 +279,7 @@ export function OrganizationReportsPage() {
             onClick={() => setFormsDefId(row.original.id)}
           >
             <LayersIcon className="size-3.5" />
-            Forms
+            {t("actions.forms")}
           </Button>
           {canManage && !row.original.isSystemDefault && (
             <Button
@@ -268,7 +288,7 @@ export function OrganizationReportsPage() {
               disabled={deleteDefMut.isPending}
               onClick={() =>
                 deleteDefMut.mutate(row.original.id, {
-                  onSuccess: () => toast.success("Report definition deleted."),
+                  onSuccess: () => toast.success(t("toast.def_deleted")),
                   onError: (err) => notifyApiError(err),
                 })
               }
@@ -283,7 +303,7 @@ export function OrganizationReportsPage() {
 
   const runColumns = runCol.columns([
     runCol.accessor("reportName", {
-      header: "Report",
+      header: t("columns.report"),
       enableSorting: false,
       cell: ({ row }) => (
         <div>
@@ -297,27 +317,27 @@ export function OrganizationReportsPage() {
       ),
     }),
     runCol.accessor("sourceType", {
-      header: "Source",
+      header: t("columns.source"),
       enableSorting: false,
       cell: ({ getValue }) => <Badge variant="outline">{getValue() || "—"}</Badge>,
     }),
     runCol.accessor("rowCount", {
-      header: "Rows",
+      header: t("columns.rows"),
       enableSorting: false,
     }),
     runCol.accessor("status", {
-      header: "Status",
+      header: t("columns.status"),
       enableSorting: false,
       cell: ({ getValue }) => <StatusBadge status={getValue()} />,
     }),
     runCol.accessor("generatedAt", {
-      header: "Generated At",
+      header: t("columns.generated_at"),
       enableSorting: false,
       cell: ({ getValue }) => formatDate(getValue(), i18n.language),
     }),
     runCol.display({
       id: "actions",
-      header: "Export",
+      header: t("columns.export"),
       enableSorting: false,
       meta: { align: "end" },
       cell: ({ row }) =>
@@ -331,7 +351,7 @@ export function OrganizationReportsPage() {
               }
             >
               <DownloadIcon className="size-3.5" />
-              CSV
+              {t("actions.csv")}
             </Button>
             <Button
               size="sm"
@@ -341,7 +361,7 @@ export function OrganizationReportsPage() {
               }
             >
               <FileSpreadsheetIcon className="size-3.5" />
-              Excel
+              {t("actions.excel")}
             </Button>
           </div>
         ) : (
@@ -353,8 +373,8 @@ export function OrganizationReportsPage() {
   return (
     <MotionStack className="flex h-full min-h-0 flex-col gap-6">
       <PageHeader
-        title="Organization Reports"
-        description="Generate, filter, and export Employee, Attendance, Overtime, Leave, Shift, and Holiday reports"
+        title={t("org.title")}
+        description={t("org.description")}
         actions={
           <div className="flex items-center gap-2">
             {activeTab === "core" && canExport && (
@@ -366,7 +386,7 @@ export function OrganizationReportsPage() {
                   onClick={() => void handleExportReport("csv")}
                 >
                   <DownloadIcon className="size-4" />
-                  Export CSV
+                  {t("actions.export_csv")}
                 </Button>
                 <Button
                   type="button"
@@ -374,14 +394,14 @@ export function OrganizationReportsPage() {
                   onClick={() => void handleExportReport("xlsx")}
                 >
                   <FileSpreadsheetIcon className="size-4" />
-                  Export Excel
+                  {t("actions.export_excel")}
                 </Button>
               </>
             )}
             {activeTab === "definitions" && canManage && (
               <Button type="button" onClick={() => setShowDefDialog(true)}>
                 <PlusIcon className="size-4" />
-                New Report Definition
+                {t("actions.new_definition")}
               </Button>
             )}
           </div>
@@ -392,9 +412,9 @@ export function OrganizationReportsPage() {
       <div className="flex gap-1 border-b">
         {(
           [
-            { key: "core", label: "Core Reports" },
-            { key: "definitions", label: "Definitions & Custom Forms" },
-            { key: "runs", label: "Run History" },
+            { key: "core", label: t("org.tabs.core") },
+            { key: "definitions", label: t("org.tabs.definitions") },
+            { key: "runs", label: t("org.tabs.runs") },
           ] as const
         ).map((tab) => (
           <button
@@ -429,7 +449,7 @@ export function OrganizationReportsPage() {
                 }}
               >
                 <FileSpreadsheetIcon className="size-3.5" />
-                {rep.label}
+                {t(`sources.${rep.key}`)}
               </Button>
             ))}
           </div>
@@ -442,7 +462,7 @@ export function OrganizationReportsPage() {
             toolbar={
               <FilterBar
                 hasFilters={Boolean(
-                  from || to || branchId || departmentId || status || q
+                  from || to || branchId || departmentId || status || formId || q
                 )}
                 onReset={() =>
                   setSearchParams(new URLSearchParams({ source: activeSource }))
@@ -451,13 +471,13 @@ export function OrganizationReportsPage() {
                 <SearchBox
                   value={q}
                   onValueChange={(val) => updateParam("q", val)}
-                  placeholder="Search report rows..."
+                  placeholder={t("filters.search_rows")}
                   className="w-56"
                 />
                 <FilterSelect
                   items={branchItems}
                   value={branchId ?? "all"}
-                  label="All branches"
+                  label={t("filters.all_branches")}
                   onValueChange={(val) => updateParam("branchId", val)}
                   className="w-44"
                 />
@@ -465,7 +485,7 @@ export function OrganizationReportsPage() {
                   <FilterSelect
                     items={departmentItems}
                     value={departmentId ?? "all"}
-                    label="All departments"
+                    label={t("filters.all_departments")}
                     onValueChange={(val) => updateParam("departmentId", val)}
                     className="w-44"
                   />
@@ -484,17 +504,30 @@ export function OrganizationReportsPage() {
                   className="w-36"
                   aria-label="To date"
                 />
+                {availableFormItems.length > 1 && (
+                  <FilterSelect
+                    items={availableFormItems}
+                    value={formId ?? "all"}
+                    label={t("filters.default_columns")}
+                    onValueChange={(val) => updateParam("formId", val)}
+                    className="w-48"
+                  />
+                )}
               </FilterBar>
             }
             footer={
               reportQuery.data ? (
                 <div className="flex items-center justify-between px-4 py-3 text-xs text-muted-foreground">
                   <span>
-                    Showing {reportQuery.data.totalRows} record(s) ·{" "}
-                    {reportQuery.data.reportName}
+                    {t("footer.records_showing", {
+                      count: reportQuery.data.totalRows,
+                      name: reportQuery.data.reportName,
+                    })}
                   </span>
                   <span>
-                    Generated {formatDate(reportQuery.data.generatedAt, i18n.language)}
+                    {t("footer.generated", {
+                      date: formatDate(reportQuery.data.generatedAt, i18n.language),
+                    })}
                   </span>
                 </div>
               ) : null
@@ -521,7 +554,7 @@ export function OrganizationReportsPage() {
               <SearchBox
                 value={q}
                 onValueChange={(val) => updateParam("q", val)}
-                placeholder="Search report definitions..."
+                placeholder={t("filters.search_defs")}
                 className="w-64"
               />
             </FilterBar>
@@ -537,8 +570,8 @@ export function OrganizationReportsPage() {
             <TableSkeleton columns={5} />
           ) : (defsQuery.data?.items ?? []).length === 0 ? (
             <PageEmptyState
-              title="No report definitions"
-              description="Create a custom report definition to configure tailored report forms."
+              title={t("empty.defs_title")}
+              description={t("empty.defs_desc")}
             />
           ) : (
             <DataTable
@@ -546,7 +579,7 @@ export function OrganizationReportsPage() {
               columns={defColumns}
               data={defsQuery.data?.items ?? []}
               getRowId={(r) => r.id}
-              label="Report Definitions"
+              label={t("org.tabs.definitions")}
             />
           )}
         </ListCard>
@@ -565,8 +598,8 @@ export function OrganizationReportsPage() {
             <TableSkeleton columns={6} />
           ) : (runsQuery.data?.items ?? []).length === 0 ? (
             <PageEmptyState
-              title="No report runs yet"
-              description="Generated reports will be tracked here for auditing and CSV re-export."
+              title={t("empty.runs_title")}
+              description={t("empty.runs_desc")}
             />
           ) : (
             <DataTable
@@ -574,7 +607,7 @@ export function OrganizationReportsPage() {
               columns={runColumns}
               data={runsQuery.data?.items ?? []}
               getRowId={(r) => r.id}
-              label="Report Run History"
+              label={t("org.tabs.runs")}
             />
           )}
         </ListCard>
@@ -584,15 +617,14 @@ export function OrganizationReportsPage() {
       <Dialog open={showDefDialog} onOpenChange={setShowDefDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Create Custom Report Definition</DialogTitle>
+            <DialogTitle>{t("dialog.org_def_title")}</DialogTitle>
             <DialogDescription>
-              Define a custom organization report template linked to an HR data
-              source.
+              {t("dialog.org_def_desc")}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3 py-2">
             <div>
-              <Label>Report Code</Label>
+              <Label>{t("dialog.report_code")}</Label>
               <Input
                 className="mt-1"
                 value={defCode}
@@ -601,7 +633,7 @@ export function OrganizationReportsPage() {
               />
             </div>
             <div>
-              <Label>Report Name</Label>
+              <Label>{t("dialog.report_name")}</Label>
               <Input
                 className="mt-1"
                 value={defName}
@@ -610,11 +642,11 @@ export function OrganizationReportsPage() {
               />
             </div>
             <div>
-              <Label>Source Type</Label>
+              <Label>{t("dialog.source_type")}</Label>
               <Select
                 items={CORE_REPORTS.map((r) => ({
                   value: r.sourceType,
-                  label: r.label,
+                  label: t(`sources.${r.key}`),
                 }))}
                 value={defSource}
                 onValueChange={(v) => setDefSource(v ?? "EMPLOYEES")}
@@ -625,7 +657,7 @@ export function OrganizationReportsPage() {
                 <SelectContent>
                   {CORE_REPORTS.map((r) => (
                     <SelectItem key={r.sourceType} value={r.sourceType}>
-                      {r.label}
+                      {t(`sources.${r.key}`)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -634,7 +666,7 @@ export function OrganizationReportsPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowDefDialog(false)}>
-              Cancel
+              {t("actions.cancel")}
             </Button>
             <Button
               loading={createDefMut.isPending}
@@ -651,14 +683,14 @@ export function OrganizationReportsPage() {
                       setShowDefDialog(false)
                       setDefCode("")
                       setDefName("")
-                      toast.success("Custom report definition created.")
+                      toast.success(t("toast.def_created"))
                     },
                     onError: (err) => notifyApiError(err),
                   }
                 )
               }
             >
-              Create Definition
+              {t("actions.create_definition")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -671,17 +703,17 @@ export function OrganizationReportsPage() {
       >
         <DialogContent className="max-w-xl">
           <DialogHeader>
-            <DialogTitle>Report Forms & Field Layouts</DialogTitle>
+            <DialogTitle>{t("dialog.forms_title")}</DialogTitle>
             <DialogDescription>
               {formsDetailQuery.data
                 ? `${formsDetailQuery.data.reportName} (${formsDetailQuery.data.reportCode})`
-                : "Manage versioned form layouts for this report definition."}
+                : t("dialog.forms_desc")}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4 py-2">
             {(formsDetailQuery.data?.forms ?? []).length > 0 && (
               <div className="flex flex-col gap-2">
-                <Label>Existing Forms</Label>
+                <Label>{t("dialog.existing_forms")}</Label>
                 {(formsDetailQuery.data?.forms ?? []).map((f) => (
                   <div
                     key={f.id}
@@ -693,7 +725,7 @@ export function OrganizationReportsPage() {
                       </div>
                       <div className="text-xs text-muted-foreground">
                         {f.fields.map((fld) => fld.fieldLabel).join(", ") ||
-                          "No custom fields"}
+                          t("dialog.no_fields")}
                       </div>
                     </div>
                     {canManage && (
@@ -702,7 +734,7 @@ export function OrganizationReportsPage() {
                         variant="ghost"
                         onClick={() =>
                           deleteFormMut.mutate(f.id, {
-                            onSuccess: () => toast.success("Form deleted."),
+                            onSuccess: () => toast.success(t("toast.form_deleted")),
                             onError: (err) => notifyApiError(err),
                           })
                         }
@@ -717,19 +749,19 @@ export function OrganizationReportsPage() {
 
             {canManage && (
               <div className="flex flex-col gap-3 rounded-lg border p-3">
-                <div className="text-sm font-medium">Add New Form Version</div>
+                <div className="text-sm font-medium">{t("dialog.add_form_version")}</div>
                 <div>
-                  <Label>Form Name</Label>
+                  <Label>{t("dialog.form_name")}</Label>
                   <Input
                     className="mt-1"
                     value={formName}
                     onChange={(e) => setFormName(e.target.value)}
-                    placeholder="Executive Summary Layout"
+                    placeholder={t("dialog.form_name")}
                   />
                 </div>
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">
-                    <Label>Fields</Label>
+                    <Label>{t("dialog.fields")}</Label>
                     <Button
                       type="button"
                       size="sm"
@@ -742,13 +774,13 @@ export function OrganizationReportsPage() {
                       }
                     >
                       <PlusIcon className="size-3.5" />
-                      Add Field
+                      {t("actions.add_field")}
                     </Button>
                   </div>
                   {fields.map((fld, idx) => (
                     <div key={idx} className="grid grid-cols-3 gap-2">
                       <Input
-                        placeholder="fieldKey"
+                        placeholder={t("dialog.field_key")}
                         value={fld.fieldName}
                         onChange={(e) =>
                           setFields((prev) =>
@@ -759,7 +791,7 @@ export function OrganizationReportsPage() {
                         }
                       />
                       <Input
-                        placeholder="Display Label"
+                        placeholder={t("dialog.field_label")}
                         value={fld.fieldLabel}
                         onChange={(e) =>
                           setFields((prev) =>
@@ -779,7 +811,7 @@ export function OrganizationReportsPage() {
                           setFields((prev) => prev.filter((_, i) => i !== idx))
                         }
                       >
-                        Remove
+                        {t("actions.remove")}
                       </Button>
                     </div>
                   ))}
@@ -800,21 +832,21 @@ export function OrganizationReportsPage() {
                       {
                         onSuccess: () => {
                           setFormName("")
-                          toast.success("Report form saved.")
+                          toast.success(t("toast.form_saved"))
                         },
                         onError: (err) => notifyApiError(err),
                       }
                     )
                   }
                 >
-                  Save Form Version
+                  {t("actions.save_form")}
                 </Button>
               </div>
             )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setFormsDefId("")}>
-              Close
+              {t("actions.close")}
             </Button>
           </DialogFooter>
         </DialogContent>

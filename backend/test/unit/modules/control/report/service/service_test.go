@@ -11,9 +11,11 @@ import (
 )
 
 type fakeCtrlReportRepo struct {
-	orgs []models.OrganizationOverviewRow
-	def  *models.ReportDefinition
-	runs []models.ReportRun
+	orgs   []models.OrganizationOverviewRow
+	emps   []models.PlatformEmployeeReportRow
+	fields []models.ReportFormField
+	def    *models.ReportDefinition
+	runs   []models.ReportRun
 }
 
 func (f *fakeCtrlReportRepo) ListDefinitions(_ context.Context, _ request.ListPlatformReportDefinitionsQuery) ([]models.ReportDefinition, int64, error) {
@@ -42,7 +44,7 @@ func (f *fakeCtrlReportRepo) ListFormsByDefinition(_ context.Context, _ string) 
 	return nil, nil
 }
 func (f *fakeCtrlReportRepo) ListFieldsByForm(_ context.Context, _ string) ([]models.ReportFormField, error) {
-	return nil, nil
+	return f.fields, nil
 }
 func (f *fakeCtrlReportRepo) FindFormByID(_ context.Context, _ string) (*models.ReportForm, *models.ReportDefinition, error) {
 	return nil, nil, nil
@@ -67,6 +69,9 @@ func (f *fakeCtrlReportRepo) FindRunByID(_ context.Context, _ string) (*models.R
 }
 func (f *fakeCtrlReportRepo) QueryOrganizationOverview(_ context.Context, _ request.OrganizationOverviewFilter) ([]models.OrganizationOverviewRow, error) {
 	return f.orgs, nil
+}
+func (f *fakeCtrlReportRepo) QueryPlatformEmployees(_ context.Context, _ request.OrganizationOverviewFilter) ([]models.PlatformEmployeeReportRow, error) {
+	return f.emps, nil
 }
 
 func TestPlatformOrganizationOverviewAggregation(t *testing.T) {
@@ -100,5 +105,25 @@ func TestPlatformOrganizationOverviewAggregation(t *testing.T) {
 	headers, rows := svc.ToCSVData(rep)
 	if len(headers) != 8 || len(rows) != 2 {
 		t.Fatalf("unexpected CSV dimensions: headers=%d rows=%d", len(headers), len(rows))
+	}
+}
+
+func TestPlatformEmployeeReportAndFormProjection(t *testing.T) {
+	repo := &fakeCtrlReportRepo{
+		emps: []models.PlatformEmployeeReportRow{
+			{EmployeeID: "e1", OrganizationCode: "ACME", OrganizationName: "Acme Corp", EmployeeCode: "EMP-001", EmployeeName: "Aung Kyaw", EmploymentStatus: "ACTIVE"},
+		},
+		fields: []models.ReportFormField{
+			{FieldName: "employeeCode", FieldLabel: "Code", DisplayOrder: 1},
+			{FieldName: "organizationCode", FieldLabel: "Tenant", DisplayOrder: 2},
+		},
+	}
+	svc := service.New(repo)
+	rep, err := svc.PlatformEmployees(context.Background(), "admin-1", request.OrganizationOverviewFilter{FormID: "form-1"}, false)
+	if err != nil {
+		t.Fatalf("unexpected platform employee report error: %+v", err)
+	}
+	if len(rep.Columns) != 2 || rep.Columns[0].Label != "Code" || rep.Columns[1].Key != "organizationCode" {
+		t.Fatalf("expected projected columns from form fields, got %+v", rep.Columns)
 	}
 }

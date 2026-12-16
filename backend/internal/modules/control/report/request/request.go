@@ -36,12 +36,14 @@ type UpdatePlatformReportFormRequest struct {
 }
 
 type OrganizationOverviewFilter struct {
-	From    string `form:"from" json:"from,omitempty"`
-	To      string `form:"to" json:"to,omitempty"`
-	Status  string `form:"status" json:"status,omitempty"`
-	Country string `form:"country" json:"country,omitempty"`
-	Q       string `form:"q" json:"q,omitempty"`
-	Format  string `form:"format" json:"format,omitempty"`
+	OrganizationID string `form:"organizationId" json:"organizationId,omitempty"`
+	From           string `form:"from" json:"from,omitempty"`
+	To             string `form:"to" json:"to,omitempty"`
+	Status         string `form:"status" json:"status,omitempty"`
+	Country        string `form:"country" json:"country,omitempty"`
+	FormID         string `form:"formId" json:"formId,omitempty"`
+	Q              string `form:"q" json:"q,omitempty"`
+	Format         string `form:"format" json:"format,omitempty"`
 }
 
 type ExecutePlatformReportRunRequest struct {

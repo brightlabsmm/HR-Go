@@ -10,6 +10,10 @@ export type OrgReportSource =
   | "leave"
   | "shifts"
   | "holidays"
+  | "branches"
+  | "departments"
+  | "exits"
+  | "kpis"
 
 export interface ReportFormField {
   id: string
@@ -91,16 +95,19 @@ export interface OrgReportFilter {
   positionId?: string
   employeeId?: string
   leaveTypeId?: string
+  formId?: string
   status?: string
   type?: string
   q?: string
 }
 
 export interface PlatformOverviewFilter {
+  organizationId?: string
   from?: string
   to?: string
   status?: string
   country?: string
+  formId?: string
   q?: string
 }
 
@@ -281,6 +288,32 @@ export async function downloadPlatformOrgOverview(
   triggerBlobDownload(
     response.data,
     `platform_org_overview.${format}`,
+    response.headers["content-disposition"] as string | undefined
+  )
+}
+
+export function fetchPlatformEmployees(filters?: PlatformOverviewFilter) {
+  return unwrap<GeneratedReport>(
+    apiClient.get(controlPath("/reports/employees"), {
+      params: compactParams((filters ?? {}) as Record<string, unknown>),
+    })
+  )
+}
+
+export async function downloadPlatformEmployees(
+  filters?: PlatformOverviewFilter,
+  format: ExportFormat = "csv"
+) {
+  const response = await apiClient.get<Blob>(
+    controlPath("/reports/employees"),
+    {
+      params: compactParams({ ...(filters ?? {}), format }),
+      responseType: "blob",
+    }
+  )
+  triggerBlobDownload(
+    response.data,
+    `platform_employees.${format}`,
     response.headers["content-disposition"] as string | undefined
   )
 }
