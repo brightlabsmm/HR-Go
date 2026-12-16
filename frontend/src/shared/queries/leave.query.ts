@@ -14,7 +14,9 @@ import {
   listLeaveRequests,
   listLeaveRules,
   listLeaveTypes,
+  listLeaveTypesPage,
   reviewLeaveRequest,
+  seedDefaultLeaveTypes,
   updateLeaveRule,
   updateLeaveType,
 } from "@/shared/services/leave.service"
@@ -22,6 +24,8 @@ import { useAuthStore } from "@/shared/stores/auth.store"
 
 export const leaveKeys = {
   types: ["leave-types"] as const,
+  typesPage: (params?: Record<string, unknown>) =>
+    ["leave-types-page", params ?? {}] as const,
   rules: ["leave-rules"] as const,
   balances: (params?: Record<string, unknown>) =>
     ["leave-balances", params ?? {}] as const,
@@ -38,6 +42,22 @@ export function useLeaveTypesQuery() {
     queryKey: leaveKeys.types,
     queryFn: () => listLeaveTypes(),
     enabled: Boolean(accessToken),
+  })
+}
+
+export function useLeaveTypesPageQuery(params?: {
+  page?: number
+  pageSize?: number
+  status?: string
+  isPaid?: boolean
+  q?: string
+}) {
+  const accessToken = useAuthStore((s) => s.accessToken)
+  return useQuery({
+    queryKey: leaveKeys.typesPage(params),
+    queryFn: () => listLeaveTypesPage(params),
+    enabled: Boolean(accessToken),
+    placeholderData: keepPreviousData,
   })
 }
 
@@ -120,6 +140,19 @@ export function useCreateLeaveTypeMutation() {
     mutationFn: createLeaveType,
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: leaveKeys.types })
+      void qc.invalidateQueries({ queryKey: ["leave-types-page"] })
+      void qc.invalidateQueries({ queryKey: leaveKeys.rules })
+    },
+  })
+}
+
+export function useSeedDefaultLeaveTypesMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: seedDefaultLeaveTypes,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: leaveKeys.types })
+      void qc.invalidateQueries({ queryKey: ["leave-types-page"] })
       void qc.invalidateQueries({ queryKey: leaveKeys.rules })
     },
   })
@@ -137,6 +170,7 @@ export function useUpdateLeaveTypeMutation() {
     }) => updateLeaveType(id, input),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: leaveKeys.types })
+      void qc.invalidateQueries({ queryKey: ["leave-types-page"] })
       void qc.invalidateQueries({ queryKey: leaveKeys.rules })
     },
   })
@@ -148,6 +182,7 @@ export function useDeleteLeaveTypeMutation() {
     mutationFn: deleteLeaveType,
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: leaveKeys.types })
+      void qc.invalidateQueries({ queryKey: ["leave-types-page"] })
       void qc.invalidateQueries({ queryKey: leaveKeys.rules })
     },
   })
@@ -166,6 +201,7 @@ export function useUpdateLeaveRuleMutation() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: leaveKeys.rules })
       void qc.invalidateQueries({ queryKey: leaveKeys.types })
+      void qc.invalidateQueries({ queryKey: ["leave-types-page"] })
     },
   })
 }

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { ClockIcon, FileEditIcon, PlusIcon } from "lucide-react"
+import { ClockIcon, FileEditIcon, PlusIcon, RefreshCwIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { useSearchParams } from "react-router"
 
@@ -15,19 +15,25 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { PAGE_PARAM, PAGE_SIZE_PARAM } from "@/constants/pagination"
 import { AttendanceCorrectionsTable } from "@/features/attendance/components/attendance-corrections-table"
+import { AttendanceLocksSection } from "@/features/attendance/components/attendance-locks-section"
+import { AttendancePunchesTable } from "@/features/attendance/components/attendance-punches-table"
 import { AttendanceRecordsTable } from "@/features/attendance/components/attendance-records-table"
 import { AttendanceSummarySection } from "@/features/attendance/components/attendance-summary-section"
 import { ManualAttendanceDialog } from "@/features/attendance/components/manual-attendance-dialog"
 import { QuickPunchDialog } from "@/features/attendance/components/quick-punch-dialog"
+import { RecalculateAttendanceDialog } from "@/features/attendance/components/recalculate-attendance-dialog"
 import { ReviewCorrectionDialog } from "@/features/attendance/components/review-correction-dialog"
 import { SubmitCorrectionDialog } from "@/features/attendance/components/submit-correction-dialog"
 import { useListTableParams } from "@/shared/hooks/use-list-table-params"
 import { usePermissions } from "@/shared/hooks/use-permissions"
 import {
   useAttendanceCorrectionsQuery,
+  useAttendanceLocksQuery,
+  useAttendancePunchesQuery,
   useAttendanceRecordsQuery,
   useAttendanceSummaryQuery,
 } from "@/shared/queries/attendance.query"
+import { useBranchesQuery } from "@/shared/queries/branch.query"
 import { useEmployeesQuery } from "@/shared/queries/employee.query"
 import { useShiftsQuery } from "@/shared/queries/shift.query"
 import { formatLocalDateInput } from "@/util/format-date"
@@ -49,7 +55,9 @@ export function AttendanceListPage() {
   const { t } = useTranslation("attendance")
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const [activeTab, setActiveTab] = useState<"records" | "corrections">("records")
+  const [activeTab, setActiveTab] = useState<
+    "records" | "punches" | "corrections" | "locks"
+  >("records")
 
   const today = new Date()
   const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`
@@ -82,8 +90,10 @@ export function AttendanceListPage() {
   // Permissions
   const { can } = usePermissions()
   const canCreate = can("org.attendance.create")
+  const canUpdate = can("org.attendance.update")
   const canApprove = can("org.attendance.approve")
   const canCorrect = can("org.attendance.correct")
+  const canLock = can("org.attendance.lock")
 
   // Queries
   const recordsQuery = useAttendanceRecordsQuery({
@@ -107,6 +117,20 @@ export function AttendanceListPage() {
     ...listFilterParams,
   })
 
+  const punchesQuery = useAttendancePunchesQuery({
+    page,
+    pageSize: limit,
+    date,
+    from: date ? undefined : firstDayOfMonth,
+    to: date ? undefined : lastDayOfMonth,
+  })
+
+  const locksQuery = useAttendanceLocksQuery({
+    page,
+    pageSize: limit,
+    status: activeTab === "locks" ? status : undefined,
+  })
+
   const summaryQuery = useAttendanceSummaryQuery({
     from: firstDayOfMonth,
     to: lastDayOfMonth,
@@ -114,12 +138,23 @@ export function AttendanceListPage() {
 
   const employeesQuery = useEmployeesQuery({ limit: 100 })
   const shiftsQuery = useShiftsQuery({ limit: 100 })
+  const branchesQuery = useBranchesQuery({ limit: 100 })
 
   // Dialogs state
   const [showPunchDialog, setShowPunchDialog] = useState(false)
   const [showManualDialog, setShowManualDialog] = useState(false)
+  const [showRecalcDialog, setShowRecalcDialog] = useState(false)
   const [showCorrectionDialog, setShowCorrectionDialog] = useState(false)
   const [reviewTarget, setReviewTarget] = useState<AttendanceCorrection | null>(null)
+
+  const branchItems = useMemo(
+    () =>
+      (branchesQuery.data?.items ?? []).map((b) => ({
+        value: b.id,
+        label: b.branchName,
+      })),
+    [branchesQuery.data?.items]
+  )
 
   const employeeItems = useMemo(
     () =>
@@ -171,7 +206,9 @@ export function AttendanceListPage() {
     setSearchParams(next)
   }
 
-  function handleTabChange(nextTab: "records" | "corrections") {
+  function handleTabChange(
+    nextTab: "records" | "punches" | "corrections" | "locks"
+  ) {
     if (nextTab === activeTab) return
     setActiveTab(nextTab)
     clearFiltersAndSort()
@@ -220,6 +257,17 @@ export function AttendanceListPage() {
             {t("manual_entry")}
           </Button>
         </>
+      )}
+
+      {canUpdate && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setShowRecalcDialog(true)}
+        >
+          <RefreshCwIcon className="size-4" />
+          {t("recalculate")}
+        </Button>
       )}
 
       {canCorrect && (
@@ -277,37 +325,45 @@ export function AttendanceListPage() {
             <FilterSelect
               items={[
                 { value: "records", label: t("tab_records") },
+                { value: "punches", label: t("tab_punches") },
                 { value: "corrections", label: t("tab_corrections") },
+                { value: "locks", label: t("tab_locks") },
               ]}
               value={activeTab}
               label={t("tab_records")}
               onValueChange={(val) =>
-                handleTabChange(val as "records" | "corrections")
+                handleTabChange(
+                  val as "records" | "punches" | "corrections" | "locks"
+                )
               }
               className="sm:w-56"
             />
-            <div className="flex items-center gap-2">
-              <Label
-                htmlFor="date-filter"
-                className="text-small-2 text-muted-foreground"
-              >
-                {t("date_label")}
-              </Label>
-              <Input
-                id="date-filter"
-                type="date"
-                value={date ?? ""}
-                onChange={(e) => patch("date", e.target.value || null)}
-                className="h-11 w-40"
+            {activeTab !== "locks" && (
+              <div className="flex items-center gap-2">
+                <Label
+                  htmlFor="date-filter"
+                  className="text-small-2 text-muted-foreground"
+                >
+                  {t("date_label")}
+                </Label>
+                <Input
+                  id="date-filter"
+                  type="date"
+                  value={date ?? ""}
+                  onChange={(e) => patch("date", e.target.value || null)}
+                  className="h-11 w-40"
+                />
+              </div>
+            )}
+            {(activeTab === "records" || activeTab === "corrections") && (
+              <FilterSelect
+                items={activeTab === "records" ? statusItems : correctionStatusItems}
+                value={status ?? "all"}
+                label={t("all_status")}
+                onValueChange={(val) => patch("status", val)}
+                className="w-40"
               />
-            </div>
-            <FilterSelect
-              items={activeTab === "records" ? statusItems : correctionStatusItems}
-              value={status ?? "all"}
-              label={t("all_status")}
-              onValueChange={(val) => patch("status", val)}
-              className="w-40"
-            />
+            )}
           </FilterBar>
         }
         footer={
@@ -315,6 +371,16 @@ export function AttendanceListPage() {
             <Pagination
               meta={recordsQuery.data?.meta}
               isDisabled={recordsQuery.isPending}
+            />
+          ) : activeTab === "punches" ? (
+            <Pagination
+              meta={punchesQuery.data?.meta}
+              isDisabled={punchesQuery.isPending}
+            />
+          ) : activeTab === "locks" ? (
+            <Pagination
+              meta={locksQuery.data?.meta}
+              isDisabled={locksQuery.isPending}
             />
           ) : (
             <Pagination
@@ -334,6 +400,18 @@ export function AttendanceListPage() {
             onSortingChange={setSorting}
             columnFilters={filters}
             onColumnDialogApply={applyColumnDialog}
+          />
+        ) : activeTab === "punches" ? (
+          <AttendancePunchesTable
+            data={punchesQuery.data?.items ?? []}
+            isPending={punchesQuery.isPending}
+          />
+        ) : activeTab === "locks" ? (
+          <AttendanceLocksSection
+            data={locksQuery.data?.items ?? []}
+            isPending={locksQuery.isPending}
+            canManageLocks={canLock}
+            branchItems={branchItems}
           />
         ) : (
           <AttendanceCorrectionsTable
@@ -379,6 +457,14 @@ export function AttendanceListPage() {
       <ReviewCorrectionDialog
         target={reviewTarget}
         onClose={() => setReviewTarget(null)}
+      />
+
+      <RecalculateAttendanceDialog
+        open={showRecalcDialog}
+        onOpenChange={setShowRecalcDialog}
+        defaultFrom={firstDayOfMonth}
+        defaultTo={lastDayOfMonth}
+        employeeItems={employeeItems}
       />
     </MotionStack>
   )

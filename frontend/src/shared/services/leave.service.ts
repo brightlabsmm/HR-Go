@@ -102,6 +102,20 @@ export interface LeaveRequestItem {
   updatedAt?: string
 }
 
+export async function listLeaveTypesPage(params?: {
+  page?: number
+  pageSize?: number
+  status?: string
+  isPaid?: boolean
+  q?: string
+}) {
+  return unwrapPage<LeaveType>(
+    apiClient.get(workspacePath("/leave/types"), {
+      params: compactParams({ pageSize: 20, ...(params ?? {}) }),
+    })
+  )
+}
+
 export async function listLeaveTypes(params?: {
   page?: number
   pageSize?: number
@@ -116,6 +130,12 @@ export async function listLeaveTypes(params?: {
   return res.items
 }
 
+export function seedDefaultLeaveTypes() {
+  return unwrap<{ createdCount: number }>(
+    apiClient.post(workspacePath("/leave/types/seed-defaults"), {})
+  )
+}
+
 export function createLeaveType(input: {
   code: string
   name: string
@@ -128,6 +148,7 @@ export function createLeaveType(input: {
   allowHalfDay?: boolean
   carryOverLimit?: number
   approvalWorkflowId?: string | null
+  ruleName?: string | null
   accrualType?: string
 }) {
   return unwrap<LeaveType>(apiClient.post(workspacePath("/leave/types"), input))

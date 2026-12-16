@@ -12,6 +12,7 @@ import (
 	"hrgo/backend/internal/modules/workspace/leave/models"
 	"hrgo/backend/internal/modules/workspace/leave/request"
 	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/leavedefaults"
 	"hrgo/backend/internal/shared/sorting"
 	"hrgo/backend/internal/shared/workflowcheck"
 )
@@ -27,6 +28,7 @@ type Repository interface {
 	FindLeaveRuleByType(ctx context.Context, leaveTypeID string) (*models.LeaveRule, error)
 	ListLeaveRules(ctx context.Context, orgID string, q request.ListLeaveRulesQuery) ([]models.LeaveRule, int64, error)
 	CreateLeaveTypeWithRule(ctx context.Context, lt *models.LeaveType, rule *models.LeaveRule) error
+	SeedDefaultLeaveTypes(ctx context.Context, orgID string) (int, error)
 	UpdateLeaveType(ctx context.Context, lt *models.LeaveType) error
 	SoftDeleteLeaveType(ctx context.Context, orgID, id string) error
 	UpsertLeaveRule(ctx context.Context, rule *models.LeaveRule) error
@@ -230,6 +232,19 @@ func (r *repo) CreateLeaveTypeWithRule(ctx context.Context, lt *models.LeaveType
 
 func (r *repo) UpdateLeaveType(ctx context.Context, lt *models.LeaveType) error {
 	return r.db.WithContext(ctx).Save(lt).Error
+}
+
+func (r *repo) SeedDefaultLeaveTypes(ctx context.Context, orgID string) (int, error) {
+	var created int
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		n, seedErr := leavedefaults.SeedStarterLeaveTypesTx(tx, orgID)
+		if seedErr != nil {
+			return seedErr
+		}
+		created = n
+		return nil
+	})
+	return created, err
 }
 
 func (r *repo) SoftDeleteLeaveType(ctx context.Context, orgID, id string) error {

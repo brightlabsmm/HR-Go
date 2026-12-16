@@ -62,6 +62,7 @@
     "rejection_placeholder": "请输入驳回理由...",
     "approval_placeholder": "可选审批备注...",
     "rejection_reason": "驳回理由",
+    "workflow_step": "步骤 {{current}}/{{total}}",
     "empty_title": "暂无补卡申请",
     "empty_description": "待审核的打卡调整请求将显示在这里。",
     "columns": {
@@ -175,5 +176,38 @@
       "title": "暂无 CSV 导入批次",
       "description": "请下载 CSV 模板填写考勤数据并在此处上传导入。"
     }
+  },
+  "tab_punches": "原始打卡记录",
+  "tab_locks": "考勤周期锁定",
+  "recalculate": "重新计算",
+  "punches": {
+    "type": "打卡类型",
+    "time": "打卡时间",
+    "empty_title": "暂无打卡记录",
+    "empty_description": "来自网页、移动端和导入的原始打卡事件将显示在这里。"
+  },
+  "locks": {
+    "create": "锁定周期",
+    "create_description": "锁定日期范围以禁止打卡、修改、导入和补卡审批。",
+    "date_range": "锁定日期范围",
+    "scope": "适用范围",
+    "all_branches": "全部分支（组织级）",
+    "status_locked": "已锁定",
+    "status_released": "已解锁",
+    "locked_badge": "已锁定",
+    "locked_by": "锁定人",
+    "release": "解锁",
+    "confirm": "确认锁定",
+    "reason_placeholder": "可选原因（如月度算薪封账）...",
+    "create_success": "考勤周期已锁定。",
+    "release_success": "考勤锁定已解除。",
+    "empty_title": "暂无考勤锁定",
+    "empty_description": "在薪资结算期间创建周期锁定以冻结考勤数据。"
+  },
+  "recalculate_dialog": {
+    "title": "重新计算考勤",
+    "description": "根据原始打卡、班次、节假日和已批准请假重新计算每日考勤汇总（已锁定日期将跳过）。",
+    "all_employees": "所有员工",
+    "success": "已重新计算 {{count}} 天（跳过 {{skipped}} 个锁定日）。"
   }
 }

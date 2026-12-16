@@ -31,6 +31,9 @@ func (f *fakeImportRepo) FindEmployeeIDByCode(_ context.Context, _, code string)
 	}
 	return "", gorm.ErrRecordNotFound
 }
+func (f *fakeImportRepo) IsDateLocked(_ context.Context, _ string, _ string, _ time.Time) (bool, error) {
+	return false, nil
+}
 func (f *fakeImportRepo) UpsertAttendanceRecord(_ context.Context, rec *repository.ImportRecordUpsert) error {
 	f.upserted = append(f.upserted, *rec)
 	return nil

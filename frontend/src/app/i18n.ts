@@ -19,6 +19,7 @@ import enEmployees from "@/locales/en/employees.json"
 import enShifts from "@/locales/en/shifts.json"
 import enHolidays from "@/locales/en/holidays.json"
 import enAttendance from "@/locales/en/attendance.json"
+import enLeave from "@/locales/en/leave.json"
 import enWorkflows from "@/locales/en/workflows.json"
 import myAccount from "@/locales/my/account.json"
 import myAttendance from "@/locales/my/attendance.json"
@@ -29,6 +30,7 @@ import myDepartments from "@/locales/my/departments.json"
 import myEmployees from "@/locales/my/employees.json"
 import myHolidays from "@/locales/my/holidays.json"
 import myHome from "@/locales/my/home.json"
+import myLeave from "@/locales/my/leave.json"
 import myOrganizations from "@/locales/my/organizations.json"
 import myOrganizationSettings from "@/locales/my/organization-settings.json"
 import myPositions from "@/locales/my/positions.json"
@@ -45,6 +47,7 @@ import thDepartments from "@/locales/th/departments.json"
 import thEmployees from "@/locales/th/employees.json"
 import thHolidays from "@/locales/th/holidays.json"
 import thHome from "@/locales/th/home.json"
+import thLeave from "@/locales/th/leave.json"
 import thOrganizations from "@/locales/th/organizations.json"
 import thOrganizationSettings from "@/locales/th/organization-settings.json"
 import thPositions from "@/locales/th/positions.json"
@@ -61,6 +64,7 @@ import zhDepartments from "@/locales/zh/departments.json"
 import zhEmployees from "@/locales/zh/employees.json"
 import zhHolidays from "@/locales/zh/holidays.json"
 import zhHome from "@/locales/zh/home.json"
+import zhLeave from "@/locales/zh/leave.json"
 import zhOrganizations from "@/locales/zh/organizations.json"
 import zhOrganizationSettings from "@/locales/zh/organization-settings.json"
 import zhPositions from "@/locales/zh/positions.json"
@@ -86,6 +90,7 @@ const resources = {
     shifts: enShifts,
     holidays: enHolidays,
     attendance: enAttendance,
+    leave: enLeave,
     workflows: enWorkflows,
   },
   th: {
@@ -104,6 +109,7 @@ const resources = {
     shifts: thShifts,
     holidays: thHolidays,
     attendance: thAttendance,
+    leave: thLeave,
     workflows: thWorkflows,
   },
   zh: {
@@ -122,6 +128,7 @@ const resources = {
     shifts: zhShifts,
     holidays: zhHolidays,
     attendance: zhAttendance,
+    leave: zhLeave,
     workflows: zhWorkflows,
   },
   my: {
@@ -140,6 +147,7 @@ const resources = {
     shifts: myShifts,
     holidays: myHolidays,
     attendance: myAttendance,
+    leave: myLeave,
     workflows: myWorkflows,
   },
 }
@@ -170,6 +178,7 @@ void i18n.use(initReactI18next).init({
     "shifts",
     "holidays",
     "attendance",
+    "leave",
     "workflows",
   ],
   defaultNS: "common",

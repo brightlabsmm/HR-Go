@@ -149,12 +149,21 @@ export function AttendanceCorrectionsTable({
           options: statusOptions,
         },
       },
-      cell: ({ getValue }) => {
-        const val = getValue()
+      cell: ({ row }) => {
+        const val = row.original.requestStatus
+        const total = row.original.totalSteps ?? 1
+        const current = row.original.currentStepOrder ?? 1
         return (
-          <ToneBadge tone={correctionStatusTone(val)} dot>
-            {t(`correction_status.${val}`, { defaultValue: val })}
-          </ToneBadge>
+          <div className="flex items-center gap-1.5">
+            <ToneBadge tone={correctionStatusTone(val)} dot>
+              {t(`correction_status.${val}`, { defaultValue: val })}
+            </ToneBadge>
+            {total > 1 && val === "PENDING" && (
+              <span className="rounded bg-subtle px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                {t("corrections.workflow_step", { current, total })}
+              </span>
+            )}
+          </div>
         )
       },
     }),
