@@ -16,6 +16,7 @@ import {
   MobileOvertimeCategory,
   overtimeApi,
 } from '../services/api/overtimeApi';
+import { useLocale } from '../context/LocaleContext';
 
 function todayYMD(): string {
   const d = new Date();
@@ -33,6 +34,8 @@ function calcDurationMinutes(start: string, end: string): number {
 
 export default function NewOvertimeScreen() {
   const router = useRouter();
+  const { messages } = useLocale();
+  const t = messages.overtime;
 
   const [categories, setCategories] = useState<MobileOvertimeCategory[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
@@ -53,7 +56,7 @@ export default function NewOvertimeScreen() {
           setSelectedCategoryId(list[0].id);
         }
       } catch (err: any) {
-        Alert.alert('Load Failed', err?.message || 'Unable to load overtime categories.');
+        Alert.alert(t.loadFailed, err?.message || t.loadCategoriesError);
       } finally {
         setLoading(false);
       }
@@ -68,15 +71,15 @@ export default function NewOvertimeScreen() {
 
   const handleSubmit = async () => {
     if (!selectedCategoryId) {
-      Alert.alert('Category Required', 'Please select an overtime category.');
+      Alert.alert(t.categoryRequiredTitle, t.categoryRequiredBody);
       return;
     }
     if (durationMins <= 0) {
-      Alert.alert('Invalid Times', 'Enter start and end times in HH:MM format.');
+      Alert.alert(t.invalidTimesTitle, t.invalidTimesBody);
       return;
     }
     if (!reason.trim()) {
-      Alert.alert('Reason Required', 'Please describe the overtime work performed.');
+      Alert.alert(t.reasonRequiredTitle, t.reasonRequiredBody);
       return;
     }
 
@@ -91,7 +94,7 @@ export default function NewOvertimeScreen() {
       });
       setSent(true);
     } catch (err: any) {
-      Alert.alert('Submission Failed', err?.message || 'Unable to submit overtime request.');
+      Alert.alert(t.submissionFailedTitle, err?.message || t.submissionFailedBody);
     } finally {
       setSubmitting(false);
     }
@@ -108,7 +111,7 @@ export default function NewOvertimeScreen() {
         >
           <Ionicons name="chevron-back" size={22} color={colors.primary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>New overtime request</Text>
+        <Text style={styles.headerTitle}>{t.newTitle}</Text>
       </View>
 
       {!sent ? (
@@ -119,11 +122,11 @@ export default function NewOvertimeScreen() {
         >
           {/* Overtime Category Radio Cards */}
           <View style={styles.section}>
-            <Text style={styles.sectionLabel}>Overtime category</Text>
+            <Text style={styles.sectionLabel}>{t.categoryLabel}</Text>
             {loading ? (
               <ActivityIndicator color={colors.primary} />
             ) : categories.length === 0 ? (
-              <Text style={styles.categoryHint}>No overtime categories configured.</Text>
+              <Text style={styles.categoryHint}>{t.noCategories}</Text>
             ) : (
               <View style={styles.categoryList}>
                 {categories.map((c) => {
@@ -150,7 +153,7 @@ export default function NewOvertimeScreen() {
                         <View style={styles.categoryInfo}>
                           <Text style={styles.categoryTitle}>{c.name}</Text>
                           <Text style={styles.categoryHint}>
-                            {c.description || `${c.rateMultiplier}x rate`}
+                            {c.description || `${c.rateMultiplier}${t.rateSuffix}`}
                           </Text>
                         </View>
                       </View>
@@ -163,7 +166,7 @@ export default function NewOvertimeScreen() {
 
           {/* Date Input */}
           <View style={styles.fieldGroup}>
-            <Text style={styles.fieldLabel}>Date</Text>
+            <Text style={styles.fieldLabel}>{t.dateLabel}</Text>
             <TextInput
               style={styles.input}
               value={date}
@@ -176,7 +179,7 @@ export default function NewOvertimeScreen() {
           {/* Start and End Times */}
           <View style={styles.rowInputs}>
             <View style={[styles.fieldGroup, { flex: 1 }]}>
-              <Text style={styles.fieldLabel}>Start time</Text>
+              <Text style={styles.fieldLabel}>{t.startTimeLabel}</Text>
               <TextInput
                 style={styles.input}
                 value={startTime}
@@ -187,7 +190,7 @@ export default function NewOvertimeScreen() {
             </View>
 
             <View style={[styles.fieldGroup, { flex: 1 }]}>
-              <Text style={styles.fieldLabel}>End time</Text>
+              <Text style={styles.fieldLabel}>{t.endTimeLabel}</Text>
               <TextInput
                 style={styles.input}
                 value={endTime}
@@ -201,21 +204,21 @@ export default function NewOvertimeScreen() {
           {/* Calculated Duration Strip */}
           <View style={styles.durationStrip}>
             <Ionicons name="time-outline" size={18} color={colors.primary} />
-            <Text style={styles.durationLabel}>Calculated duration:</Text>
+            <Text style={styles.durationLabel}>{t.calculatedDuration}</Text>
             <Text style={styles.durationValue}>{durationLabel}</Text>
           </View>
 
           {/* Reason Field */}
           <View style={styles.fieldGroup}>
             <View style={styles.labelRow}>
-              <Text style={styles.fieldLabel}>Reason</Text>
+              <Text style={styles.fieldLabel}>{t.reasonLabel}</Text>
               <Text style={styles.requiredAsterisk}>*</Text>
             </View>
             <TextInput
               style={styles.textArea}
               value={reason}
               onChangeText={setReason}
-              placeholder="Describe the work being performed"
+              placeholder={t.reasonPlaceholder}
               placeholderTextColor={colors.textMuted}
               multiline
               numberOfLines={3}
@@ -233,7 +236,7 @@ export default function NewOvertimeScreen() {
             {submitting ? (
               <ActivityIndicator color="#ffffff" />
             ) : (
-              <Text style={styles.submitButtonText}>Submit overtime request</Text>
+              <Text style={styles.submitButtonText}>{t.submitButton}</Text>
             )}
           </TouchableOpacity>
         </ScrollView>
@@ -243,9 +246,9 @@ export default function NewOvertimeScreen() {
           <View style={styles.successIconCircle}>
             <Ionicons name="checkmark" size={44} color="#12805C" />
           </View>
-          <Text style={styles.successTitle}>Overtime request sent</Text>
+          <Text style={styles.successTitle}>{t.sentTitle}</Text>
           <Text style={styles.successSubtitle}>
-            {durationLabel} for {date} has been submitted for manager approval.
+            {durationLabel} · {date}
           </Text>
 
           <TouchableOpacity
@@ -253,7 +256,7 @@ export default function NewOvertimeScreen() {
             activeOpacity={0.8}
             onPress={() => router.replace('/overtime')}
           >
-            <Text style={styles.viewRequestsButtonText}>View overtime requests</Text>
+            <Text style={styles.viewRequestsButtonText}>{t.viewOvertimeRequests}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -261,7 +264,7 @@ export default function NewOvertimeScreen() {
             activeOpacity={0.7}
             onPress={() => router.replace('/(tabs)')}
           >
-            <Text style={styles.backHomeText}>Back to home</Text>
+            <Text style={styles.backHomeText}>{t.backToHome}</Text>
           </TouchableOpacity>
         </View>
       )}

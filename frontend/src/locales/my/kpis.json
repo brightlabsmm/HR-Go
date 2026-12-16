@@ -1,0 +1,65 @@
+{
+  "title": "KPI အကဲဖြတ်ချက်များ",
+  "description": "ဝန်ထမ်းများ၏ KPI အမှတ်နှင့် အကဲဖြတ်မှတ်တမ်းများကို စီမံခန့်ခွဲရန်",
+  "actions": {
+    "record": "KPI မှတ်တမ်းတင်ရန်",
+    "save_changes": "သိမ်းရန်"
+  },
+  "filters": {
+    "search_placeholder": "KPI အမည် သို့မဟုတ် ဝန်ထမ်း ရှာရန်...",
+    "all_employees": "ဝန်ထမ်း အားလုံး"
+  },
+  "columns": {
+    "employee": "ဝန်ထမ်း",
+    "employee_code": "ဝန်ထမ်း Code",
+    "metric": "KPI အမည်",
+    "score": "အမှတ်",
+    "evaluation_date": "အကဲဖြတ်သည့်ရက်",
+    "evaluator": "အကဲဖြတ်သူ",
+    "notes": "မှတ်ချက်",
+    "actions": "လုပ်ဆောင်ချက်များ",
+    "created_at": "ဖန်တီးသည့်ရက်",
+    "updated_at": "ပြင်ဆင်သည့်ရက်"
+  },
+  "empty": {
+    "title": "KPI မှတ်တမ်း မရှိသေးပါ",
+    "description": "ဝန်ထမ်းများ၏ စွမ်းဆောင်ရည် KPI မှတ်တမ်းများ ထည့်သွင်းပါ။"
+  },
+  "form": {
+    "edit_title": "KPI အကဲဖြတ်ချက် ပြင်ဆင်ရန်",
+    "create_title": "KPI အကဲဖြတ်ချက် မှတ်တမ်းတင်ရန်",
+    "edit_subtitle": "ဝန်ထမ်း၏ KPI အချက်အလက်များကို ပြင်ဆင်ပါ။",
+    "create_subtitle": "ဝန်ထမ်းအတွက် KPI အမှတ်၊ ရက်စွဲနှင့် မှတ်ချက် ထည့်ပါ။",
+    "section_legend": "KPI အကဲဖြတ်ချက် အချက်အလက်",
+    "section_description": "ဝန်ထမ်းရွေးချယ်ပြီး KPI အမည်၊ အမှတ်နှင့် ရက်စွဲ ထည့်ပါ။",
+    "select_employee": "ဝန်ထမ်း ရွေးရန်",
+    "metric_label": "KPI အမည်",
+    "metric_placeholder": "Q4 Delivery Quality",
+    "notes_placeholder": "အကဲဖြတ် မှတ်ချက်...",
+    "not_found": "KPI မှတ်တမ်း မတွေ့ပါ။"
+  },
+  "detail": {
+    "fallback_title": "KPI အကဲဖြတ်ချက်",
+    "section_title": "အကဲဖြတ်ချက် အသေးစိတ်",
+    "score_badge": "အမှတ်: {{score}}"
+  },
+  "validation": {
+    "employee_required": "ဝန်ထမ်း ရွေးချယ်ရန် လိုအပ်ပါသည်။",
+    "metric_required": "KPI အမည် ထည့်ရန် လိုအပ်ပါသည်။",
+    "metric_max": "KPI အမည်သည် စာလုံး ၂၀၀ ထက် မကျော်ရပါ။",
+    "score_required": "အမှတ် ထည့်ရန် လိုအပ်ပါသည်။",
+    "score_range": "အမှတ်သည် 0 မှ 1000 အတွင်း ဖြစ်ရပါမည်။",
+    "date_required": "အကဲဖြတ်သည့်ရက် ထည့်ရန် လိုအပ်ပါသည်။",
+    "notes_max": "မှတ်ချက်သည် စာလုံး ၂၀၀၀ ထက် မကျော်ရပါ။"
+  },
+  "delete_dialog": {
+    "title": "KPI မှတ်တမ်း ဖျက်မည်လား။",
+    "description": "ဤ KPI အကဲဖြတ် မှတ်တမ်းကို အပြီးအပိုင် ဖျက်ပါမည်။",
+    "description_item": "{{employee}} အတွက် \"{{name}}\" ကို အပြီးအပိုင် ဖျက်ပါမည်။"
+  },
+  "toast": {
+    "created": "KPI မှတ်တမ်းတင်ပြီးပါပြီ။",
+    "updated": "KPI ပြင်ဆင်ပြီးပါပြီ။",
+    "deleted": "KPI မှတ်တမ်း ဖျက်ပြီးပါပြီ။"
+  }
+}

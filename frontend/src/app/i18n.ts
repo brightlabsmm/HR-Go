@@ -21,6 +21,10 @@ import enHolidays from "@/locales/en/holidays.json"
 import enAttendance from "@/locales/en/attendance.json"
 import enLeave from "@/locales/en/leave.json"
 import enWorkflows from "@/locales/en/workflows.json"
+import enKpis from "@/locales/en/kpis.json"
+import enOvertime from "@/locales/en/overtime.json"
+import enPlatformSettings from "@/locales/en/platform-settings.json"
+import enReports from "@/locales/en/reports.json"
 import myAccount from "@/locales/my/account.json"
 import myAttendance from "@/locales/my/attendance.json"
 import myAuth from "@/locales/my/auth.json"
@@ -38,6 +42,10 @@ import myRoles from "@/locales/my/roles.json"
 import myShifts from "@/locales/my/shifts.json"
 import myUsers from "@/locales/my/users.json"
 import myWorkflows from "@/locales/my/workflows.json"
+import myKpis from "@/locales/my/kpis.json"
+import myOvertime from "@/locales/my/overtime.json"
+import myPlatformSettings from "@/locales/my/platform-settings.json"
+import myReports from "@/locales/my/reports.json"
 import thAccount from "@/locales/th/account.json"
 import thAttendance from "@/locales/th/attendance.json"
 import thAuth from "@/locales/th/auth.json"
@@ -55,6 +63,10 @@ import thRoles from "@/locales/th/roles.json"
 import thShifts from "@/locales/th/shifts.json"
 import thUsers from "@/locales/th/users.json"
 import thWorkflows from "@/locales/th/workflows.json"
+import thKpis from "@/locales/th/kpis.json"
+import thOvertime from "@/locales/th/overtime.json"
+import thPlatformSettings from "@/locales/th/platform-settings.json"
+import thReports from "@/locales/th/reports.json"
 import zhAccount from "@/locales/zh/account.json"
 import zhAttendance from "@/locales/zh/attendance.json"
 import zhAuth from "@/locales/zh/auth.json"
@@ -72,6 +84,10 @@ import zhRoles from "@/locales/zh/roles.json"
 import zhShifts from "@/locales/zh/shifts.json"
 import zhUsers from "@/locales/zh/users.json"
 import zhWorkflows from "@/locales/zh/workflows.json"
+import zhKpis from "@/locales/zh/kpis.json"
+import zhOvertime from "@/locales/zh/overtime.json"
+import zhPlatformSettings from "@/locales/zh/platform-settings.json"
+import zhReports from "@/locales/zh/reports.json"
 
 const resources = {
   en: {
@@ -91,7 +107,11 @@ const resources = {
     holidays: enHolidays,
     attendance: enAttendance,
     leave: enLeave,
+    overtime: enOvertime,
     workflows: enWorkflows,
+    kpis: enKpis,
+    platform_settings: enPlatformSettings,
+    reports: enReports,
   },
   th: {
     common: thCommon,
@@ -110,7 +130,11 @@ const resources = {
     holidays: thHolidays,
     attendance: thAttendance,
     leave: thLeave,
+    overtime: thOvertime,
     workflows: thWorkflows,
+    kpis: thKpis,
+    platform_settings: thPlatformSettings,
+    reports: thReports,
   },
   zh: {
     common: zhCommon,
@@ -129,7 +153,11 @@ const resources = {
     holidays: zhHolidays,
     attendance: zhAttendance,
     leave: zhLeave,
+    overtime: zhOvertime,
     workflows: zhWorkflows,
+    kpis: zhKpis,
+    platform_settings: zhPlatformSettings,
+    reports: zhReports,
   },
   my: {
     common: myCommon,
@@ -148,7 +176,11 @@ const resources = {
     holidays: myHolidays,
     attendance: myAttendance,
     leave: myLeave,
+    overtime: myOvertime,
     workflows: myWorkflows,
+    kpis: myKpis,
+    platform_settings: myPlatformSettings,
+    reports: myReports,
   },
 }
 
@@ -179,7 +211,11 @@ void i18n.use(initReactI18next).init({
     "holidays",
     "attendance",
     "leave",
+    "overtime",
     "workflows",
+    "kpis",
+    "platform_settings",
+    "reports",
   ],
   defaultNS: "common",
   interpolation: {

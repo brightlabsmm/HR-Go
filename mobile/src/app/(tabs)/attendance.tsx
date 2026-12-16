@@ -14,6 +14,7 @@ import { colors } from '../../constants/theme';
 import { Badge, StatusType } from '../../components/Badge';
 import { attendanceApi } from '../../services/api/attendanceApi';
 import { useAuth } from '../../context/AuthContext';
+import { useLocale } from '../../context/LocaleContext';
 import { formatFullDate, formatTime, toLocalDateString } from '../../utils/dateTime';
 
 type FilterType = 'All' | 'Late' | 'Absent' | 'Holiday';
@@ -46,6 +47,8 @@ function formatPunchTimes(inTime?: string, outTime?: string): string {
 export default function AttendanceScreen() {
   const router = useRouter();
   const { user } = useAuth();
+  const { messages } = useLocale();
+  const t = messages.attendance;
   const now = new Date();
   const [selectedYear, setSelectedYear] = useState<number>(now.getFullYear());
   const [selectedMonth, setSelectedMonth] = useState<number>(now.getMonth() + 1);
@@ -79,16 +82,18 @@ export default function AttendanceScreen() {
         const day = isNaN(d.getTime()) ? '01' : String(d.getDate()).padStart(2, '0');
         const dateFull = formatFullDate(item.attendanceDate);
 
-        const times = formatPunchTimes(item.checkInTime, item.checkOutTime);
+        const times = !item.checkInTime && !item.checkOutTime
+          ? t.noCheckIn
+          : formatPunchTimes(item.checkInTime, item.checkOutTime);
         const workMins = item.workMinutes ?? 0;
         const workedLabel = workMins
           ? `${Math.floor(workMins / 60)}h ${workMins % 60}m`
           : '0h 0m';
         const lateMins = item.lateMinutes ?? 0;
         const earlyMins = item.earlyDepartureMinutes ?? 0;
-        const lateMeta = lateMins > 0 ? ` · ${lateMins} min late` : '';
+        const lateMeta = lateMins > 0 ? ` · ${lateMins} ${t.minLate}` : '';
         const workMeta = workMins ? ` · ${workedLabel}` : '';
-        const source = item.checkInSource || 'Mobile';
+        const source = item.checkInSource || t.mobileSource;
         const meta = `${source}${lateMeta}${workMeta}`;
 
         return {
@@ -100,7 +105,7 @@ export default function AttendanceScreen() {
           times,
           meta,
           status: item.status || 'PRESENT',
-          shiftLabel: item.shiftName || 'Default Shift',
+          shiftLabel: item.shiftName || t.defaultShift,
           workedMinutes: workMins,
           workedLabel,
           checkInTime: formatTime(item.checkInTime),
@@ -114,7 +119,7 @@ export default function AttendanceScreen() {
 
       setRecords(mapped);
     } catch (err: any) {
-      setErrorMessage(err.message || 'Unable to load attendance history.');
+      setErrorMessage(err.message || t.loadError);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -166,7 +171,7 @@ export default function AttendanceScreen() {
       >
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.title}>Attendance</Text>
+          <Text style={styles.title}>{t.title}</Text>
           <TouchableOpacity style={styles.monthPicker} activeOpacity={0.7} onPress={handleCycleMonth}>
             <Text style={styles.monthText}>{monthLabel}</Text>
             <Ionicons name="chevron-back" size={16} color={colors.primary} />
@@ -179,23 +184,23 @@ export default function AttendanceScreen() {
             <Text style={[styles.statValue, { color: colors.status.presentText }]}>
               {onTimeCount}
             </Text>
-            <Text style={styles.statLabel}>On time</Text>
+            <Text style={styles.statLabel}>{t.onTime}</Text>
           </View>
           <View style={styles.statTile}>
             <Text style={[styles.statValue, { color: colors.status.lateText }]}>
               {lateCount}
             </Text>
-            <Text style={styles.statLabel}>Late</Text>
+            <Text style={styles.statLabel}>{t.late}</Text>
           </View>
           <View style={styles.statTile}>
             <Text style={[styles.statValue, { color: colors.status.absentText }]}>
               {absentCount}
             </Text>
-            <Text style={styles.statLabel}>Absent</Text>
+            <Text style={styles.statLabel}>{t.absent}</Text>
           </View>
           <View style={styles.statTile}>
             <Text style={[styles.statValue, { color: colors.primary }]}>{totalWorkedHours}h</Text>
-            <Text style={styles.statLabel}>Worked</Text>
+            <Text style={styles.statLabel}>{t.worked}</Text>
           </View>
         </View>
 
@@ -203,6 +208,12 @@ export default function AttendanceScreen() {
         <View style={styles.filterRow}>
           {(['All', 'Late', 'Absent', 'Holiday'] as FilterType[]).map((tab) => {
             const active = filter === tab;
+            const labelMap: Record<FilterType, string> = {
+              All: t.filterAll,
+              Late: t.filterLate,
+              Absent: t.filterAbsent,
+              Holiday: t.filterHoliday,
+            };
             return (
               <TouchableOpacity
                 key={tab}
@@ -219,7 +230,7 @@ export default function AttendanceScreen() {
                     active ? styles.filterChipTextActive : styles.filterChipTextInactive,
                   ]}
                 >
-                  {tab}
+                  {labelMap[tab]}
                 </Text>
               </TouchableOpacity>
             );
@@ -238,9 +249,9 @@ export default function AttendanceScreen() {
         ) : filteredRecords.length === 0 ? (
           <View style={styles.card}>
             <View style={styles.cardInfo}>
-              <Text style={styles.cardTimes}>No attendance records</Text>
+              <Text style={styles.cardTimes}>{t.emptyTitle}</Text>
               <Text style={styles.cardMeta}>
-                Records for {monthLabel} will appear here once logged.
+                {t.emptyBodyPrefix} {monthLabel} {t.emptyBodySuffix}
               </Text>
             </View>
           </View>

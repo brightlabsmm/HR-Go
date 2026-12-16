@@ -42,7 +42,7 @@ import { parsePageParam, parsePageSizeParam } from "@/util/pagination"
 const col = createDataTableColumns<PlatformSetting>()
 
 export function PlatformSettingsPage() {
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation("platform_settings")
   const [searchParams, setSearchParams] = useSearchParams()
   const { can } = usePermissions()
   const canUpdate = can("platform.setting.update")
@@ -89,7 +89,7 @@ export function PlatformSettingsPage() {
 
   const columns = col.columns([
     col.accessor("key", {
-      header: "Setting Key",
+      header: t("columns.key"),
       enableSorting: false,
       cell: ({ getValue }) => (
         <span className="font-mono text-xs font-medium text-foreground">
@@ -98,25 +98,25 @@ export function PlatformSettingsPage() {
       ),
     }),
     col.accessor("value", {
-      header: "Value",
+      header: t("columns.value"),
       enableSorting: false,
       cell: ({ getValue }) => (
         <span className="font-mono text-xs">{getValue() || "—"}</span>
       ),
     }),
     col.accessor("description", {
-      header: "Description",
+      header: t("columns.description"),
       enableSorting: false,
       cell: ({ getValue }) => getValue() || "—",
     }),
     col.accessor("updatedAt", {
-      header: "Last Updated",
+      header: t("columns.updated_at"),
       enableSorting: false,
       cell: ({ getValue }) => formatDate(getValue(), i18n.language),
     }),
     col.display({
       id: "actions",
-      header: "Actions",
+      header: t("columns.actions"),
       enableSorting: false,
       meta: { align: "end" },
       cell: ({ row }) =>
@@ -124,7 +124,7 @@ export function PlatformSettingsPage() {
           <Button
             size="icon-sm"
             variant="outline"
-            title="Edit setting"
+            title={t("actions.edit")}
             onClick={() => openDialog(row.original)}
           >
             <PencilIcon className="size-4" />
@@ -138,13 +138,13 @@ export function PlatformSettingsPage() {
   return (
     <MotionStack className="flex h-full min-h-0 flex-col gap-6">
       <PageHeader
-        title="Platform Settings"
-        description="Manage global platform-level configuration key/value settings (all changes are audit-logged)"
+        title={t("title")}
+        description={t("description")}
         actions={
           canUpdate ? (
             <Button type="button" onClick={() => openDialog()}>
               <PlusIcon className="size-4" />
-              Add Setting
+              {t("actions.add")}
             </Button>
           ) : null
         }
@@ -159,7 +159,7 @@ export function PlatformSettingsPage() {
             <SearchBox
               value={q}
               onValueChange={updateQ}
-              placeholder="Search setting key or description..."
+              placeholder={t("filters.search_placeholder")}
               className="w-72"
             />
           </FilterBar>
@@ -175,8 +175,8 @@ export function PlatformSettingsPage() {
           <TableSkeleton columns={5} />
         ) : (settingsQuery.data?.items ?? []).length === 0 ? (
           <PageEmptyState
-            title="No platform settings configured"
-            description="Add a platform configuration key to control global behavior."
+            title={t("empty.title")}
+            description={t("empty.description")}
           />
         ) : (
           <DataTable
@@ -184,7 +184,7 @@ export function PlatformSettingsPage() {
             columns={columns}
             data={settingsQuery.data?.items ?? []}
             getRowId={(r) => r.id}
-            label="Platform Settings"
+            label={t("title")}
           />
         )}
       </ListCard>
@@ -193,46 +193,43 @@ export function PlatformSettingsPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {editing ? "Edit Platform Setting" : "Add Platform Setting"}
+              {editing ? t("dialog.edit_title") : t("dialog.add_title")}
             </DialogTitle>
-            <DialogDescription>
-              Updates are persisted immediately and recorded in the platform
-              audit log.
-            </DialogDescription>
+            <DialogDescription>{t("dialog.description")}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3 py-2">
             <div>
-              <Label>Key</Label>
+              <Label>{t("dialog.key")}</Label>
               <Input
                 className="mt-1 font-mono"
                 disabled={Boolean(editing)}
                 value={keyInput}
                 onChange={(e) => setKeyInput(e.target.value)}
-                placeholder="default_session_ttl_hours"
+                placeholder={t("dialog.key_placeholder")}
               />
             </div>
             <div>
-              <Label>Value</Label>
+              <Label>{t("dialog.value")}</Label>
               <Input
                 className="mt-1"
                 value={valueInput}
                 onChange={(e) => setValueInput(e.target.value)}
-                placeholder="24"
+                placeholder={t("dialog.value_placeholder")}
               />
             </div>
             <div>
-              <Label>Description</Label>
+              <Label>{t("dialog.desc_label")}</Label>
               <Textarea
                 className="mt-1"
                 value={descInput}
                 onChange={(e) => setDescInput(e.target.value)}
-                placeholder="Describe what this platform setting controls..."
+                placeholder={t("dialog.desc_placeholder")}
               />
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowDialog(false)}>
-              Cancel
+              {t("actions.cancel")}
             </Button>
             <Button
               loading={upsertMut.isPending}
@@ -249,14 +246,14 @@ export function PlatformSettingsPage() {
                   {
                     onSuccess: () => {
                       setShowDialog(false)
-                      toast.success("Platform setting saved.")
+                      toast.success(t("toast.saved"))
                     },
                     onError: (err) => notifyApiError(err),
                   }
                 )
               }
             >
-              Save Setting
+              {t("actions.save")}
             </Button>
           </DialogFooter>
         </DialogContent>

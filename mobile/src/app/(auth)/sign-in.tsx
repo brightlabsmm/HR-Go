@@ -17,10 +17,13 @@ import { Ionicons, Feather } from '@expo/vector-icons';
 import { Colors } from '../../constants/theme';
 import { HrGoLogo } from '../../components/HrGoLogo';
 import { useAuth } from '../../context/AuthContext';
+import { MobileLocale, useLocale } from '../../context/LocaleContext';
 
 export default function SignInScreen() {
   const router = useRouter();
   const { login, savedOrgCode } = useAuth();
+  const { locale, setLocale, messages } = useLocale();
+  const t = messages.auth;
 
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
@@ -28,7 +31,6 @@ export default function SignInScreen() {
   const [showOrgField, setShowOrgField] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
-  const [selectedLang, setSelectedLang] = useState<'en' | 'my' | 'th'>('en');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -40,11 +42,11 @@ export default function SignInScreen() {
 
   const handleSignIn = async () => {
     if (!code.trim()) {
-      setErrorMessage('Please enter your employee code or identifier.');
+      setErrorMessage(t.missingCode);
       return;
     }
     if (!password) {
-      setErrorMessage('Please enter your password.');
+      setErrorMessage(t.missingPassword);
       return;
     }
 
@@ -59,7 +61,7 @@ export default function SignInScreen() {
         router.replace('/(tabs)');
       }
     } catch (err: any) {
-      const msg = err.message || 'Sign in failed. Please check your credentials or network.';
+      const msg = err.message || t.signInFailed;
       setErrorMessage(msg);
     } finally {
       setIsSubmitting(false);
@@ -85,7 +87,7 @@ export default function SignInScreen() {
               <HrGoLogo width={48} height={48} />
               <View>
                 <Text style={styles.brandTitle}>HRGo</Text>
-                <Text style={styles.brandTagline}>Smarter HR, Happier Teams</Text>
+                <Text style={styles.brandTagline}>{t.brandTagline}</Text>
               </View>
             </View>
           </View>
@@ -93,9 +95,9 @@ export default function SignInScreen() {
           {/* Form Container */}
           <View style={styles.formContainer}>
             <View style={styles.headerTextCol}>
-              <Text style={styles.title}>Welcome back</Text>
+              <Text style={styles.title}>{t.welcomeTitle}</Text>
               <Text style={styles.subtitle}>
-                Sign in with the employee code your HR team gave you.
+                {t.subtitle}
               </Text>
             </View>
 
@@ -109,14 +111,14 @@ export default function SignInScreen() {
 
             {/* Employee ID Field */}
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Employee ID or code</Text>
+              <Text style={styles.label}>{t.employeeCodeLabel}</Text>
               <View style={styles.inputBox}>
                 <Feather name="user" size={19} color={Colors.textMuted} />
                 <TextInput
                   style={styles.textInput}
                   value={code}
                   onChangeText={setCode}
-                  placeholder="e.g. EMP-001 or EMP-0142"
+                  placeholder={t.employeeCodePlaceholder}
                   placeholderTextColor={Colors.textDisabled}
                   autoCapitalize="characters"
                 />
@@ -125,7 +127,7 @@ export default function SignInScreen() {
 
             {/* Password Field */}
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Password</Text>
+              <Text style={styles.label}>{t.passwordLabel}</Text>
               <View style={styles.inputBox}>
                 <Feather name="lock" size={19} color={Colors.textMuted} />
                 <TextInput
@@ -133,7 +135,7 @@ export default function SignInScreen() {
                   value={password}
                   onChangeText={setPassword}
                   secureTextEntry={!showPassword}
-                  placeholder="Enter your password"
+                  placeholder={t.passwordPlaceholder}
                   placeholderTextColor={Colors.textDisabled}
                 />
                 <TouchableOpacity
@@ -154,14 +156,14 @@ export default function SignInScreen() {
             {/* Organization Code (Collapsible) */}
             {showOrgField ? (
               <View style={styles.inputGroup}>
-                <Text style={styles.label}>Organization Code</Text>
+                <Text style={styles.label}>{t.orgCodeLabel}</Text>
                 <View style={styles.inputBox}>
                   <Feather name="briefcase" size={19} color={Colors.textMuted} />
                   <TextInput
                     style={styles.textInput}
                     value={orgCode}
                     onChangeText={setOrgCode}
-                    placeholder="e.g. ORG-001"
+                    placeholder={t.orgCodePlaceholder}
                     placeholderTextColor={Colors.textDisabled}
                     autoCapitalize="characters"
                   />
@@ -173,7 +175,7 @@ export default function SignInScreen() {
                 onPress={() => setShowOrgField(true)}
               >
                 <Text style={styles.orgToggleText}>
-                  {orgCode ? `+ Organization code (${orgCode})` : '+ Enter organization code (optional)'}
+                  {orgCode ? `${t.orgCodePrefillPrefix} (${orgCode})` : t.addOrgCode}
                 </Text>
               </TouchableOpacity>
             )}
@@ -188,19 +190,16 @@ export default function SignInScreen() {
                 <View style={[styles.checkbox, rememberMe && styles.checkboxActive]}>
                   {rememberMe && <Ionicons name="checkmark" size={14} color={Colors.white} />}
                 </View>
-                <Text style={styles.rememberText}>Remember me</Text>
+                <Text style={styles.rememberText}>{t.rememberMe}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
                 activeOpacity={0.7}
                 onPress={() =>
-                  Alert.alert(
-                    'Need Help?',
-                    'Sign in with the employee code or work email provided by your HR team. Contact your HR administrator if you forgot your credentials or need a password reset.'
-                  )
+                  Alert.alert(t.needHelpTitle, t.needHelpBody)
                 }
               >
-                <Text style={styles.forgotText}>Need help?</Text>
+                <Text style={styles.forgotText}>{t.needHelp}</Text>
               </TouchableOpacity>
             </View>
 
@@ -214,17 +213,17 @@ export default function SignInScreen() {
               {isSubmitting ? (
                 <ActivityIndicator color={Colors.white} />
               ) : (
-                <Text style={styles.signInButtonText}>Sign in</Text>
+                <Text style={styles.signInButtonText}>{t.signInButton}</Text>
               )}
             </TouchableOpacity>
 
             {/* Language Switcher */}
             <View style={styles.languageContainer}>
-              <Text style={styles.languageLabel}>Language</Text>
+              <Text style={styles.languageLabel}>{t.language}</Text>
               <View style={styles.langPillsRow}>
-                {(['en', 'my', 'th'] as const).map((lang) => {
-                  const labels = { en: 'English', my: 'မြန်မာ', th: 'ไทย' };
-                  const isSelected = selectedLang === lang;
+                {(['en', 'my'] as MobileLocale[]).map((lang) => {
+                  const labels: Record<MobileLocale, string> = { en: 'English', my: 'မြန်မာ' };
+                  const isSelected = locale === lang;
                   return (
                     <TouchableOpacity
                       key={lang}
@@ -232,7 +231,7 @@ export default function SignInScreen() {
                         styles.langPill,
                         isSelected && styles.langPillActive,
                       ]}
-                      onPress={() => setSelectedLang(lang)}
+                      onPress={() => void setLocale(lang)}
                       activeOpacity={0.7}
                     >
                       <Text

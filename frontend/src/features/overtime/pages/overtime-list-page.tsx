@@ -89,7 +89,7 @@ function formatMinutes(mins: number) {
 }
 
 export function OvertimeListPage() {
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation("overtime")
   const [searchParams, setSearchParams] = useSearchParams()
   const { can } = usePermissions()
   const canCreate = can("org.overtime.create")
@@ -229,13 +229,16 @@ export function OvertimeListPage() {
   )
   const workflowItems = useMemo(
     () => [
-      { value: "none", label: "Single-step default approval" },
+      { value: "none", label: t("columns.single_step_default") },
       ...workflows.map((w) => ({
         value: w.id,
-        label: `${w.workflowName} (${w.steps?.length ?? 0} steps)`,
+        label: t("columns.steps_count", {
+          name: w.workflowName,
+          count: w.steps?.length ?? 0,
+        }),
       })),
     ],
-    [workflows]
+    [workflows, t]
   )
 
   function switchTab(nextTab: TabKey) {
@@ -299,7 +302,7 @@ export function OvertimeListPage() {
 
   const requestColumns = reqCol.columns([
     reqCol.accessor("employeeName", {
-      header: "Employee",
+      header: t("columns.employee"),
       enableSorting: false,
       cell: ({ row }) => (
         <div>
@@ -313,7 +316,7 @@ export function OvertimeListPage() {
       ),
     }),
     reqCol.accessor("categoryName", {
-      header: "Category",
+      header: t("columns.category"),
       enableSorting: false,
       cell: ({ row }) => (
         <Badge variant="outline">
@@ -322,42 +325,42 @@ export function OvertimeListPage() {
       ),
     }),
     reqCol.accessor("workDate", {
-      header: "Work Date",
+      header: t("columns.work_date"),
       enableSorting: false,
       cell: ({ getValue }) => formatDate(getValue(), i18n.language),
     }),
     reqCol.accessor("requestedMinutes", {
-      header: "Duration",
+      header: t("columns.duration"),
       enableSorting: false,
       cell: ({ row }) =>
         `${row.original.startTime}–${row.original.endTime} (${formatMinutes(row.original.requestedMinutes)})`,
     }),
     reqCol.accessor("requestStatus", {
-      header: "Status",
+      header: t("columns.status"),
       enableSorting: false,
       cell: ({ row }) => (
         <div className="flex items-center gap-1.5">
           <StatusBadge status={row.original.requestStatus} />
           {row.original.revisionCount > 0 && (
             <Badge variant="secondary" className="text-[11px]">
-              Rev {row.original.revisionCount}
+              {t("columns.rev", { count: row.original.revisionCount })}
             </Badge>
           )}
         </div>
       ),
     }),
     reqCol.accessor("currentStepOrder", {
-      header: "Step",
+      header: t("columns.step"),
       enableSorting: false,
       cell: ({ row }) => (
         <span className="text-xs text-muted-foreground">
-          Level {row.original.currentStepOrder || 1}
+          {t("columns.level", { level: row.original.currentStepOrder || 1 })}
         </span>
       ),
     }),
     reqCol.display({
       id: "actions",
-      header: "Actions",
+      header: t("columns.actions"),
       enableSorting: false,
       meta: { align: "end" },
       cell: ({ row }) => (
@@ -365,7 +368,7 @@ export function OvertimeListPage() {
           <Button
             size="icon-sm"
             variant="ghost"
-            title="View approval history"
+            title={t("actions.view_history")}
             onClick={() => setDetailId(row.original.id)}
           >
             <EyeIcon className="size-4" />
@@ -374,7 +377,7 @@ export function OvertimeListPage() {
             <Button
               size="icon-sm"
               variant="outline"
-              title="Edit & resubmit rejected request"
+              title={t("actions.edit_resubmit")}
               onClick={() => openEditRejected(row.original)}
             >
               <PencilIcon className="size-4" />
@@ -385,7 +388,7 @@ export function OvertimeListPage() {
               <Button
                 size="icon-sm"
                 variant="outline"
-                title="Approve"
+                title={t("actions.approve")}
                 disabled={reviewMut.isPending}
                 onClick={() => {
                   setReviewRemarks("")
@@ -397,7 +400,7 @@ export function OvertimeListPage() {
               <Button
                 size="icon-sm"
                 variant="outline"
-                title="Reject"
+                title={t("actions.reject")}
                 disabled={reviewMut.isPending}
                 onClick={() => {
                   setReviewRemarks("")
@@ -415,7 +418,7 @@ export function OvertimeListPage() {
 
   const entryColumns = entryCol.columns([
     entryCol.accessor("employeeName", {
-      header: "Employee",
+      header: t("columns.employee"),
       enableSorting: false,
       cell: ({ row }) => (
         <div>
@@ -429,7 +432,7 @@ export function OvertimeListPage() {
       ),
     }),
     entryCol.accessor("categoryName", {
-      header: "Category",
+      header: t("columns.category"),
       enableSorting: false,
       cell: ({ row }) => (
         <Badge variant="outline">
@@ -438,28 +441,30 @@ export function OvertimeListPage() {
       ),
     }),
     entryCol.accessor("workDate", {
-      header: "Work Date",
+      header: t("columns.work_date"),
       enableSorting: false,
       cell: ({ getValue }) => formatDate(getValue(), i18n.language),
     }),
     entryCol.accessor("approvedMinutes", {
-      header: "Approved Duration",
+      header: t("columns.approved_duration"),
       enableSorting: false,
       cell: ({ getValue }) => (
         <span className="font-medium">{formatMinutes(getValue())}</span>
       ),
     }),
     entryCol.accessor("source", {
-      header: "Source",
+      header: t("columns.source"),
       enableSorting: false,
       cell: ({ getValue }) => (
         <ToneBadge tone={getValue() === "MANUAL" ? "brand" : "info"}>
-          {getValue() === "MANUAL" ? "HR Manual" : "Approved Request"}
+          {getValue() === "MANUAL"
+            ? t("columns.source_manual")
+            : t("columns.source_request")}
         </ToneBadge>
       ),
     }),
     entryCol.accessor("remarks", {
-      header: "Remarks",
+      header: t("columns.remarks"),
       enableSorting: false,
       cell: ({ getValue }) => getValue() || "—",
     }),
@@ -467,35 +472,35 @@ export function OvertimeListPage() {
 
   const categoryColumns = catCol.columns([
     catCol.accessor("code", {
-      header: "Code",
+      header: t("columns.code"),
       enableSorting: false,
       cell: ({ getValue }) => (
         <span className="font-mono text-xs font-medium">{getValue()}</span>
       ),
     }),
     catCol.accessor("name", {
-      header: "Category Name",
+      header: t("columns.category_name"),
       enableSorting: false,
     }),
     catCol.accessor("rateMultiplier", {
-      header: "Multiplier",
+      header: t("columns.multiplier"),
       enableSorting: false,
       cell: ({ getValue }) => <Badge variant="secondary">{getValue()}x</Badge>,
     }),
     catCol.accessor("minMinutes", {
-      header: "Bounds",
+      header: t("columns.bounds"),
       enableSorting: false,
       cell: ({ row }) =>
         `${row.original.minMinutes}m – ${row.original.maxDailyMinutes}m`,
     }),
     catCol.accessor("status", {
-      header: "Status",
+      header: t("columns.status"),
       enableSorting: false,
       cell: ({ getValue }) => <StatusBadge status={getValue()} />,
     }),
     catCol.display({
       id: "actions",
-      header: "Actions",
+      header: t("columns.actions"),
       enableSorting: false,
       meta: { align: "end" },
       cell: ({ row }) =>
@@ -504,7 +509,7 @@ export function OvertimeListPage() {
             <Button
               size="icon-sm"
               variant="outline"
-              title="Configure rule & approval workflow"
+              title={t("actions.configure_rule")}
               onClick={() => openRuleDialog(row.original)}
             >
               <Settings2Icon className="size-4" />
@@ -512,7 +517,7 @@ export function OvertimeListPage() {
             <Button
               size="icon-sm"
               variant="outline"
-              title="Edit category"
+              title={t("actions.edit_category")}
               onClick={() => openCategoryDialog(row.original)}
             >
               <PencilIcon className="size-4" />
@@ -520,11 +525,11 @@ export function OvertimeListPage() {
             <Button
               size="icon-sm"
               variant="outline"
-              title="Delete category"
+              title={t("actions.delete_category")}
               disabled={deleteCatMut.isPending}
               onClick={() =>
                 deleteCatMut.mutate(row.original.id, {
-                  onSuccess: () => toast.success("Overtime category deleted."),
+                  onSuccess: () => toast.success(t("toast.cat_deleted")),
                   onError: (err) => notifyApiError(err),
                 })
               }
@@ -543,8 +548,8 @@ export function OvertimeListPage() {
   return (
     <MotionStack className="flex h-full min-h-0 flex-col gap-6">
       <PageHeader
-        title="Overtime Management"
-        description="Manage overtime requests, multi-step approvals, HR manual entries, and category rules"
+        title={t("title")}
+        description={t("description")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {canCreate && (
@@ -554,7 +559,7 @@ export function OvertimeListPage() {
                 onClick={() => setShowCreateReq(true)}
               >
                 <PlusIcon className="size-4" />
-                Submit Request
+                {t("actions.submit_request")}
               </Button>
             )}
             {canManage && (
@@ -565,11 +570,11 @@ export function OvertimeListPage() {
                   onClick={() => setShowManualEntry(true)}
                 >
                   <ClockIcon className="size-4" />
-                  Manual Entry
+                  {t("actions.manual_entry")}
                 </Button>
                 <Button type="button" onClick={() => openCategoryDialog()}>
                   <PlusIcon className="size-4" />
-                  Add Category
+                  {t("actions.add_category")}
                 </Button>
               </>
             )}
@@ -581,9 +586,9 @@ export function OvertimeListPage() {
       <div className="flex gap-1 border-b">
         {(
           [
-            { key: "requests", label: "Overtime Requests" },
-            { key: "entries", label: "Approved & Manual Entries" },
-            { key: "categories", label: "Categories & Rules" },
+            { key: "requests", label: t("tabs.requests") },
+            { key: "entries", label: t("tabs.entries") },
+            { key: "categories", label: t("tabs.categories") },
           ] as const
         ).map((tab) => (
           <button
@@ -611,19 +616,19 @@ export function OvertimeListPage() {
               <SearchBox
                 value={q}
                 onValueChange={(val) => updateParam("q", val)}
-                placeholder="Search employee or reason..."
+                placeholder={t("filters.search_requests")}
                 className="w-64"
               />
               <FilterSelect
                 items={[
-                  { value: "all", label: "All status" },
-                  { value: "PENDING", label: "Pending" },
-                  { value: "APPROVED", label: "Approved" },
-                  { value: "REJECTED", label: "Rejected" },
-                  { value: "CANCELLED", label: "Cancelled" },
+                  { value: "all", label: t("filters.all_status") },
+                  { value: "PENDING", label: t("filters.status_pending") },
+                  { value: "APPROVED", label: t("filters.status_approved") },
+                  { value: "REJECTED", label: t("filters.status_rejected") },
+                  { value: "CANCELLED", label: t("filters.status_cancelled") },
                 ]}
                 value={status ?? "all"}
-                label="All status"
+                label={t("filters.all_status")}
                 onValueChange={(val) => updateParam("status", val)}
                 className="w-40"
               />
@@ -632,14 +637,14 @@ export function OvertimeListPage() {
                 value={from}
                 onChange={(e) => updateParam("from", e.target.value)}
                 className="w-40"
-                aria-label="From date"
+                aria-label={t("filters.from_date")}
               />
               <Input
                 type="date"
                 value={to}
                 onChange={(e) => updateParam("to", e.target.value)}
                 className="w-40"
-                aria-label="To date"
+                aria-label={t("filters.to_date")}
               />
             </FilterBar>
           }
@@ -654,8 +659,8 @@ export function OvertimeListPage() {
             <TableSkeleton columns={7} />
           ) : (requestsQuery.data?.items ?? []).length === 0 ? (
             <PageEmptyState
-              title="No overtime requests"
-              description="Employee overtime requests submitted via web or mobile will appear here."
+              title={t("empty.requests_title")}
+              description={t("empty.requests_desc")}
             />
           ) : (
             <DataTable
@@ -663,7 +668,7 @@ export function OvertimeListPage() {
               columns={requestColumns}
               data={requestsQuery.data?.items ?? []}
               getRowId={(r) => r.id}
-              label="Overtime Requests"
+              label={t("tabs.requests")}
             />
           )}
         </ListCard>
@@ -679,7 +684,7 @@ export function OvertimeListPage() {
               <SearchBox
                 value={q}
                 onValueChange={(val) => updateParam("q", val)}
-                placeholder="Search employee..."
+                placeholder={t("filters.search_employee")}
                 className="w-64"
               />
               <Input
@@ -707,8 +712,8 @@ export function OvertimeListPage() {
             <TableSkeleton columns={6} />
           ) : (entriesQuery.data?.items ?? []).length === 0 ? (
             <PageEmptyState
-              title="No overtime entries"
-              description="Approved overtime requests and HR manual overtime records will appear here."
+              title={t("empty.entries_title")}
+              description={t("empty.entries_desc")}
             />
           ) : (
             <DataTable
@@ -716,7 +721,7 @@ export function OvertimeListPage() {
               columns={entryColumns}
               data={entriesQuery.data?.items ?? []}
               getRowId={(r) => r.id}
-              label="Overtime Entries"
+              label={t("tabs.entries")}
             />
           )}
         </ListCard>
@@ -728,8 +733,8 @@ export function OvertimeListPage() {
             <TableSkeleton columns={6} />
           ) : categories.length === 0 ? (
             <PageEmptyState
-              title="No overtime categories"
-              description="Create an overtime category to configure rate multipliers and approval workflows."
+              title={t("empty.categories_title")}
+              description={t("empty.categories_desc")}
             />
           ) : (
             <DataTable
@@ -737,7 +742,7 @@ export function OvertimeListPage() {
               columns={categoryColumns}
               data={categories}
               getRowId={(c) => c.id}
-              label="Overtime Categories"
+              label={t("tabs.categories")}
             />
           )}
         </ListCard>
@@ -747,21 +752,21 @@ export function OvertimeListPage() {
       <Dialog open={showCreateReq} onOpenChange={setShowCreateReq}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Submit Overtime Request</DialogTitle>
+            <DialogTitle>{t("dialog.submit_title")}</DialogTitle>
             <DialogDescription>
-              Submit an overtime request for approval.
+              {t("dialog.submit_desc")}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3 py-2">
             <div>
-              <Label>Employee</Label>
+              <Label>{t("dialog.employee")}</Label>
               <Select
                 items={employeeItems}
                 value={reqEmpId}
                 onValueChange={(v) => setReqEmpId(v ?? "")}
               >
                 <SelectTrigger className="mt-1">
-                  <SelectValue placeholder="Select employee" />
+                  <SelectValue placeholder={t("dialog.select_employee")} />
                 </SelectTrigger>
                 <SelectContent>
                   {employeeItems.map((e) => (
@@ -773,14 +778,14 @@ export function OvertimeListPage() {
               </Select>
             </div>
             <div>
-              <Label>Overtime Category</Label>
+              <Label>{t("dialog.overtime_category")}</Label>
               <Select
                 items={categoryItems}
                 value={reqCatId}
                 onValueChange={(v) => setReqCatId(v ?? "")}
               >
                 <SelectTrigger className="mt-1">
-                  <SelectValue placeholder="Select category" />
+                  <SelectValue placeholder={t("dialog.select_category")} />
                 </SelectTrigger>
                 <SelectContent>
                   {categoryItems.map((c) => (
@@ -793,7 +798,7 @@ export function OvertimeListPage() {
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <Label>Work Date</Label>
+                <Label>{t("dialog.work_date")}</Label>
                 <Input
                   type="date"
                   className="mt-1"
@@ -802,7 +807,7 @@ export function OvertimeListPage() {
                 />
               </div>
               <div>
-                <Label>Start Time</Label>
+                <Label>{t("dialog.start_time")}</Label>
                 <Input
                   type="time"
                   className="mt-1"
@@ -811,7 +816,7 @@ export function OvertimeListPage() {
                 />
               </div>
               <div>
-                <Label>End Time</Label>
+                <Label>{t("dialog.end_time")}</Label>
                 <Input
                   type="time"
                   className="mt-1"
@@ -821,18 +826,18 @@ export function OvertimeListPage() {
               </div>
             </div>
             <div>
-              <Label>Reason</Label>
+              <Label>{t("dialog.reason")}</Label>
               <Textarea
                 className="mt-1"
                 value={reqReason}
                 onChange={(e) => setReqReason(e.target.value)}
-                placeholder="Explain the overtime work..."
+                placeholder={t("dialog.reason_placeholder")}
               />
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowCreateReq(false)}>
-              Cancel
+              {t("actions.cancel")}
             </Button>
             <Button
               loading={createReqMut.isPending}
@@ -851,14 +856,14 @@ export function OvertimeListPage() {
                     onSuccess: () => {
                       setShowCreateReq(false)
                       setReqReason("")
-                      toast.success("Overtime request submitted.")
+                      toast.success(t("toast.req_submitted"))
                     },
                     onError: (err) => notifyApiError(err),
                   }
                 )
               }
             >
-              Submit Request
+              {t("actions.submit_request")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -871,22 +876,21 @@ export function OvertimeListPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit & Resubmit Rejected Overtime</DialogTitle>
+            <DialogTitle>{t("dialog.edit_title")}</DialogTitle>
             <DialogDescription>
-              Only rejected requests can be edited. Resubmitting increments the
-              revision count and restarts approval from Level 1.
+              {t("dialog.edit_desc")}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3 py-2">
             <div>
-              <Label>Category</Label>
+              <Label>{t("dialog.category")}</Label>
               <Select
                 items={categoryItems}
                 value={editCatId}
                 onValueChange={(v) => setEditCatId(v ?? "")}
               >
                 <SelectTrigger className="mt-1">
-                  <SelectValue placeholder="Select category" />
+                  <SelectValue placeholder={t("dialog.select_category")} />
                 </SelectTrigger>
                 <SelectContent>
                   {categoryItems.map((c) => (
@@ -899,7 +903,7 @@ export function OvertimeListPage() {
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <Label>Work Date</Label>
+                <Label>{t("dialog.work_date")}</Label>
                 <Input
                   type="date"
                   className="mt-1"
@@ -908,7 +912,7 @@ export function OvertimeListPage() {
                 />
               </div>
               <div>
-                <Label>Start Time</Label>
+                <Label>{t("dialog.start_time")}</Label>
                 <Input
                   type="time"
                   className="mt-1"
@@ -917,7 +921,7 @@ export function OvertimeListPage() {
                 />
               </div>
               <div>
-                <Label>End Time</Label>
+                <Label>{t("dialog.end_time")}</Label>
                 <Input
                   type="time"
                   className="mt-1"
@@ -927,7 +931,7 @@ export function OvertimeListPage() {
               </div>
             </div>
             <div>
-              <Label>Reason</Label>
+              <Label>{t("dialog.reason")}</Label>
               <Textarea
                 className="mt-1"
                 value={editReason}
@@ -937,7 +941,7 @@ export function OvertimeListPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditTarget(null)}>
-              Cancel
+              {t("actions.cancel")}
             </Button>
             <Button
               loading={editReqMut.isPending}
@@ -958,14 +962,14 @@ export function OvertimeListPage() {
                   {
                     onSuccess: () => {
                       setEditTarget(null)
-                      toast.success("Overtime request resubmitted for approval.")
+                      toast.success(t("toast.req_resubmitted"))
                     },
                     onError: (err) => notifyApiError(err),
                   }
                 )
               }}
             >
-              Resubmit Request
+              {t("actions.resubmit_request")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -980,8 +984,8 @@ export function OvertimeListPage() {
           <DialogHeader>
             <DialogTitle>
               {reviewTarget?.decision === "APPROVED"
-                ? "Approve Overtime Request"
-                : "Reject Overtime Request"}
+                ? t("dialog.approve_title")
+                : t("dialog.reject_title")}
             </DialogTitle>
             <DialogDescription>
               {reviewTarget
@@ -990,17 +994,17 @@ export function OvertimeListPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="py-2">
-            <Label>Remarks (Optional)</Label>
+            <Label>{t("dialog.remarks_optional")}</Label>
             <Textarea
               className="mt-1"
               value={reviewRemarks}
               onChange={(e) => setReviewRemarks(e.target.value)}
-              placeholder="Add decision notes..."
+              placeholder={t("dialog.remarks_placeholder")}
             />
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setReviewTarget(null)}>
-              Cancel
+              {t("actions.cancel")}
             </Button>
             <Button
               variant={
@@ -1022,8 +1026,8 @@ export function OvertimeListPage() {
                       setReviewTarget(null)
                       toast.success(
                         reviewTarget.decision === "APPROVED"
-                          ? "Overtime decision recorded."
-                          : "Overtime request rejected."
+                          ? t("toast.decision_approved")
+                          : t("toast.decision_rejected")
                       )
                     },
                     onError: (err) => notifyApiError(err),
@@ -1031,7 +1035,9 @@ export function OvertimeListPage() {
                 )
               }}
             >
-              Confirm {reviewTarget?.decision === "APPROVED" ? "Approval" : "Rejection"}
+              {reviewTarget?.decision === "APPROVED"
+                ? t("actions.confirm_approval")
+                : t("actions.confirm_rejection")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1044,31 +1050,31 @@ export function OvertimeListPage() {
       >
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Overtime Request Details</DialogTitle>
+            <DialogTitle>{t("dialog.detail_title")}</DialogTitle>
             <DialogDescription>
-              Full status, revision count, and multi-step approval history.
+              {t("dialog.detail_desc")}
             </DialogDescription>
           </DialogHeader>
           {detailQuery.isPending ? (
             <div className="py-6 text-center text-sm text-muted-foreground">
-              Loading request details...
+              {t("dialog.loading_details")}
             </div>
           ) : detailQuery.data ? (
             <div className="flex flex-col gap-4 py-2 text-sm">
               <div className="grid grid-cols-2 gap-3 rounded-lg border p-3">
                 <div>
-                  <div className="text-xs text-muted-foreground">Employee</div>
+                  <div className="text-xs text-muted-foreground">{t("dialog.employee")}</div>
                   <div className="font-medium">
                     {detailQuery.data.employeeName} (
                     {detailQuery.data.employeeCode})
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-muted-foreground">Status</div>
+                  <div className="text-xs text-muted-foreground">{t("columns.status")}</div>
                   <StatusBadge status={detailQuery.data.requestStatus} />
                 </div>
                 <div>
-                  <div className="text-xs text-muted-foreground">Schedule</div>
+                  <div className="text-xs text-muted-foreground">{t("dialog.schedule")}</div>
                   <div>
                     {formatDate(detailQuery.data.workDate, i18n.language)} ·{" "}
                     {detailQuery.data.startTime}–{detailQuery.data.endTime}
@@ -1076,26 +1082,26 @@ export function OvertimeListPage() {
                 </div>
                 <div>
                   <div className="text-xs text-muted-foreground">
-                    Duration / Revisions
+                    {t("dialog.duration_revisions")}
                   </div>
                   <div>
-                    {formatMinutes(detailQuery.data.requestedMinutes)} · Rev{" "}
-                    {detailQuery.data.revisionCount}
+                    {formatMinutes(detailQuery.data.requestedMinutes)} ·{" "}
+                    {t("columns.rev", { count: detailQuery.data.revisionCount })}
                   </div>
                 </div>
                 <div className="col-span-2">
-                  <div className="text-xs text-muted-foreground">Reason</div>
+                  <div className="text-xs text-muted-foreground">{t("dialog.reason")}</div>
                   <div>{detailQuery.data.reason}</div>
                 </div>
               </div>
 
               <div>
                 <div className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                  Approval History
+                  {t("dialog.approval_history")}
                 </div>
                 {(detailQuery.data.approvals ?? []).length === 0 ? (
                   <p className="text-xs text-muted-foreground">
-                    No approval actions recorded yet.
+                    {t("dialog.no_approvals")}
                   </p>
                 ) : (
                   <div className="flex flex-col gap-2">
@@ -1106,8 +1112,8 @@ export function OvertimeListPage() {
                       >
                         <div>
                           <div className="font-medium">
-                            Level {ap.approvalLevel} ·{" "}
-                            {ap.approverName || "Reviewer"}
+                            {t("columns.level", { level: ap.approvalLevel })} ·{" "}
+                            {ap.approverName || t("dialog.reviewer")}
                           </div>
                           {ap.remarks && (
                             <div className="mt-0.5 text-muted-foreground">
@@ -1130,7 +1136,7 @@ export function OvertimeListPage() {
           ) : null}
           <DialogFooter>
             <Button variant="outline" onClick={() => setDetailId("")}>
-              Close
+              {t("actions.close")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1140,21 +1146,21 @@ export function OvertimeListPage() {
       <Dialog open={showManualEntry} onOpenChange={setShowManualEntry}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Record Manual Overtime Entry</DialogTitle>
+            <DialogTitle>{t("dialog.manual_title")}</DialogTitle>
             <DialogDescription>
-              HR manual entry immediately creates an approved overtime record.
+              {t("dialog.manual_desc")}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3 py-2">
             <div>
-              <Label>Employee</Label>
+              <Label>{t("dialog.employee")}</Label>
               <Select
                 items={employeeItems}
                 value={manEmpId}
                 onValueChange={(v) => setManEmpId(v ?? "")}
               >
                 <SelectTrigger className="mt-1">
-                  <SelectValue placeholder="Select employee" />
+                  <SelectValue placeholder={t("dialog.select_employee")} />
                 </SelectTrigger>
                 <SelectContent>
                   {employeeItems.map((e) => (
@@ -1166,14 +1172,14 @@ export function OvertimeListPage() {
               </Select>
             </div>
             <div>
-              <Label>Category</Label>
+              <Label>{t("dialog.category")}</Label>
               <Select
                 items={categoryItems}
                 value={manCatId}
                 onValueChange={(v) => setManCatId(v ?? "")}
               >
                 <SelectTrigger className="mt-1">
-                  <SelectValue placeholder="Select category" />
+                  <SelectValue placeholder={t("dialog.select_category")} />
                 </SelectTrigger>
                 <SelectContent>
                   {categoryItems.map((c) => (
@@ -1186,7 +1192,7 @@ export function OvertimeListPage() {
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <Label>Work Date</Label>
+                <Label>{t("dialog.work_date")}</Label>
                 <Input
                   type="date"
                   className="mt-1"
@@ -1195,7 +1201,7 @@ export function OvertimeListPage() {
                 />
               </div>
               <div>
-                <Label>Minutes</Label>
+                <Label>{t("dialog.minutes")}</Label>
                 <Input
                   type="number"
                   min={1}
@@ -1205,30 +1211,30 @@ export function OvertimeListPage() {
                 />
               </div>
               <div>
-                <Label>Multiplier (opt)</Label>
+                <Label>{t("dialog.multiplier_opt")}</Label>
                 <Input
                   type="number"
                   step="0.1"
                   className="mt-1"
-                  placeholder="Default"
+                  placeholder={t("dialog.default_placeholder")}
                   value={manMultiplier}
                   onChange={(e) => setManMultiplier(e.target.value)}
                 />
               </div>
             </div>
             <div>
-              <Label>Remarks</Label>
+              <Label>{t("dialog.remarks")}</Label>
               <Textarea
                 className="mt-1"
                 value={manRemarks}
                 onChange={(e) => setManRemarks(e.target.value)}
-                placeholder="HR notes..."
+                placeholder={t("dialog.hr_notes_placeholder")}
               />
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowManualEntry(false)}>
-              Cancel
+              {t("actions.cancel")}
             </Button>
             <Button
               loading={manualEntryMut.isPending}
@@ -1247,14 +1253,14 @@ export function OvertimeListPage() {
                     onSuccess: () => {
                       setShowManualEntry(false)
                       setManRemarks("")
-                      toast.success("Manual overtime entry recorded.")
+                      toast.success(t("toast.manual_recorded"))
                     },
                     onError: (err) => notifyApiError(err),
                   }
                 )
               }
             >
-              Record Entry
+              {t("actions.record_entry")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1265,16 +1271,18 @@ export function OvertimeListPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {editingCat ? "Edit Overtime Category" : "Create Overtime Category"}
+              {editingCat
+                ? t("dialog.edit_cat_title")
+                : t("dialog.create_cat_title")}
             </DialogTitle>
             <DialogDescription>
-              Configure overtime multiplier and daily bounds.
+              {t("dialog.cat_desc")}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3 py-2">
             {!editingCat && (
               <div>
-                <Label>Code</Label>
+                <Label>{t("dialog.code")}</Label>
                 <Input
                   className="mt-1"
                   value={catCode}
@@ -1284,7 +1292,7 @@ export function OvertimeListPage() {
               </div>
             )}
             <div>
-              <Label>Name</Label>
+              <Label>{t("dialog.name")}</Label>
               <Input
                 className="mt-1"
                 value={catName}
@@ -1293,17 +1301,17 @@ export function OvertimeListPage() {
               />
             </div>
             <div>
-              <Label>Description</Label>
+              <Label>{t("dialog.description")}</Label>
               <Input
                 className="mt-1"
                 value={catDesc}
                 onChange={(e) => setCatDesc(e.target.value)}
-                placeholder="Optional description"
+                placeholder={t("dialog.optional_desc")}
               />
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <Label>Multiplier</Label>
+                <Label>{t("dialog.multiplier")}</Label>
                 <Input
                   type="number"
                   step="0.1"
@@ -1315,7 +1323,7 @@ export function OvertimeListPage() {
               {!editingCat && (
                 <>
                   <div>
-                    <Label>Min Minutes</Label>
+                    <Label>{t("dialog.min_minutes")}</Label>
                     <Input
                       type="number"
                       className="mt-1"
@@ -1324,7 +1332,7 @@ export function OvertimeListPage() {
                     />
                   </div>
                   <div>
-                    <Label>Max Daily Mins</Label>
+                    <Label>{t("dialog.max_daily_mins")}</Label>
                     <Input
                       type="number"
                       className="mt-1"
@@ -1338,7 +1346,7 @@ export function OvertimeListPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowCatDialog(false)}>
-              Cancel
+              {t("actions.cancel")}
             </Button>
             <Button
               loading={createCatMut.isPending || updateCatMut.isPending}
@@ -1357,7 +1365,7 @@ export function OvertimeListPage() {
                     {
                       onSuccess: () => {
                         setShowCatDialog(false)
-                        toast.success("Overtime category updated.")
+                        toast.success(t("toast.cat_updated"))
                       },
                       onError: (err) => notifyApiError(err),
                     }
@@ -1375,7 +1383,7 @@ export function OvertimeListPage() {
                     {
                       onSuccess: () => {
                         setShowCatDialog(false)
-                        toast.success("Overtime category created.")
+                        toast.success(t("toast.cat_created"))
                       },
                       onError: (err) => notifyApiError(err),
                     }
@@ -1383,7 +1391,9 @@ export function OvertimeListPage() {
                 }
               }}
             >
-              {editingCat ? "Save Changes" : "Create Category"}
+              {editingCat
+                ? t("actions.save_changes")
+                : t("actions.create_category")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1396,14 +1406,14 @@ export function OvertimeListPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Configure Overtime Rule</DialogTitle>
+            <DialogTitle>{t("dialog.rule_title")}</DialogTitle>
             <DialogDescription>
               {ruleCat ? `${ruleCat.name} (${ruleCat.code})` : ""}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3 py-2">
             <div>
-              <Label>Rule Name</Label>
+              <Label>{t("dialog.rule_name")}</Label>
               <Input
                 className="mt-1"
                 value={ruleName}
@@ -1411,14 +1421,14 @@ export function OvertimeListPage() {
               />
             </div>
             <div>
-              <Label>Approval Workflow</Label>
+              <Label>{t("dialog.approval_workflow")}</Label>
               <Select
                 items={workflowItems}
                 value={ruleWorkflowId}
                 onValueChange={(v) => setRuleWorkflowId(v ?? "none")}
               >
                 <SelectTrigger className="mt-1">
-                  <SelectValue placeholder="Select approval workflow" />
+                  <SelectValue placeholder={t("dialog.select_workflow")} />
                 </SelectTrigger>
                 <SelectContent>
                   {workflowItems.map((w) => (
@@ -1431,7 +1441,7 @@ export function OvertimeListPage() {
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <Label>Min Minutes</Label>
+                <Label>{t("dialog.min_minutes")}</Label>
                 <Input
                   type="number"
                   className="mt-1"
@@ -1440,7 +1450,7 @@ export function OvertimeListPage() {
                 />
               </div>
               <div>
-                <Label>Max Daily Minutes</Label>
+                <Label>{t("dialog.max_daily_minutes")}</Label>
                 <Input
                   type="number"
                   className="mt-1"
@@ -1450,7 +1460,7 @@ export function OvertimeListPage() {
               </div>
             </div>
             <div className="flex items-center justify-between pt-1">
-              <Label>Requires Pre-Approval</Label>
+              <Label>{t("dialog.requires_pre_approval")}</Label>
               <Switch
                 checked={rulePreApproval}
                 onCheckedChange={setRulePreApproval}
@@ -1459,7 +1469,7 @@ export function OvertimeListPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setRuleCat(null)}>
-              Cancel
+              {t("actions.cancel")}
             </Button>
             <Button
               loading={updateRuleMut.isPending}
@@ -1481,14 +1491,14 @@ export function OvertimeListPage() {
                   {
                     onSuccess: () => {
                       setRuleCat(null)
-                      toast.success("Overtime rule saved.")
+                      toast.success(t("toast.rule_saved"))
                     },
                     onError: (err) => notifyApiError(err),
                   }
                 )
               }}
             >
-              Save Rule
+              {t("actions.save_rule")}
             </Button>
           </DialogFooter>
         </DialogContent>

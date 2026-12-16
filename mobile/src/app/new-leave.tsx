@@ -14,6 +14,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/theme';
 import { leaveApi, MobileLeaveBalance } from '../services/api/leaveApi';
+import { useLocale } from '../context/LocaleContext';
 
 function todayYMD(): string {
   const d = new Date();
@@ -30,6 +31,8 @@ function calcDays(from: string, to: string, half: boolean): number {
 
 export default function NewLeaveScreen() {
   const router = useRouter();
+  const { messages } = useLocale();
+  const t = messages.leave;
 
   const [leaveOptions, setLeaveOptions] = useState<MobileLeaveBalance[]>([]);
   const [selectedTypeId, setSelectedTypeId] = useState<string>('');
@@ -50,7 +53,7 @@ export default function NewLeaveScreen() {
           setSelectedTypeId(list[0].leaveTypeId);
         }
       } catch (err: any) {
-        Alert.alert('Load Failed', err?.message || 'Unable to load leave types.');
+        Alert.alert(t.loadFailed, err?.message || t.loadTypesError);
       } finally {
         setLoading(false);
       }
@@ -59,23 +62,23 @@ export default function NewLeaveScreen() {
 
   const currentOption = leaveOptions.find((o) => o.leaveTypeId === selectedTypeId) ?? null;
   const requestedDays = calcDays(fromDate, toDate, halfDay);
-  const daysText = `${requestedDays} ${requestedDays === 1 ? 'day' : 'days'}`;
+  const daysText = `${requestedDays} ${requestedDays === 1 ? t.daySingular : t.dayPlural}`;
   const afterBalanceText =
     currentOption && currentOption.requiresBalance
-      ? `${Math.max(0, currentOption.remainingDays - requestedDays)} days`
-      : 'Not tracked';
+      ? `${Math.max(0, currentOption.remainingDays - requestedDays)} ${t.dayPlural}`
+      : t.notTracked;
 
   const handleSubmit = async () => {
     if (!selectedTypeId) {
-      Alert.alert('Leave Type Required', 'Please select a leave type.');
+      Alert.alert(t.typeRequiredTitle, t.typeRequiredBody);
       return;
     }
     if (requestedDays <= 0) {
-      Alert.alert('Invalid Dates', 'Please enter valid YYYY-MM-DD From and To dates.');
+      Alert.alert(t.invalidDatesTitle, t.invalidDatesBody);
       return;
     }
     if (!reason.trim()) {
-      Alert.alert('Reason Required', 'Please provide a reason for your leave request.');
+      Alert.alert(t.reasonRequiredTitle, t.reasonRequiredBody);
       return;
     }
 
@@ -90,7 +93,7 @@ export default function NewLeaveScreen() {
       });
       setSent(true);
     } catch (err: any) {
-      Alert.alert('Submission Failed', err?.message || 'Unable to submit leave request.');
+      Alert.alert(t.submissionFailedTitle, err?.message || t.submissionFailedBody);
     } finally {
       setSubmitting(false);
     }
@@ -107,7 +110,7 @@ export default function NewLeaveScreen() {
         >
           <Ionicons name="chevron-back" size={22} color={colors.primary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>New leave request</Text>
+        <Text style={styles.headerTitle}>{t.newTitle}</Text>
       </View>
 
       {!sent ? (
@@ -118,11 +121,11 @@ export default function NewLeaveScreen() {
         >
           {/* Leave Type Selector 2x2 */}
           <View style={styles.section}>
-            <Text style={styles.sectionLabel}>Leave type</Text>
+            <Text style={styles.sectionLabel}>{t.leaveTypeLabel}</Text>
             {loading ? (
               <ActivityIndicator color={colors.primary} />
             ) : leaveOptions.length === 0 ? (
-              <Text style={styles.typeLeft}>No leave types configured for your organization.</Text>
+              <Text style={styles.typeLeft}>{t.noLeaveTypes}</Text>
             ) : (
               <View style={styles.typesGrid}>
                 {leaveOptions.map((opt) => {
@@ -146,7 +149,7 @@ export default function NewLeaveScreen() {
                         {opt.leaveTypeName}
                       </Text>
                       <Text style={styles.typeLeft}>
-                        {opt.requiresBalance ? `${opt.remainingDays} days left` : 'No limit'}
+                        {opt.requiresBalance ? `${opt.remainingDays} ${t.daysLeftSuffix}` : t.noLimitTitle}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -158,7 +161,7 @@ export default function NewLeaveScreen() {
           {/* Date Range 2 Columns */}
           <View style={styles.rowInputs}>
             <View style={[styles.fieldGroup, { flex: 1 }]}>
-              <Text style={styles.fieldLabel}>From</Text>
+              <Text style={styles.fieldLabel}>{t.fromLabel}</Text>
               <TextInput
                 style={styles.input}
                 value={fromDate}
@@ -169,7 +172,7 @@ export default function NewLeaveScreen() {
             </View>
 
             <View style={[styles.fieldGroup, { flex: 1 }]}>
-              <Text style={styles.fieldLabel}>To</Text>
+              <Text style={styles.fieldLabel}>{t.toLabel}</Text>
               <TextInput
                 style={styles.input}
                 value={toDate}
@@ -182,7 +185,7 @@ export default function NewLeaveScreen() {
 
           {/* Half Day Toggle */}
           <View style={styles.toggleRow}>
-            <Text style={styles.toggleLabel}>Half day on the last day</Text>
+            <Text style={styles.toggleLabel}>{t.halfDayLabel}</Text>
             <Switch
               value={halfDay}
               onValueChange={setHalfDay}
@@ -194,11 +197,11 @@ export default function NewLeaveScreen() {
           {/* Balance Preview Card */}
           <View style={styles.previewCard}>
             <View style={styles.previewCol}>
-              <Text style={styles.previewLabel}>Days requested</Text>
+              <Text style={styles.previewLabel}>{t.daysRequested}</Text>
               <Text style={styles.previewValue}>{daysText}</Text>
             </View>
             <View style={styles.previewCol}>
-              <Text style={styles.previewLabel}>Balance after approval</Text>
+              <Text style={styles.previewLabel}>{t.balanceAfterApproval}</Text>
               <Text style={styles.previewValue}>{afterBalanceText}</Text>
             </View>
           </View>
@@ -206,14 +209,14 @@ export default function NewLeaveScreen() {
           {/* Reason Field */}
           <View style={styles.fieldGroup}>
             <View style={styles.labelRow}>
-              <Text style={styles.fieldLabel}>Reason</Text>
+              <Text style={styles.fieldLabel}>{t.reasonLabel}</Text>
               <Text style={styles.requiredAsterisk}>*</Text>
             </View>
             <TextInput
               style={styles.textArea}
               value={reason}
               onChangeText={setReason}
-              placeholder="Add a short reason for your approver"
+              placeholder={t.reasonPlaceholder}
               placeholderTextColor={colors.textMuted}
               multiline
               numberOfLines={3}
@@ -231,7 +234,7 @@ export default function NewLeaveScreen() {
             {submitting ? (
               <ActivityIndicator color="#ffffff" />
             ) : (
-              <Text style={styles.submitButtonText}>Submit leave request</Text>
+              <Text style={styles.submitButtonText}>{t.submitLeaveButton}</Text>
             )}
           </TouchableOpacity>
         </ScrollView>
@@ -241,10 +244,9 @@ export default function NewLeaveScreen() {
           <View style={styles.successIconCircle}>
             <Ionicons name="checkmark" size={44} color="#12805C" />
           </View>
-          <Text style={styles.successTitle}>Leave request sent</Text>
+          <Text style={styles.successTitle}>{t.sentTitle}</Text>
           <Text style={styles.successSubtitle}>
-            {currentOption?.leaveTypeName || 'Leave'} for {daysText} ({fromDate} to {toDate}) is pending. Your balance
-            changes only after it is approved.
+            {currentOption?.leaveTypeName || t.title} · {daysText} ({fromDate} – {toDate})
           </Text>
 
           <TouchableOpacity
@@ -252,7 +254,7 @@ export default function NewLeaveScreen() {
             activeOpacity={0.8}
             onPress={() => router.replace('/leave')}
           >
-            <Text style={styles.viewRequestsButtonText}>View my leave</Text>
+            <Text style={styles.viewRequestsButtonText}>{t.viewMyLeave}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -260,7 +262,7 @@ export default function NewLeaveScreen() {
             activeOpacity={0.7}
             onPress={() => router.replace('/(tabs)')}
           >
-            <Text style={styles.backHomeText}>Back to home</Text>
+            <Text style={styles.backHomeText}>{t.backToHome}</Text>
           </TouchableOpacity>
         </View>
       )}

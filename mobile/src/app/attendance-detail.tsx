@@ -10,10 +10,13 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/theme';
 import { Badge, StatusType } from '../components/Badge';
+import { useLocale } from '../context/LocaleContext';
 import { formatFullDate, toLocalDateString } from '../utils/dateTime';
 
 export default function AttendanceDetailScreen() {
   const router = useRouter();
+  const { messages } = useLocale();
+  const t = messages.attendance;
   const params = useLocalSearchParams<{
     id?: string;
     rawDate?: string;
@@ -35,15 +38,15 @@ export default function AttendanceDetailScreen() {
 
   const titleDate = params.date || formatFullDate(params.rawDate);
   const status = (params.status || 'PRESENT') as StatusType;
-  const shiftLabel = params.shiftLabel || 'Workspace Default Shift';
+  const shiftLabel = params.shiftLabel || t.detailDefaultShift;
   const workedLabel = params.workedLabel || '—';
   const inTime = params.checkInTime || '--:--';
   const outTime = params.checkOutTime || '--:--';
   const lateMins = Number(params.lateMinutes || '0');
   const earlyMins = Number(params.earlyMinutes || '0');
-  const sourceLabel = params.source || 'Mobile';
+  const sourceLabel = params.source || t.mobileSource;
   const branchLabel = params.branchName || '—';
-  const notesText = params.notes || 'No remarks recorded for this day.';
+  const notesText = params.notes || t.detailNoRemarks;
   const rawDate = params.rawDate || toLocalDateString(new Date());
 
   return (
@@ -70,7 +73,7 @@ export default function AttendanceDetailScreen() {
             <View>
               <Text style={styles.shiftLabel}>{shiftLabel}</Text>
               <Text style={styles.workedHours}>{workedLabel}</Text>
-              <Text style={styles.workedSubtitle}>Recorded daily attendance</Text>
+              <Text style={styles.workedSubtitle}>{t.detailSubtitle}</Text>
             </View>
             <Badge status={status} />
           </View>
@@ -84,9 +87,9 @@ export default function AttendanceDetailScreen() {
                 <View style={styles.timelineLine} />
               </View>
               <View style={styles.timelineEventContent}>
-                <Text style={styles.eventTitle}>Checked in · {inTime}</Text>
+                <Text style={styles.eventTitle}>{t.checkedIn} · {inTime}</Text>
                 <Text style={styles.eventSubtitle}>
-                  {lateMins > 0 ? `${sourceLabel} · ${lateMins} min late` : `${sourceLabel} · on time`}
+                  {lateMins > 0 ? `${sourceLabel} · ${lateMins} ${t.minLate}` : `${sourceLabel} · ${t.onTimeLabel}`}
                 </Text>
               </View>
             </View>
@@ -97,13 +100,13 @@ export default function AttendanceDetailScreen() {
                 <View style={[styles.timelineDot, { backgroundColor: '#12805C' }]} />
               </View>
               <View style={styles.timelineEventContent}>
-                <Text style={styles.eventTitle}>Checked out · {outTime}</Text>
+                <Text style={styles.eventTitle}>{t.checkedOut} · {outTime}</Text>
                 <Text style={styles.eventSubtitle}>
                   {outTime === '--:--'
-                    ? 'Not yet recorded'
+                    ? t.notYetRecorded
                     : earlyMins > 0
-                    ? `${sourceLabel} · ${earlyMins} min early`
-                    : `${sourceLabel} · on time`}
+                    ? `${sourceLabel} · ${earlyMins} ${t.minEarly}`
+                    : `${sourceLabel} · ${t.onTimeLabel}`}
                 </Text>
               </View>
             </View>
@@ -112,21 +115,21 @@ export default function AttendanceDetailScreen() {
           {/* 2x2 Details Grid */}
           <View style={styles.grid}>
             <View style={styles.gridCell}>
-              <Text style={styles.gridLabel}>Late</Text>
+              <Text style={styles.gridLabel}>{t.lateLabel}</Text>
               <Text style={[styles.gridValue, lateMins > 0 && { color: colors.status.lateText }]}>
-                {lateMins} min
+                {lateMins} {t.minUnit}
               </Text>
             </View>
             <View style={styles.gridCell}>
-              <Text style={styles.gridLabel}>Early leave</Text>
-              <Text style={styles.gridValue}>{earlyMins} min</Text>
+              <Text style={styles.gridLabel}>{t.earlyLeaveLabel}</Text>
+              <Text style={styles.gridValue}>{earlyMins} {t.minUnit}</Text>
             </View>
             <View style={styles.gridCell}>
-              <Text style={styles.gridLabel}>Source</Text>
+              <Text style={styles.gridLabel}>{t.sourceLabel}</Text>
               <Text style={styles.gridValue}>{sourceLabel}</Text>
             </View>
             <View style={styles.gridCell}>
-              <Text style={styles.gridLabel}>Branch</Text>
+              <Text style={styles.gridLabel}>{t.branchLabel}</Text>
               <Text style={styles.gridValue}>{branchLabel}</Text>
             </View>
           </View>
@@ -134,14 +137,14 @@ export default function AttendanceDetailScreen() {
 
         {/* Remarks Section */}
         <View style={styles.remarksCard}>
-          <Text style={styles.remarksTitle}>Remarks</Text>
+          <Text style={styles.remarksTitle}>{t.remarksTitle}</Text>
           <Text style={styles.remarksText}>{notesText}</Text>
         </View>
 
         {/* Action Buttons */}
         <View style={styles.actions}>
           <Text style={styles.actionHint}>
-            Times look wrong? Your HR approver reviews every correction before the record changes.
+            {t.actionHint}
           </Text>
 
           <TouchableOpacity
@@ -158,7 +161,7 @@ export default function AttendanceDetailScreen() {
             })}
           >
             <Ionicons name="pencil" size={20} color="#ffffff" />
-            <Text style={styles.primaryButtonText}>Request correction</Text>
+            <Text style={styles.primaryButtonText}>{t.requestCorrection}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -174,7 +177,7 @@ export default function AttendanceDetailScreen() {
               },
             })}
           >
-            <Text style={styles.secondaryButtonText}>Explain late arrival</Text>
+            <Text style={styles.secondaryButtonText}>{t.explainLate}</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

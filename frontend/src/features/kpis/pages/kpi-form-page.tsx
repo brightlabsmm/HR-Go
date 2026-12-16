@@ -34,6 +34,7 @@ function todayISO() {
 }
 
 export function KPIFormPage() {
+  const { t } = useTranslation("kpis")
   const { t: tCommon } = useTranslation("common")
   const navigate = useNavigate()
   const { id } = useParams()
@@ -67,33 +68,33 @@ export function KPIFormPage() {
       z.object({
         employeeId: isEdit
           ? z.string()
-          : z.string().trim().min(1, "Employee is required."),
+          : z.string().trim().min(1, t("validation.employee_required")),
         kpiName: z
           .string()
           .trim()
-          .min(1, "KPI metric name is required.")
-          .max(200, "KPI metric name must not exceed 200 characters."),
+          .min(1, t("validation.metric_required"))
+          .max(200, t("validation.metric_max")),
         score: z
           .string()
           .trim()
-          .min(1, "Score is required.")
+          .min(1, t("validation.score_required"))
           .refine(
             (val) => {
               const num = Number(val)
               return !Number.isNaN(num) && num >= 0 && num <= 1000
             },
-            { message: "Score must be between 0 and 1000." }
+            { message: t("validation.score_range") }
           ),
         evaluationDate: z
           .string()
           .trim()
-          .min(1, "Evaluation date is required."),
+          .min(1, t("validation.date_required")),
         notes: z
           .string()
-          .max(2000, "Notes must not exceed 2000 characters.")
+          .max(2000, t("validation.notes_max"))
           .optional(),
       }),
-    [isEdit]
+    [isEdit, t]
   )
 
   type FormValues = z.infer<typeof schema>
@@ -110,15 +111,15 @@ export function KPIFormPage() {
   })
 
   if (!isPermissionsPending && !canManage) {
-    return <ForbiddenState backTo="/kpis" backLabel="KPI Evaluations" />
+    return <ForbiddenState backTo="/kpis" backLabel={t("title")} />
   }
 
   if (isEdit && kpiQuery.isFetched && !record) {
     return (
       <NotFoundState
         backTo="/kpis"
-        backLabel="KPI Evaluations"
-        description="KPI evaluation record not found."
+        backLabel={t("title")}
+        description={t("form.not_found")}
       />
     )
   }
@@ -126,11 +127,11 @@ export function KPIFormPage() {
   return (
     <section className="flex min-h-full flex-1 flex-col gap-6">
       <FormPageHeader
-        title={isEdit ? "Edit KPI Evaluation" : "Record KPI Evaluation"}
+        title={isEdit ? t("form.edit_title") : t("form.create_title")}
         subtitle={
           isEdit
-            ? record?.kpiName || "Update the employee's KPI evaluation details."
-            : "Enter the evaluation score, date, and remarks for the employee."
+            ? record?.kpiName || t("form.edit_subtitle")
+            : t("form.create_subtitle")
         }
       />
 
@@ -148,7 +149,7 @@ export function KPIFormPage() {
                   notes: values.notes?.trim() || null,
                 },
               })
-              toast.success("KPI evaluation updated.")
+              toast.success(t("toast.updated"))
               void navigate(`/kpis/${id}`)
             } else {
               await createMutation.mutateAsync({
@@ -158,7 +159,7 @@ export function KPIFormPage() {
                 evaluationDate: values.evaluationDate,
                 notes: values.notes?.trim() || null,
               })
-              toast.success("KPI evaluation recorded.")
+              toast.success(t("toast.created"))
               finishCreate(() =>
                 reset({
                   employeeId: "",
@@ -177,8 +178,8 @@ export function KPIFormPage() {
         })}
       >
         <FormSection
-          legend="KPI Evaluation Information"
-          description="Select the employee and enter their KPI metric, score, and evaluation date."
+          legend={t("form.section_legend")}
+          description={t("form.section_description")}
           icon={<TargetIcon />}
         >
           {isLoading ? (
@@ -189,8 +190,8 @@ export function KPIFormPage() {
                 control={control}
                 name="employeeId"
                 required={!isEdit}
-                label="Employee"
-                placeholder="Select employee"
+                label={t("columns.employee")}
+                placeholder={t("form.select_employee")}
                 options={employeeOptions}
                 disabled={isEdit || isPending}
               />
@@ -199,8 +200,8 @@ export function KPIFormPage() {
                 name="kpiName"
                 required
                 maxLength={200}
-                label="KPI Metric Name"
-                placeholder="Q4 Delivery Quality"
+                label={t("form.metric_label")}
+                placeholder={t("form.metric_placeholder")}
                 disabled={isPending}
               />
               <FormTextInput
@@ -208,7 +209,7 @@ export function KPIFormPage() {
                 name="score"
                 type="number"
                 required
-                label="Score"
+                label={t("columns.score")}
                 placeholder="85"
                 disabled={isPending}
               />
@@ -217,15 +218,15 @@ export function KPIFormPage() {
                 name="evaluationDate"
                 type="date"
                 required
-                label="Evaluation Date"
+                label={t("columns.evaluation_date")}
                 disabled={isPending}
               />
               <FormTextareaInput
                 control={control}
                 name="notes"
                 maxLength={2000}
-                label="Notes"
-                placeholder="Performance review notes..."
+                label={t("columns.notes")}
+                placeholder={t("form.notes_placeholder")}
                 className="md:col-span-2"
                 disabled={isPending}
               />
@@ -253,7 +254,7 @@ export function KPIFormPage() {
             {tCommon("actions.cancel")}
           </Button>
           <Button type="submit" loading={isPending} disabled={isLoading}>
-            {isEdit ? "Save Changes" : "Record KPI"}
+            {isEdit ? t("actions.save_changes") : t("actions.record")}
           </Button>
         </FormActions>
       </form>
