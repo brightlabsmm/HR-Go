@@ -13,6 +13,7 @@ import (
 	"hrgo/backend/internal/modules/workspace/leave/request"
 	"hrgo/backend/internal/modules/workspace/leave/response"
 	apperrors "hrgo/backend/internal/shared/errors"
+	"hrgo/backend/internal/shared/workflowcheck"
 )
 
 type Service interface {
@@ -660,8 +661,10 @@ func (s *svc) ReviewRequest(ctx context.Context, orgID, id, actorAccountID strin
 	requiresBalance := err == nil && lt != nil && lt.RequiresBalance
 
 	totalSteps := 1
+	var workflowID string
 	if rule, rErr := s.repo.FindLeaveRuleByType(ctx, lr.LeaveTypeID); rErr == nil && rule != nil && rule.ApprovalWorkflowID != nil && *rule.ApprovalWorkflowID != "" {
-		if count, cErr := s.repo.WorkflowStepCount(ctx, orgID, *rule.ApprovalWorkflowID); cErr == nil && count > 1 {
+		workflowID = *rule.ApprovalWorkflowID
+		if count, cErr := s.repo.WorkflowStepCount(ctx, orgID, workflowID); cErr == nil && count > 1 {
 			totalSteps = count
 		}
 	}
@@ -669,6 +672,16 @@ func (s *svc) ReviewRequest(ctx context.Context, orgID, id, actorAccountID strin
 	currentLevel := lr.CurrentStepOrder
 	if currentLevel <= 0 {
 		currentLevel = 1
+	}
+
+	if workflowID != "" {
+		allowed, requiredRole, stepErr := s.repo.CanActorApproveStep(ctx, orgID, workflowID, actorAccountID, currentLevel)
+		if stepErr != nil {
+			return nil, apperrors.Internal()
+		}
+		if !allowed {
+			return nil, workflowcheck.ForbiddenStepError(currentLevel, requiredRole)
+		}
 	}
 
 	if decision == "APPROVED" && currentLevel < totalSteps {

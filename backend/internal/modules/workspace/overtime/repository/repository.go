@@ -12,6 +12,7 @@ import (
 	"hrgo/backend/internal/modules/workspace/overtime/request"
 	"hrgo/backend/internal/shared/filtering"
 	"hrgo/backend/internal/shared/sorting"
+	"hrgo/backend/internal/shared/workflowcheck"
 )
 
 type CategoryWithRule struct {
@@ -29,6 +30,7 @@ type Repository interface {
 	ValidateEmployee(ctx context.Context, orgID, employeeID string) (bool, error)
 	ValidateWorkflow(ctx context.Context, orgID, workflowID string) (bool, error)
 	GetWorkflowStepCount(ctx context.Context, orgID, workflowID string) (int, error)
+	CanActorApproveStep(ctx context.Context, orgID, workflowID, actorAccountID string, stepOrder int) (bool, string, error)
 
 	ListCategories(ctx context.Context, orgID string, q request.ListOvertimeCategoriesQuery, activeOnly bool) ([]CategoryWithRule, int64, error)
 	FindCategoryByID(ctx context.Context, orgID, id string) (*CategoryWithRule, error)
@@ -86,6 +88,10 @@ func (r *repo) GetWorkflowStepCount(ctx context.Context, orgID, workflowID strin
 		Where("w.id = ? AND w.organization_id = ? AND w.is_active = TRUE AND w.deleted_at IS NULL", workflowID, orgID).
 		Count(&count).Error
 	return int(count), err
+}
+
+func (r *repo) CanActorApproveStep(ctx context.Context, orgID, workflowID, actorAccountID string, stepOrder int) (bool, string, error) {
+	return workflowcheck.CheckStepApprover(ctx, r.db, orgID, workflowID, actorAccountID, stepOrder)
 }
 
 func (r *repo) ListCategories(ctx context.Context, orgID string, q request.ListOvertimeCategoriesQuery, activeOnly bool) ([]CategoryWithRule, int64, error) {

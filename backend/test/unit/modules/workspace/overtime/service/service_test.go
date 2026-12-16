@@ -14,6 +14,7 @@ type fakeOTRepo struct {
 	empValid    bool
 	wfValid     bool
 	wfStepCount int
+	stepActors  map[int]string
 	cat         repository.CategoryWithRule
 	rule        *models.OvertimeRule
 	req         *models.OvertimeRequest
@@ -29,6 +30,16 @@ func (f *fakeOTRepo) ValidateWorkflow(_ context.Context, _, _ string) (bool, err
 }
 func (f *fakeOTRepo) GetWorkflowStepCount(_ context.Context, _, _ string) (int, error) {
 	return f.wfStepCount, nil
+}
+func (f *fakeOTRepo) CanActorApproveStep(_ context.Context, _, _, actorAccountID string, stepOrder int) (bool, string, error) {
+	if len(f.stepActors) == 0 {
+		return true, "", nil
+	}
+	expected, ok := f.stepActors[stepOrder]
+	if !ok || expected == "" {
+		return true, "", nil
+	}
+	return actorAccountID == expected, "Step Approver", nil
 }
 func (f *fakeOTRepo) ListCategories(_ context.Context, _ string, _ request.ListOvertimeCategoriesQuery, _ bool) ([]repository.CategoryWithRule, int64, error) {
 	return []repository.CategoryWithRule{f.cat}, 1, nil
@@ -184,6 +195,7 @@ func TestOvertimeMultiStepWorkflowAndManualEntry(t *testing.T) {
 		empValid:    true,
 		wfValid:     true,
 		wfStepCount: 2,
+		stepActors:  map[int]string{1: "mgr-1", 2: "hr-1"},
 		cat: repository.CategoryWithRule{
 			OvertimeCategory:   models.OvertimeCategory{ID: "cat-1", Code: "WEEKDAY", Name: "Weekday OT", RateMultiplier: 1.5, Status: "ACTIVE"},
 			MinMinutes:         30,
@@ -209,7 +221,10 @@ func TestOvertimeMultiStepWorkflowAndManualEntry(t *testing.T) {
 		t.Fatalf("unexpected create error: %+v", appErr)
 	}
 
-	// Step 1 approval should keep status PENDING and advance step to 2 without creating entry
+	// Step 1 rejection for wrong actor, then approval by mgr-1 should advance step to 2 without creating entry
+	if _, forbiddenErr := svc.ReviewRequest(context.Background(), "org-1", "ot-1", "hr-1", request.ReviewOvertimeRequest{Decision: "APPROVED"}); forbiddenErr == nil || forbiddenErr.Status != 403 {
+		t.Fatalf("expected 403 when wrong role reviews step 1, got %+v", forbiddenErr)
+	}
 	step1, appErr := svc.ReviewRequest(context.Background(), "org-1", "ot-1", "mgr-1", request.ReviewOvertimeRequest{Decision: "APPROVED"})
 	if appErr != nil {
 		t.Fatalf("unexpected step1 review error: %+v", appErr)
@@ -218,7 +233,10 @@ func TestOvertimeMultiStepWorkflowAndManualEntry(t *testing.T) {
 		t.Fatalf("expected PENDING at step 2 with no entry yet, got status=%s step=%d entry=%+v", step1.RequestStatus, step1.CurrentStepOrder, repo.entry)
 	}
 
-	// Step 2 approval should finalize to APPROVED and create entry
+	// Step 2 rejection for wrong actor, then approval by hr-1 should finalize to APPROVED and create entry
+	if _, forbiddenErr := svc.ReviewRequest(context.Background(), "org-1", "ot-1", "mgr-1", request.ReviewOvertimeRequest{Decision: "APPROVED"}); forbiddenErr == nil || forbiddenErr.Status != 403 {
+		t.Fatalf("expected 403 when mgr-1 attempts step 2, got %+v", forbiddenErr)
+	}
 	step2, appErr := svc.ReviewRequest(context.Background(), "org-1", "ot-1", "hr-1", request.ReviewOvertimeRequest{Decision: "APPROVED"})
 	if appErr != nil {
 		t.Fatalf("unexpected step2 review error: %+v", appErr)

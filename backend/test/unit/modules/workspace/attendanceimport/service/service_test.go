@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"encoding/base64"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"hrgo/backend/internal/modules/workspace/attendanceimport/request"
 	"hrgo/backend/internal/modules/workspace/attendanceimport/service"
 	"hrgo/backend/internal/shared/audit"
+	"hrgo/backend/internal/shared/export"
 )
 
 type fakeImportRepo struct {
@@ -89,5 +91,32 @@ func TestImportCSVAndExportFormulaSanitization(t *testing.T) {
 	}, audit.RecordInput{ActorID: "acc-1"})
 	if missingHeaderErr == nil {
 		t.Fatalf("expected validation error when attendanceDate header is missing")
+	}
+}
+
+func TestImportXLSXAndExportData(t *testing.T) {
+	repo := &fakeImportRepo{
+		employees: map[string]string{"EMP-001": "emp-uuid-1"},
+	}
+	svc := service.New(repo, nil)
+
+	xlsxBytes, err := export.BuildXLSX(
+		"Attendance",
+		[]string{"employeeCode", "attendanceDate", "checkIn", "checkOut", "status", "remarks"},
+		[][]string{{"EMP-001", "2026-11-21", "09:00", "18:00", "PRESENT", "Excel import"}},
+	)
+	if err != nil {
+		t.Fatalf("BuildXLSX failed: %v", err)
+	}
+
+	batch, appErr := svc.ImportCSV(context.Background(), "org-1", "acc-1", request.ImportAttendanceCSVRequest{
+		FileReference: "nov-import.xlsx",
+		XLSXBase64:    base64.StdEncoding.EncodeToString(xlsxBytes),
+	}, audit.RecordInput{ActorID: "acc-1"})
+	if appErr != nil {
+		t.Fatalf("unexpected xlsx import error: %+v", appErr)
+	}
+	if batch.SuccessRows != 1 || batch.FailedRows != 0 || batch.ImportStatus != "COMPLETED" {
+		t.Fatalf("unexpected xlsx import batch result: %+v", batch)
 	}
 }

@@ -7,7 +7,8 @@ import (
 
 type ImportAttendanceCSVRequest struct {
 	FileReference string `json:"fileReference" binding:"required,max=255"`
-	CSVContent    string `json:"csvContent" binding:"required"`
+	CSVContent    string `json:"csvContent"`
+	XLSXBase64    string `json:"xlsxBase64"`
 }
 
 type ListImportBatchesQuery struct {
@@ -24,4 +25,5 @@ type ExportAttendanceQuery struct {
 	To       string `form:"to"`
 	BranchID string `form:"branchId"`
 	Status   string `form:"status"`
+	Format   string `form:"format"`
 }
