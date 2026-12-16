@@ -1,0 +1,53 @@
+{
+  "title": "Approval Workflows",
+  "description": "Configure multi-level approval chains for Leave, Overtime, and Attendance Corrections",
+  "actions": {
+    "new": "New Workflow",
+    "edit": "Edit workflow",
+    "delete": "Delete workflow",
+    "add_step": "Add Step",
+    "save_changes": "Save Changes",
+    "create": "Create Workflow",
+    "cancel": "Cancel"
+  },
+  "filters": {
+    "search_placeholder": "Search workflow name...",
+    "all_modules": "All modules"
+  },
+  "modules": {
+    "LEAVE": "Leave Management",
+    "OVERTIME": "Overtime Management",
+    "ATTENDANCE_CORRECTION": "Attendance Correction"
+  },
+  "columns": {
+    "name": "Workflow Name",
+    "module": "Module",
+    "chain": "Approval Chain",
+    "status": "Status",
+    "actions": "Actions",
+    "no_steps": "No steps",
+    "role_fallback": "Role"
+  },
+  "empty": {
+    "title": "No approval workflows configured",
+    "description": "Create a workflow to define multi-step role approvals for leave and overtime requests."
+  },
+  "dialog": {
+    "edit_title": "Edit Approval Workflow",
+    "create_title": "Create Approval Workflow",
+    "description": "Define the ordered sequence of approver roles for this module.",
+    "workflow_name": "Workflow Name",
+    "workflow_name_placeholder": "Standard 2-Step Leave Approval",
+    "module": "Module",
+    "workflow_active": "Workflow Active",
+    "approval_steps": "Approval Steps",
+    "select_approver_role": "Select approver role",
+    "approval_type_any": "Any",
+    "approval_type_all": "All"
+  },
+  "toast": {
+    "created": "Approval workflow created.",
+    "updated": "Approval workflow updated.",
+    "deleted": "Approval workflow deleted."
+  }
+}

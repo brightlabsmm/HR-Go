@@ -46,7 +46,7 @@ import {
 } from "@/shared/queries/attendance-import.query"
 import { useBranchesQuery } from "@/shared/queries/branch.query"
 import {
-  exportAttendanceCsv,
+  exportAttendanceFile,
   type AttendanceImportBatch,
 } from "@/shared/services/attendance-import.service"
 import { toast } from "@/shared/stores/toast.store"
@@ -96,10 +96,7 @@ function getCurrentMonthBounds() {
   }
 }
 
-function downloadCsvFile(filename: string, content: string) {
-  const blob = new Blob(["\uFEFF" + content], {
-    type: "text/csv;charset=utf-8;",
-  })
+function downloadBlobFile(filename: string, blob: Blob) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement("a")
   link.href = url
@@ -108,6 +105,22 @@ function downloadCsvFile(filename: string, content: string) {
   link.click()
   link.remove()
   URL.revokeObjectURL(url)
+}
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer)
+  let binary = ""
+  for (let i = 0; i < bytes.byteLength; i++) {
+    binary += String.fromCharCode(bytes[i])
+  }
+  return btoa(binary)
+}
+
+function downloadCsvFile(filename: string, content: string) {
+  const blob = new Blob(["\uFEFF" + content], {
+    type: "text/csv;charset=utf-8;",
+  })
+  downloadBlobFile(filename, blob)
 }
 
 function countCsvDataRows(csv: string) {
@@ -131,6 +144,7 @@ export function AttendanceImportPage() {
   const [showImportDialog, setShowImportDialog] = useState(false)
   const [fileRef, setFileRef] = useState("attendance-import.csv")
   const [csvContent, setCsvContent] = useState(`${IMPORT_TEMPLATE_HEADER}\n`)
+  const [xlsxBase64, setXlsxBase64] = useState("")
 
   const defaultBounds = getCurrentMonthBounds()
   const [showExportDialog, setShowExportDialog] = useState(false)
@@ -138,6 +152,7 @@ export function AttendanceImportPage() {
   const [exportTo, setExportTo] = useState(defaultBounds.to)
   const [exportBranchId, setExportBranchId] = useState("all")
   const [exportStatus, setExportStatus] = useState("all")
+  const [exportFormat, setExportFormat] = useState<"csv" | "xlsx">("xlsx")
   const [exporting, setExporting] = useState(false)
 
   const [errorBatch, setErrorBatch] = useState<AttendanceImportBatch | null>(
@@ -152,13 +167,21 @@ export function AttendanceImportPage() {
   async function handleFileSelect(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     if (!file) return
-    const text = await file.text()
     setFileRef(file.name)
-    setCsvContent(text)
-    const count = countCsvDataRows(text)
-    toast.success(
-      t("imports.import_dialog.file_loaded", { name: file.name, rows: count })
-    )
+    if (file.name.toLowerCase().endsWith(".xlsx")) {
+      const buf = await file.arrayBuffer()
+      setXlsxBase64(arrayBufferToBase64(buf))
+      setCsvContent("")
+      toast.success(t("imports.import_dialog.file_loaded", { name: file.name, rows: 1 }))
+    } else {
+      const text = await file.text()
+      setXlsxBase64("")
+      setCsvContent(text)
+      const count = countCsvDataRows(text)
+      toast.success(
+        t("imports.import_dialog.file_loaded", { name: file.name, rows: count })
+      )
+    }
     event.target.value = ""
   }
 
@@ -167,14 +190,15 @@ export function AttendanceImportPage() {
     try {
       const from = exportFrom.trim() || undefined
       const to = exportTo.trim() || undefined
-      const csv = await exportAttendanceCsv({
+      const blob = await exportAttendanceFile({
         from,
         to,
         branchId: exportBranchId === "all" ? undefined : exportBranchId,
         status: exportStatus === "all" ? undefined : exportStatus,
+        format: exportFormat,
       })
       const suffix = from && to ? `-${from}-to-${to}` : ""
-      downloadCsvFile(`attendance-export${suffix}.csv`, csv)
+      downloadBlobFile(`attendance-export${suffix}.${exportFormat}`, blob)
       setShowExportDialog(false)
       toast.success(t("imports.export_dialog.success"))
     } catch (err) {
@@ -381,7 +405,7 @@ export function AttendanceImportPage() {
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".csv,text/csv"
+                  accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                   className="hidden"
                   onChange={(e) => void handleFileSelect(e)}
                 />
@@ -438,10 +462,12 @@ export function AttendanceImportPage() {
             <Button
               type="button"
               loading={importMut.isPending}
-              disabled={!fileRef.trim() || detectedRows === 0}
+              disabled={!fileRef.trim() || (detectedRows === 0 && !xlsxBase64)}
               onClick={() =>
                 importMut.mutate(
-                  { fileReference: fileRef.trim(), csvContent },
+                  xlsxBase64
+                    ? { fileReference: fileRef.trim(), xlsxBase64 }
+                    : { fileReference: fileRef.trim(), csvContent },
                   {
                     onSuccess: (res) => {
                       setShowImportDialog(false)
@@ -546,6 +572,27 @@ export function AttendanceImportPage() {
                   </SelectContent>
                 </Select>
               </div>
+            </div>
+            <div>
+              <Label htmlFor="exp-format">Format</Label>
+              <Select
+                items={[
+                  { value: "xlsx", label: "Excel (.xlsx)" },
+                  { value: "csv", label: "CSV (.csv)" },
+                ]}
+                value={exportFormat}
+                onValueChange={(val) =>
+                  setExportFormat(val === "csv" ? "csv" : "xlsx")
+                }
+              >
+                <SelectTrigger id="exp-format" className="mt-1 w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="xlsx">Excel (.xlsx)</SelectItem>
+                  <SelectItem value="csv">CSV (.csv)</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
           <DialogFooter>
