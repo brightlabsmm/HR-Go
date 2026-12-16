@@ -2955,6 +2955,14 @@ paths:
       responses:
         "201": { description: Manual attendance recorded }
 
+  /api/v1/workspace/attendance/recalculate:
+    post:
+      tags: [Workspace - Attendance]
+      summary: Recalculate derived attendance day summaries over unlocked date range
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Recalculated attendance day count }
+
   /api/v1/workspace/attendance/records:
     get:
       tags: [Workspace - Attendance]
@@ -2973,6 +2981,14 @@ paths:
       responses:
         "200": { description: Attendance record details }
 
+  /api/v1/workspace/attendance/punches:
+    get:
+      tags: [Workspace - Attendance]
+      summary: List raw attendance check-in/check-out punch logs
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated attendance punches }
+
   /api/v1/workspace/attendance/summary:
     get:
       tags: [Workspace - Attendance]
@@ -2980,6 +2996,30 @@ paths:
       security: [{ BearerAuth: [] }]
       responses:
         "200": { description: Aggregated present/late/absent/worked metrics }
+
+  /api/v1/workspace/attendance/locks:
+    get:
+      tags: [Workspace - Attendance]
+      summary: List organization or branch attendance lock periods
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated attendance locks }
+    post:
+      tags: [Workspace - Attendance]
+      summary: Lock an attendance date range against punches, corrections, and recalculations
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Created attendance lock }
+
+  /api/v1/workspace/attendance/locks/{id}/release:
+    post:
+      tags: [Workspace - Attendance]
+      summary: Release an active attendance lock period
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Released attendance lock }
 
   /api/v1/workspace/attendance/corrections:
     get:
@@ -3077,6 +3117,14 @@ paths:
       responses:
         "201": { description: Created leave type }
 
+  /api/v1/workspace/leave/types/seed-defaults:
+    post:
+      tags: [Workspace - Leave Management]
+      summary: Idempotently seed starter leave types and rules for the organization
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Seeded starter leave types summary }
+
   /api/v1/workspace/leave/types/{id}:
     put:
       tags: [Workspace - Leave Management]
@@ -3086,6 +3134,32 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         "200": { description: Updated leave type }
+    delete:
+      tags: [Workspace - Leave Management]
+      summary: Delete leave type
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Deleted leave type }
+
+  /api/v1/workspace/leave/types/{id}/rule:
+    put:
+      tags: [Workspace - Leave Management]
+      summary: Update leave type rule and approval workflow binding
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Updated leave rule }
+
+  /api/v1/workspace/leave/rules:
+    get:
+      tags: [Workspace - Leave Management]
+      summary: List configured leave rules
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Configured leave rules }
 
   /api/v1/workspace/leave/balances:
     get:
@@ -3095,7 +3169,21 @@ paths:
       responses:
         "200": { description: Employee leave balances }
 
+  /api/v1/workspace/leave/balances/allocate:
+    post:
+      tags: [Workspace - Leave Management]
+      summary: Allocate annual leave balances to employees
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Allocated leave balances }
+
   /api/v1/workspace/leave/adjustments:
+    get:
+      tags: [Workspace - Leave Management]
+      summary: List leave balance adjustments
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated leave balance adjustments }
     post:
       tags: [Workspace - Leave Management]
       summary: Adjust employee leave balance
@@ -3116,6 +3204,32 @@ paths:
       security: [{ BearerAuth: [] }]
       responses:
         "201": { description: Leave request created }
+
+  /api/v1/workspace/leave/requests/manual:
+    post:
+      tags: [Workspace - Leave Management]
+      summary: Record HR manual leave request
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Manual leave request recorded }
+
+  /api/v1/workspace/leave/requests/{id}:
+    get:
+      tags: [Workspace - Leave Management]
+      summary: Get leave request details with approval timeline
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Leave request detail }
+    put:
+      tags: [Workspace - Leave Management]
+      summary: Edit and resubmit rejected leave request
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Resubmitted leave request }
 
   /api/v1/workspace/leave/requests/{id}/review:
     post:
@@ -3141,6 +3255,42 @@ paths:
       responses:
         "201": { description: Created overtime category }
 
+  /api/v1/workspace/overtime/categories/{id}:
+    put:
+      tags: [Workspace - Overtime Management]
+      summary: Update overtime category
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Updated overtime category }
+    delete:
+      tags: [Workspace - Overtime Management]
+      summary: Delete overtime category
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Deleted overtime category }
+
+  /api/v1/workspace/overtime/categories/{id}/rule:
+    put:
+      tags: [Workspace - Overtime Management]
+      summary: Update overtime rule and approval workflow binding
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Updated overtime rule }
+
+  /api/v1/workspace/overtime/rules:
+    get:
+      tags: [Workspace - Overtime Management]
+      summary: List configured overtime rules
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Configured overtime rules }
+
   /api/v1/workspace/overtime/requests:
     get:
       tags: [Workspace - Overtime Management]
@@ -3154,6 +3304,24 @@ paths:
       security: [{ BearerAuth: [] }]
       responses:
         "201": { description: Overtime request created }
+
+  /api/v1/workspace/overtime/requests/{id}:
+    get:
+      tags: [Workspace - Overtime Management]
+      summary: Get overtime request details with approval timeline
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Overtime request detail }
+    put:
+      tags: [Workspace - Overtime Management]
+      summary: Edit and resubmit rejected overtime request
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Resubmitted overtime request }
 
   /api/v1/workspace/overtime/requests/{id}/review:
     post:
@@ -3172,6 +3340,12 @@ paths:
       security: [{ BearerAuth: [] }]
       responses:
         "200": { description: Approved overtime entries }
+    post:
+      tags: [Workspace - Overtime Management]
+      summary: Record HR manual approved overtime entry
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Created manual overtime entry }
 
   # =========================================================================
   # PHASE 2: MOBILE SELF-SERVICE
@@ -3269,6 +3443,14 @@ paths:
       responses:
         "200": { description: Daily attendance/holiday statuses for requested year/month }
 
+  /api/v1/workspace/mobile/leave/types:
+    get:
+      tags: [Workspace - Mobile Self-Service]
+      summary: List active organization leave types
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Active leave types }
+
   /api/v1/workspace/mobile/leave/balances:
     get:
       tags: [Workspace - Mobile Self-Service]
@@ -3290,6 +3472,24 @@ paths:
       security: [{ BearerAuth: [] }]
       responses:
         "201": { description: Created leave request }
+
+  /api/v1/workspace/mobile/leave/requests/{id}:
+    get:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Get self leave request detail
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Leave request detail }
+    put:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Edit and resubmit rejected self leave request
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Resubmitted leave request }
 
   /api/v1/workspace/mobile/leave/requests/{id}/cancel:
     post:
@@ -3322,6 +3522,34 @@ paths:
       security: [{ BearerAuth: [] }]
       responses:
         "201": { description: Created overtime request }
+
+  /api/v1/workspace/mobile/overtime/requests/{id}:
+    get:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Get self overtime request detail
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Overtime request detail }
+    put:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Edit and resubmit rejected self overtime request
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Resubmitted overtime request }
+
+  /api/v1/workspace/mobile/overtime/requests/{id}/cancel:
+    post:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Cancel pending self overtime request
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Cancelled overtime request }
 
   # =========================================================================
   # Phase 3: Control Settings, Audit Logs & Platform Reporting
@@ -3423,9 +3651,30 @@ paths:
       summary: Generate or export platform organization overview report
       security: [{ BearerAuth: [] }]
       parameters:
+        - { name: status, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: formId, in: query, schema: { type: string, format: uuid } }
         - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
       responses:
         "200": { description: Overview JSON or CSV/XLSX download }
+
+  /api/v1/control/reports/employees:
+    get:
+      tags: [Control - Platform Reports]
+      summary: Generate or export platform cross-tenant employee directory report
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: organizationId, in: query, schema: { type: string, format: uuid } }
+        - { name: status, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: formId, in: query, schema: { type: string, format: uuid } }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
+      responses:
+        "200": { description: Platform employee directory JSON or CSV/XLSX download }
 
   /api/v1/control/reports/runs:
     get:
@@ -3620,6 +3869,29 @@ paths:
       summary: Employee report (JSON, CSV, or XLSX)
       security: [{ BearerAuth: [] }]
       parameters:
+        - { name: formId, in: query, schema: { type: string, format: uuid } }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
+      responses:
+        "200": { description: Generated report }
+
+  /api/v1/workspace/reports/branches:
+    get:
+      tags: [Workspace - Reports]
+      summary: Branch report (JSON, CSV, or XLSX)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: formId, in: query, schema: { type: string, format: uuid } }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
+      responses:
+        "200": { description: Generated report }
+
+  /api/v1/workspace/reports/departments:
+    get:
+      tags: [Workspace - Reports]
+      summary: Department report (JSON, CSV, or XLSX)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: formId, in: query, schema: { type: string, format: uuid } }
         - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
       responses:
         "200": { description: Generated report }
@@ -3630,6 +3902,7 @@ paths:
       summary: Attendance report (JSON, CSV, or XLSX)
       security: [{ BearerAuth: [] }]
       parameters:
+        - { name: formId, in: query, schema: { type: string, format: uuid } }
         - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
       responses:
         "200": { description: Generated report }
@@ -3640,6 +3913,7 @@ paths:
       summary: Overtime report (JSON, CSV, or XLSX)
       security: [{ BearerAuth: [] }]
       parameters:
+        - { name: formId, in: query, schema: { type: string, format: uuid } }
         - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
       responses:
         "200": { description: Generated report }
@@ -3650,6 +3924,7 @@ paths:
       summary: Leave report (JSON, CSV, or XLSX)
       security: [{ BearerAuth: [] }]
       parameters:
+        - { name: formId, in: query, schema: { type: string, format: uuid } }
         - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
       responses:
         "200": { description: Generated report }
@@ -3660,6 +3935,7 @@ paths:
       summary: Shift report (JSON, CSV, or XLSX)
       security: [{ BearerAuth: [] }]
       parameters:
+        - { name: formId, in: query, schema: { type: string, format: uuid } }
         - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
       responses:
         "200": { description: Generated report }
@@ -3670,6 +3946,29 @@ paths:
       summary: Holiday report (JSON, CSV, or XLSX)
       security: [{ BearerAuth: [] }]
       parameters:
+        - { name: formId, in: query, schema: { type: string, format: uuid } }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
+      responses:
+        "200": { description: Generated report }
+
+  /api/v1/workspace/reports/exits:
+    get:
+      tags: [Workspace - Reports]
+      summary: Employee exit and resignation report (JSON, CSV, or XLSX)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: formId, in: query, schema: { type: string, format: uuid } }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
+      responses:
+        "200": { description: Generated report }
+
+  /api/v1/workspace/reports/kpis:
+    get:
+      tags: [Workspace - Reports]
+      summary: KPI appraisal report (JSON, CSV, or XLSX)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: formId, in: query, schema: { type: string, format: uuid } }
         - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
       responses:
         "200": { description: Generated report }
