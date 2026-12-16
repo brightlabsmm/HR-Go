@@ -17,6 +17,7 @@ import {
   MobileOvertimeRequest,
   overtimeApi,
 } from '../services/api/overtimeApi';
+import { useLocale } from '../context/LocaleContext';
 
 type TabType = 'All' | 'Pending' | 'Approved' | 'Rejected';
 
@@ -27,6 +28,8 @@ function fmtHours(minutes: number): string {
 
 export default function OvertimeScreen() {
   const router = useRouter();
+  const { messages } = useLocale();
+  const t = messages.overtime;
   const [tab, setTab] = useState<TabType>('All');
   const [requests, setRequests] = useState<MobileOvertimeRequest[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -38,7 +41,7 @@ export default function OvertimeScreen() {
       const res = await overtimeApi.listRequests({ pageSize: 50 });
       setRequests(res?.items ?? []);
     } catch (err: any) {
-      Alert.alert('Load Failed', err?.message || 'Unable to load overtime requests.');
+      Alert.alert(t.loadFailed, err?.message || t.loadError);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -82,7 +85,7 @@ export default function OvertimeScreen() {
           >
             <Ionicons name="chevron-back" size={22} color={colors.primary} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Overtime</Text>
+          <Text style={styles.headerTitle}>{t.title}</Text>
         </View>
 
         <TouchableOpacity
@@ -91,7 +94,7 @@ export default function OvertimeScreen() {
           onPress={() => router.push('/new-overtime')}
         >
           <Ionicons name="add" size={18} color="#ffffff" />
-          <Text style={styles.requestButtonText}>Request</Text>
+          <Text style={styles.requestButtonText}>{t.requestButton}</Text>
         </TouchableOpacity>
       </View>
 
@@ -105,32 +108,38 @@ export default function OvertimeScreen() {
         {/* Top Summary Card */}
         <View style={styles.summaryCard}>
           <View style={styles.summaryCol}>
-            <Text style={styles.summaryLabel}>Approved</Text>
+            <Text style={styles.summaryLabel}>{t.approvedLabel}</Text>
             <Text style={styles.summaryValue}>{fmtHours(approvedMins)}</Text>
           </View>
           <View style={styles.summaryCol}>
-            <Text style={styles.summaryLabel}>Pending</Text>
+            <Text style={styles.summaryLabel}>{t.pendingLabel}</Text>
             <Text style={styles.summaryValue}>{fmtHours(pendingMins)}</Text>
           </View>
           <View style={styles.summaryCol}>
-            <Text style={styles.summaryLabel}>Requests</Text>
+            <Text style={styles.summaryLabel}>{t.requestsLabel}</Text>
             <Text style={styles.summaryValue}>{requests.length}</Text>
           </View>
         </View>
 
         {/* Status Tabs */}
         <View style={styles.tabsContainer}>
-          {(['All', 'Pending', 'Approved', 'Rejected'] as TabType[]).map((t) => {
-            const active = tab === t;
+          {(['All', 'Pending', 'Approved', 'Rejected'] as TabType[]).map((tabKey) => {
+            const active = tab === tabKey;
+            const tabLabels: Record<TabType, string> = {
+              All: t.tabAll,
+              Pending: t.tabPending,
+              Approved: t.tabApproved,
+              Rejected: t.tabRejected,
+            };
             return (
               <TouchableOpacity
-                key={t}
+                key={tabKey}
                 style={[styles.tabButton, active && styles.tabButtonActive]}
-                onPress={() => setTab(t)}
+                onPress={() => setTab(tabKey)}
                 activeOpacity={0.8}
               >
                 <Text style={[styles.tabText, active && styles.tabTextActive]}>
-                  {t}
+                  {tabLabels[tabKey]}
                 </Text>
               </TouchableOpacity>
             );
@@ -142,8 +151,8 @@ export default function OvertimeScreen() {
           <ActivityIndicator style={{ marginTop: 28 }} color={colors.primary} />
         ) : filteredRequests.length === 0 ? (
           <View style={styles.card}>
-            <Text style={styles.cardDate}>No overtime requests</Text>
-            <Text style={styles.detailValue}>Tap &ldquo;Request&rdquo; to log an overtime request.</Text>
+            <Text style={styles.cardDate}>{t.emptyTitle}</Text>
+            <Text style={styles.detailValue}>{t.emptyBody}</Text>
           </View>
         ) : (
         <View style={styles.list}>
@@ -179,12 +188,12 @@ export default function OvertimeScreen() {
                 {isOpen && (
                   <View style={styles.expandedContent}>
                     <View style={styles.detailRow}>
-                      <Text style={styles.detailLabel}>Reason</Text>
+                      <Text style={styles.detailLabel}>{t.reasonLabel}</Text>
                       <Text style={styles.detailValue}>{item.reason}</Text>
                     </View>
 
                     <View style={styles.detailRow}>
-                      <Text style={styles.detailLabel}>Decision</Text>
+                      <Text style={styles.detailLabel}>{t.decisionLabel}</Text>
                       <Text
                         style={[
                           styles.detailValue,
@@ -193,7 +202,7 @@ export default function OvertimeScreen() {
                       >
                         {item.decisionNotes ||
                           (item.requestStatus === 'PENDING'
-                            ? 'Waiting for manager review'
+                            ? t.waitingReview
                             : item.requestStatus)}
                       </Text>
                     </View>
@@ -204,7 +213,7 @@ export default function OvertimeScreen() {
                         activeOpacity={0.8}
                         onPress={() => router.push('/new-overtime')}
                       >
-                        <Text style={styles.resubmitButtonText}>Edit and resubmit</Text>
+                        <Text style={styles.resubmitButtonText}>{t.editAndResubmit}</Text>
                       </TouchableOpacity>
                     )}
                   </View>

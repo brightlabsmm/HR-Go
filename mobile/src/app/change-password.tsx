@@ -14,10 +14,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/theme';
 import { authApi } from '../services/api/authApi';
 import { useAuth } from '../context/AuthContext';
+import { useLocale } from '../context/LocaleContext';
 
 export default function ChangePasswordScreen() {
   const router = useRouter();
   const { mustChangePassword, clearMustChangePassword, logout } = useAuth();
+  const { messages } = useLocale();
+  const t = messages.changePassword;
 
   const [currentPw, setCurrentPw] = useState('');
   const [newPw, setNewPw] = useState('');
@@ -30,15 +33,15 @@ export default function ChangePasswordScreen() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const checks = [
-    { label: 'At least 8 characters', ok: newPw.length >= 8 },
-    { label: 'An uppercase and a lowercase letter', ok: /[A-Z]/.test(newPw) && /[a-z]/.test(newPw) },
-    { label: 'At least one number', ok: /\d/.test(newPw) },
-    { label: 'A symbol such as ! @ #', ok: /[^A-Za-z0-9]/.test(newPw) },
+    { label: t.ruleLength, ok: newPw.length >= 8 },
+    { label: t.ruleCase, ok: /[A-Z]/.test(newPw) && /[a-z]/.test(newPw) },
+    { label: t.ruleNumber, ok: /\d/.test(newPw) },
+    { label: t.ruleSymbol, ok: /[^A-Za-z0-9]/.test(newPw) },
   ];
 
   const score = checks.filter((c) => c.ok).length;
   const scoreColors = ['#C2261C', '#C2261C', '#D97706', '#1787f5', '#12805C'];
-  const strengthLabels = ['Too weak', 'Weak', 'Fair', 'Good', 'Strong'];
+  const strengthLabels = [t.strengthTooWeak, t.strengthWeak, t.strengthFair, t.strengthGood, t.strengthStrong];
   const strengthTextColors = ['#A3231A', '#A3231A', '#8A4B00', '#1269C7', '#0E6B4C'];
 
   const barColor = scoreColors[score];
@@ -47,15 +50,15 @@ export default function ChangePasswordScreen() {
 
   const handleUpdate = async () => {
     if (!currentPw) {
-      setErrorMessage('Please enter your current password.');
+      setErrorMessage(t.errCurrentRequired);
       return;
     }
     if (newPw.length < 8) {
-      setErrorMessage('New password must be at least 8 characters.');
+      setErrorMessage(t.errMinLength);
       return;
     }
     if (newPw !== confirmPw) {
-      setErrorMessage('New passwords do not match.');
+      setErrorMessage(t.errMismatch);
       return;
     }
 
@@ -73,7 +76,7 @@ export default function ChangePasswordScreen() {
         await clearMustChangePassword();
       }
 
-      Alert.alert('Success', 'Your password has been updated successfully.', [
+      Alert.alert(t.successTitle, t.successBody, [
         {
           text: 'OK',
           onPress: () => {
@@ -86,9 +89,9 @@ export default function ChangePasswordScreen() {
         },
       ]);
     } catch (err: any) {
-      const msg = err.message || 'Failed to update password. Please check your current password.';
+      const msg = err.message || t.failedBody;
       setErrorMessage(msg);
-      Alert.alert('Change Password Failed', msg);
+      Alert.alert(t.failedTitle, msg);
     } finally {
       setSubmitting(false);
     }
@@ -117,7 +120,7 @@ export default function ChangePasswordScreen() {
             <Ionicons name="log-out-outline" size={22} color={colors.primary} />
           </TouchableOpacity>
         )}
-        <Text style={styles.headerTitle}>Change password</Text>
+        <Text style={styles.headerTitle}>{t.title}</Text>
       </View>
 
       <ScrollView
@@ -126,7 +129,7 @@ export default function ChangePasswordScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <Text style={styles.headerNote}>
-          You will stay signed in on this device. Other devices will need to sign in again.
+          {t.headerNote}
         </Text>
 
         {errorMessage && (
@@ -138,14 +141,14 @@ export default function ChangePasswordScreen() {
 
         {/* Current Password */}
         <View style={styles.fieldGroup}>
-          <Text style={styles.fieldLabel}>Current password</Text>
+          <Text style={styles.fieldLabel}>{t.currentLabel}</Text>
           <View style={styles.inputWrapper}>
             <TextInput
               style={styles.input}
               value={currentPw}
               onChangeText={setCurrentPw}
               secureTextEntry={!showCurrent}
-              placeholder="Enter current password"
+              placeholder={t.currentPlaceholder}
               placeholderTextColor={colors.textMuted}
             />
             <TouchableOpacity
@@ -163,14 +166,14 @@ export default function ChangePasswordScreen() {
 
         {/* New Password */}
         <View style={styles.fieldGroup}>
-          <Text style={styles.fieldLabel}>New password</Text>
+          <Text style={styles.fieldLabel}>{t.newLabel}</Text>
           <View style={styles.inputWrapper}>
             <TextInput
               style={styles.input}
               value={newPw}
               onChangeText={setNewPw}
               secureTextEntry={!showNew}
-              placeholder="Enter new password"
+              placeholder={t.newPlaceholder}
               placeholderTextColor={colors.textMuted}
             />
             <TouchableOpacity
@@ -229,14 +232,14 @@ export default function ChangePasswordScreen() {
 
         {/* Confirm New Password */}
         <View style={styles.fieldGroup}>
-          <Text style={styles.fieldLabel}>Confirm new password</Text>
+          <Text style={styles.fieldLabel}>{t.confirmLabel}</Text>
           <View style={styles.inputWrapper}>
             <TextInput
               style={styles.input}
               value={confirmPw}
               onChangeText={setConfirmPw}
               secureTextEntry={!showConfirm}
-              placeholder="Confirm new password"
+              placeholder={t.confirmPlaceholder}
               placeholderTextColor={colors.textMuted}
             />
             <TouchableOpacity
@@ -262,7 +265,7 @@ export default function ChangePasswordScreen() {
           {submitting ? (
             <ActivityIndicator color="#ffffff" />
           ) : (
-            <Text style={styles.updateButtonText}>Update password</Text>
+            <Text style={styles.updateButtonText}>{t.updateButton}</Text>
           )}
         </TouchableOpacity>
       </ScrollView>

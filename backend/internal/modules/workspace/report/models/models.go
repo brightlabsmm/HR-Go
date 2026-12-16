@@ -163,6 +163,50 @@ type HolidayReportRow struct {
 	IsPaid      bool      `gorm:"column:is_paid"`
 }
 
+type BranchReportRow struct {
+	BranchID      string `gorm:"column:branch_id"`
+	BranchCode    string `gorm:"column:branch_code"`
+	BranchName    string `gorm:"column:branch_name"`
+	Address       string `gorm:"column:address"`
+	Status        string `gorm:"column:status"`
+	EmployeeCount int    `gorm:"column:employee_count"`
+}
+
+type DepartmentReportRow struct {
+	DepartmentID   string `gorm:"column:department_id"`
+	DepartmentCode string `gorm:"column:department_code"`
+	DepartmentName string `gorm:"column:department_name"`
+	BranchName     string `gorm:"column:branch_name"`
+	Status         string `gorm:"column:status"`
+	EmployeeCount  int    `gorm:"column:employee_count"`
+}
+
+type ExitReportRow struct {
+	ExitID         string    `gorm:"column:exit_id"`
+	EmployeeID     string    `gorm:"column:employee_id"`
+	EmployeeCode   string    `gorm:"column:employee_code"`
+	EmployeeName   string    `gorm:"column:employee_name"`
+	BranchName     string    `gorm:"column:branch_name"`
+	DepartmentName string    `gorm:"column:department_name"`
+	ExitType       string    `gorm:"column:exit_type"`
+	EffectiveDate  time.Time `gorm:"column:effective_date"`
+	DecisionStatus string    `gorm:"column:decision_status"`
+	Reason         string    `gorm:"column:reason"`
+}
+
+type KPIReportRow struct {
+	KPIID          string    `gorm:"column:kpi_id"`
+	EmployeeID     string    `gorm:"column:employee_id"`
+	EmployeeCode   string    `gorm:"column:employee_code"`
+	EmployeeName   string    `gorm:"column:employee_name"`
+	BranchName     string    `gorm:"column:branch_name"`
+	DepartmentName string    `gorm:"column:department_name"`
+	KPIName        string    `gorm:"column:kpi_name"`
+	Score          float64   `gorm:"column:score"`
+	EvaluationDate time.Time `gorm:"column:evaluation_date"`
+	Notes          string    `gorm:"column:notes"`
+}
+
 type MobileAttendanceTotals struct {
 	TotalDays         int `gorm:"column:total_days"`
 	PresentDays       int `gorm:"column:present_days"`

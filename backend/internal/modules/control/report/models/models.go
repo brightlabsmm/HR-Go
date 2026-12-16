@@ -78,3 +78,18 @@ type OrganizationOverviewRow struct {
 	ActiveAccountCount int       `gorm:"column:active_account_count"`
 	CreatedAt          time.Time `gorm:"column:created_at"`
 }
+
+type PlatformEmployeeReportRow struct {
+	EmployeeID       string     `gorm:"column:employee_id"`
+	OrganizationID   string     `gorm:"column:organization_id"`
+	OrganizationCode string     `gorm:"column:organization_code"`
+	OrganizationName string     `gorm:"column:organization_name"`
+	EmployeeCode     string     `gorm:"column:employee_code"`
+	EmployeeName     string     `gorm:"column:employee_name"`
+	Email            string     `gorm:"column:email"`
+	BranchName       string     `gorm:"column:branch_name"`
+	DepartmentName   string     `gorm:"column:department_name"`
+	PositionName     string     `gorm:"column:position_name"`
+	EmploymentStatus string     `gorm:"column:employment_status"`
+	DateOfJoining    *time.Time `gorm:"column:date_of_joining"`
+}

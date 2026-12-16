@@ -14,6 +14,7 @@ import (
 	"hrgo/backend/internal/modules/control/report/request"
 	"hrgo/backend/internal/modules/control/report/response"
 	apperrors "hrgo/backend/internal/shared/errors"
+	"hrgo/backend/internal/shared/reportutil"
 )
 
 type Service interface {
@@ -28,6 +29,7 @@ type Service interface {
 	DeleteForm(ctx context.Context, formID string) *apperrors.Error
 
 	OrganizationOverview(ctx context.Context, actorID string, f request.OrganizationOverviewFilter, recordRun bool) (*response.PlatformGeneratedReportResponse, *apperrors.Error)
+	PlatformEmployees(ctx context.Context, actorID string, f request.OrganizationOverviewFilter, recordRun bool) (*response.PlatformGeneratedReportResponse, *apperrors.Error)
 	ExecuteRun(ctx context.Context, actorID string, req request.ExecutePlatformReportRunRequest) (*response.PlatformGeneratedReportResponse, *apperrors.Error)
 	ListRuns(ctx context.Context, q request.ListPlatformReportRunsQuery) ([]response.PlatformReportRunResponse, int64, *apperrors.Error)
 	ExportRun(ctx context.Context, runID string) (string, []string, [][]string, *apperrors.Error)
@@ -201,7 +203,12 @@ func (s *svc) DeleteForm(ctx context.Context, formID string) *apperrors.Error {
 
 func (s *svc) OrganizationOverview(ctx context.Context, actorID string, f request.OrganizationOverviewFilter, recordRun bool) (*response.PlatformGeneratedReportResponse, *apperrors.Error) {
 	def, _ := s.repo.FindDefinitionByCode(ctx, "PLATFORM_ORG_OVERVIEW")
-	return s.generateOverview(ctx, actorID, def, f, recordRun)
+	return s.generateReport(ctx, actorID, "ORGANIZATIONS", def, f, recordRun)
+}
+
+func (s *svc) PlatformEmployees(ctx context.Context, actorID string, f request.OrganizationOverviewFilter, recordRun bool) (*response.PlatformGeneratedReportResponse, *apperrors.Error) {
+	def, _ := s.repo.FindDefinitionByCode(ctx, "PLATFORM_EMPLOYEE_REPORT")
+	return s.generateReport(ctx, actorID, "EMPLOYEES", def, f, recordRun)
 }
 
 func (s *svc) ExecuteRun(ctx context.Context, actorID string, req request.ExecutePlatformReportRunRequest) (*response.PlatformGeneratedReportResponse, *apperrors.Error) {
@@ -220,7 +227,7 @@ func (s *svc) ExecuteRun(ctx context.Context, actorID string, req request.Execut
 		}
 		return nil, apperrors.Internal()
 	}
-	return s.generateOverview(ctx, actorID, def, req.Filters, true)
+	return s.generateReport(ctx, actorID, def.SourceType, def, req.Filters, true)
 }
 
 func (s *svc) ListRuns(ctx context.Context, q request.ListPlatformReportRunsQuery) ([]response.PlatformReportRunResponse, int64, *apperrors.Error) {
@@ -262,7 +269,11 @@ func (s *svc) ExportRun(ctx context.Context, runID string) (string, []string, []
 		_ = json.Unmarshal(run.FilterJSON, &f)
 	}
 	def, _ := s.repo.FindDefinitionByID(ctx, run.ReportDefinitionID)
-	rep, appErr := s.generateOverview(ctx, run.RequestedByID, def, f, false)
+	src := "ORGANIZATIONS"
+	if def != nil && strings.TrimSpace(def.SourceType) != "" {
+		src = def.SourceType
+	}
+	rep, appErr := s.generateReport(ctx, run.RequestedByID, src, def, f, false)
 	if appErr != nil {
 		return "", nil, nil, appErr
 	}
@@ -289,55 +300,149 @@ func (s *svc) ToCSVData(rep *response.PlatformGeneratedReportResponse) ([]string
 	return headers, rows
 }
 
-func (s *svc) generateOverview(ctx context.Context, actorID string, def *models.ReportDefinition, f request.OrganizationOverviewFilter, recordRun bool) (*response.PlatformGeneratedReportResponse, *apperrors.Error) {
-	data, err := s.repo.QueryOrganizationOverview(ctx, f)
-	if err != nil {
-		return nil, apperrors.Internal()
+func (s *svc) generateReport(ctx context.Context, actorID, sourceType string, def *models.ReportDefinition, f request.OrganizationOverviewFilter, recordRun bool) (*response.PlatformGeneratedReportResponse, *apperrors.Error) {
+	src := strings.ToUpper(strings.TrimSpace(sourceType))
+	if src == "" {
+		src = "ORGANIZATIONS"
 	}
 
 	now := time.Now().UTC()
 	reportCode := "PLATFORM_ORG_OVERVIEW"
 	reportName := "Organization Overview Report"
-	sourceType := "ORGANIZATIONS"
+	if src == "EMPLOYEES" {
+		reportCode = "PLATFORM_EMPLOYEE_REPORT"
+		reportName = "Platform Employee Directory Report"
+	}
 	if def != nil {
 		reportCode = def.ReportCode
 		reportName = def.ReportName
-		sourceType = def.SourceType
+		if strings.TrimSpace(def.SourceType) != "" {
+			src = strings.ToUpper(strings.TrimSpace(def.SourceType))
+		}
 	}
 
-	cols := []response.ReportColumn{
-		{Key: "code", Label: "Organization Code"},
-		{Key: "displayName", Label: "Display Name"},
-		{Key: "legalName", Label: "Legal Name"},
-		{Key: "country", Label: "Country"},
-		{Key: "status", Label: "Lifecycle Status"},
-		{Key: "employeeCount", Label: "Employees"},
-		{Key: "activeAccountCount", Label: "Active Accounts"},
-		{Key: "createdAt", Label: "Created At"},
+	var rawCols []reportutil.Column
+	var rows []map[string]any
+	var summary map[string]any
+
+	switch src {
+	case "EMPLOYEES":
+		data, err := s.repo.QueryPlatformEmployees(ctx, f)
+		if err != nil {
+			return nil, apperrors.Internal()
+		}
+		rawCols = []reportutil.Column{
+			{Key: "organizationCode", Label: "Org Code"},
+			{Key: "organizationName", Label: "Organization"},
+			{Key: "employeeCode", Label: "Employee Code"},
+			{Key: "employeeName", Label: "Employee Name"},
+			{Key: "email", Label: "Email"},
+			{Key: "branchName", Label: "Branch"},
+			{Key: "departmentName", Label: "Department"},
+			{Key: "positionName", Label: "Position"},
+			{Key: "employmentStatus", Label: "Status"},
+			{Key: "dateOfJoining", Label: "Date Of Joining"},
+		}
+		byStatus := map[string]int{}
+		byOrg := map[string]int{}
+		rows = make([]map[string]any, 0, len(data))
+		for _, r := range data {
+			byStatus[r.EmploymentStatus]++
+			byOrg[r.OrganizationCode]++
+			doj := ""
+			if r.DateOfJoining != nil {
+				doj = r.DateOfJoining.Format("2006-01-02")
+			}
+			rows = append(rows, map[string]any{
+				"employeeId":       r.EmployeeID,
+				"organizationId":   r.OrganizationID,
+				"organizationCode": r.OrganizationCode,
+				"organizationName": r.OrganizationName,
+				"employeeCode":     r.EmployeeCode,
+				"employeeName":     r.EmployeeName,
+				"email":            r.Email,
+				"branchName":       r.BranchName,
+				"departmentName":   r.DepartmentName,
+				"positionName":     r.PositionName,
+				"employmentStatus": r.EmploymentStatus,
+				"dateOfJoining":    doj,
+			})
+		}
+		summary = map[string]any{
+			"totalEmployees": len(data),
+			"organizations":  len(byOrg),
+			"byStatus":       byStatus,
+		}
+	default:
+		data, err := s.repo.QueryOrganizationOverview(ctx, f)
+		if err != nil {
+			return nil, apperrors.Internal()
+		}
+		rawCols = []reportutil.Column{
+			{Key: "code", Label: "Organization Code"},
+			{Key: "displayName", Label: "Display Name"},
+			{Key: "legalName", Label: "Legal Name"},
+			{Key: "country", Label: "Country"},
+			{Key: "status", Label: "Lifecycle Status"},
+			{Key: "employeeCount", Label: "Employees"},
+			{Key: "activeAccountCount", Label: "Active Accounts"},
+			{Key: "createdAt", Label: "Created At"},
+		}
+		byStatus := map[string]int{}
+		totalEmployees := 0
+		totalActiveAccounts := 0
+		rows = make([]map[string]any, 0, len(data))
+		for _, r := range data {
+			byStatus[r.Status]++
+			totalEmployees += r.EmployeeCount
+			totalActiveAccounts += r.ActiveAccountCount
+			rows = append(rows, map[string]any{
+				"organizationId":     r.OrganizationID,
+				"code":               r.Code,
+				"displayName":        r.DisplayName,
+				"legalName":          r.LegalName,
+				"country":            r.Country,
+				"status":             r.Status,
+				"employeeCount":      r.EmployeeCount,
+				"activeAccountCount": r.ActiveAccountCount,
+				"createdAt":          r.CreatedAt.Format(time.RFC3339),
+			})
+		}
+		summary = map[string]any{
+			"totalOrganizations":     len(data),
+			"activeOrganizations":    byStatus["ACTIVE"],
+			"pendingOrganizations":   byStatus["PENDING"],
+			"suspendedOrganizations": byStatus["SUSPENDED"],
+			"inactiveOrganizations":  byStatus["INACTIVE"],
+			"byStatus":               byStatus,
+			"totalEmployees":         totalEmployees,
+			"totalActiveAccounts":    totalActiveAccounts,
+		}
 	}
 
-	byStatus := map[string]int{}
-	totalEmployees := 0
-	totalActiveAccounts := 0
-	rows := make([]map[string]any, 0, len(data))
-	for _, r := range data {
-		byStatus[r.Status]++
-		totalEmployees += r.EmployeeCount
-		totalActiveAccounts += r.ActiveAccountCount
-		rows = append(rows, map[string]any{
-			"organizationId":     r.OrganizationID,
-			"code":               r.Code,
-			"displayName":        r.DisplayName,
-			"legalName":          r.LegalName,
-			"country":            r.Country,
-			"status":             r.Status,
-			"employeeCount":      r.EmployeeCount,
-			"activeAccountCount": r.ActiveAccountCount,
-			"createdAt":          r.CreatedAt.Format(time.RFC3339),
-		})
+	if formID := strings.TrimSpace(f.FormID); formID != "" {
+		fields, fErr := s.repo.ListFieldsByForm(ctx, formID)
+		if fErr == nil && len(fields) > 0 {
+			projected := make([]reportutil.FormField, 0, len(fields))
+			for _, fld := range fields {
+				projected = append(projected, reportutil.FormField{
+					FieldName:  fld.FieldName,
+					FieldLabel: fld.FieldLabel,
+				})
+			}
+			rawCols, rows = reportutil.ApplyFormProjection(rawCols, rows, projected)
+		}
+	}
+
+	cols := make([]response.ReportColumn, 0, len(rawCols))
+	for _, c := range rawCols {
+		cols = append(cols, response.ReportColumn{Key: c.Key, Label: c.Label})
 	}
 
 	applied := map[string]any{}
+	if f.OrganizationID != "" {
+		applied["organizationId"] = f.OrganizationID
+	}
 	if f.From != "" {
 		applied["from"] = f.From
 	}
@@ -350,6 +455,9 @@ func (s *svc) generateOverview(ctx context.Context, actorID string, def *models.
 	if f.Country != "" {
 		applied["country"] = f.Country
 	}
+	if f.FormID != "" {
+		applied["formId"] = f.FormID
+	}
 	if f.Q != "" {
 		applied["q"] = f.Q
 	}
@@ -357,23 +465,14 @@ func (s *svc) generateOverview(ctx context.Context, actorID string, def *models.
 	res := &response.PlatformGeneratedReportResponse{
 		ReportCode:     reportCode,
 		ReportName:     reportName,
-		SourceType:     sourceType,
+		SourceType:     src,
 		Period:         response.ReportPeriod{From: f.From, To: f.To},
 		AppliedFilters: applied,
 		GeneratedAt:    now,
-		Summary: map[string]any{
-			"totalOrganizations":     len(data),
-			"activeOrganizations":    byStatus["ACTIVE"],
-			"pendingOrganizations":   byStatus["PENDING"],
-			"suspendedOrganizations": byStatus["SUSPENDED"],
-			"inactiveOrganizations":  byStatus["INACTIVE"],
-			"byStatus":               byStatus,
-			"totalEmployees":         totalEmployees,
-			"totalActiveAccounts":    totalActiveAccounts,
-		},
-		Columns:   cols,
-		Rows:      rows,
-		TotalRows: len(rows),
+		Summary:        summary,
+		Columns:        cols,
+		Rows:           rows,
+		TotalRows:      len(rows),
 	}
 
 	if recordRun && def != nil && actorID != "" {

@@ -22,6 +22,7 @@ func Register(rg *gin.RouterGroup, h *handler.Handler, sec *security.Middleware)
 		group.DELETE("/forms/:formId", sec.RequirePermission("platform.report.manage"), h.DeleteForm)
 
 		group.GET("/organizations/overview", sec.RequirePermission("platform.report.read"), h.OrganizationOverview)
+		group.GET("/employees", sec.RequirePermission("platform.report.read"), h.PlatformEmployees)
 
 		group.GET("/runs", sec.RequirePermission("platform.report.read"), h.ListRuns)
 		group.POST("/runs", sec.RequirePermission("platform.report.read"), h.ExecuteRun)

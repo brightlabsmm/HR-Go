@@ -14,6 +14,7 @@ import (
 	"hrgo/backend/internal/modules/workspace/report/request"
 	"hrgo/backend/internal/modules/workspace/report/response"
 	apperrors "hrgo/backend/internal/shared/errors"
+	"hrgo/backend/internal/shared/reportutil"
 )
 
 type Service interface {
@@ -45,12 +46,16 @@ func New(repo repository.Repository) Service {
 }
 
 var allowedOrgSources = map[string]string{
-	"EMPLOYEES":  "ORG_EMPLOYEE_REPORT",
-	"ATTENDANCE": "ORG_ATTENDANCE_REPORT",
-	"OVERTIME":   "ORG_OVERTIME_REPORT",
-	"LEAVE":      "ORG_LEAVE_REPORT",
-	"SHIFTS":     "ORG_SHIFT_REPORT",
-	"HOLIDAYS":   "ORG_HOLIDAY_REPORT",
+	"EMPLOYEES":   "ORG_EMPLOYEE_REPORT",
+	"ATTENDANCE":  "ORG_ATTENDANCE_REPORT",
+	"OVERTIME":    "ORG_OVERTIME_REPORT",
+	"LEAVE":       "ORG_LEAVE_REPORT",
+	"SHIFTS":      "ORG_SHIFT_REPORT",
+	"HOLIDAYS":    "ORG_HOLIDAY_REPORT",
+	"BRANCHES":    "ORG_BRANCH_REPORT",
+	"DEPARTMENTS": "ORG_DEPARTMENT_REPORT",
+	"EXITS":       "ORG_EXIT_REPORT",
+	"KPIS":        "ORG_KPI_REPORT",
 }
 
 func (s *svc) ListDefinitions(ctx context.Context, orgID string, q request.ListReportDefinitionsQuery) ([]response.ReportDefinitionResponse, int64, *apperrors.Error) {
@@ -84,7 +89,7 @@ func (s *svc) GetDefinitionByID(ctx context.Context, orgID, id string) (*respons
 func (s *svc) CreateDefinition(ctx context.Context, orgID string, req request.CreateReportDefinitionRequest) (*response.ReportDefinitionResponse, *apperrors.Error) {
 	src := strings.ToUpper(strings.TrimSpace(req.SourceType))
 	if _, ok := allowedOrgSources[src]; !ok {
-		return nil, apperrors.ValidationFailed([]apperrors.FieldIssue{{Field: "sourceType", Message: "sourceType must be EMPLOYEES, ATTENDANCE, OVERTIME, LEAVE, SHIFTS, or HOLIDAYS."}})
+		return nil, apperrors.ValidationFailed([]apperrors.FieldIssue{{Field: "sourceType", Message: "sourceType must be EMPLOYEES, ATTENDANCE, OVERTIME, LEAVE, SHIFTS, HOLIDAYS, BRANCHES, DEPARTMENTS, EXITS, or KPIS."}})
 	}
 	now := time.Now().UTC()
 	oid := orgID
@@ -413,11 +418,42 @@ func (s *svc) generateReport(ctx context.Context, orgID, actorID, sourceType str
 		cols, rows, summary, err = s.buildShiftReport(ctx, orgID, f)
 	case "HOLIDAYS":
 		cols, rows, summary, err = s.buildHolidayReport(ctx, orgID, f)
+	case "BRANCHES":
+		cols, rows, summary, err = s.buildBranchReport(ctx, orgID, f)
+	case "DEPARTMENTS":
+		cols, rows, summary, err = s.buildDepartmentReport(ctx, orgID, f)
+	case "EXITS":
+		cols, rows, summary, err = s.buildExitReport(ctx, orgID, f)
+	case "KPIS":
+		cols, rows, summary, err = s.buildKPIReport(ctx, orgID, f)
 	default:
 		return nil, apperrors.BadRequest("Unsupported report source type.")
 	}
 	if err != nil {
 		return nil, apperrors.Internal()
+	}
+
+	if formID := strings.TrimSpace(f.FormID); formID != "" {
+		fields, fErr := s.repo.ListFieldsByForm(ctx, formID)
+		if fErr == nil && len(fields) > 0 {
+			rawCols := make([]reportutil.Column, 0, len(cols))
+			for _, c := range cols {
+				rawCols = append(rawCols, reportutil.Column{Key: c.Key, Label: c.Label})
+			}
+			projected := make([]reportutil.FormField, 0, len(fields))
+			for _, fld := range fields {
+				projected = append(projected, reportutil.FormField{
+					FieldName:  fld.FieldName,
+					FieldLabel: fld.FieldLabel,
+				})
+			}
+			outCols, outRows := reportutil.ApplyFormProjection(rawCols, rows, projected)
+			cols = make([]response.ReportColumn, 0, len(outCols))
+			for _, c := range outCols {
+				cols = append(cols, response.ReportColumn{Key: c.Key, Label: c.Label})
+			}
+			rows = outRows
+		}
 	}
 
 	applied := buildAppliedFilters(f)
@@ -779,6 +815,156 @@ func (s *svc) buildHolidayReport(ctx context.Context, orgID string, f request.Re
 	return cols, rows, summary, nil
 }
 
+func (s *svc) buildBranchReport(ctx context.Context, orgID string, f request.ReportFilterQuery) ([]response.ReportColumn, []map[string]any, map[string]any, error) {
+	data, err := s.repo.QueryBranchReport(ctx, orgID, f)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	cols := []response.ReportColumn{
+		{Key: "branchCode", Label: "Branch Code"},
+		{Key: "branchName", Label: "Branch Name"},
+		{Key: "address", Label: "Address"},
+		{Key: "status", Label: "Status"},
+		{Key: "employeeCount", Label: "Employees"},
+	}
+	totalEmployees, active := 0, 0
+	rows := make([]map[string]any, 0, len(data))
+	for _, r := range data {
+		totalEmployees += r.EmployeeCount
+		if strings.EqualFold(r.Status, "ACTIVE") {
+			active++
+		}
+		rows = append(rows, map[string]any{
+			"branchId":      r.BranchID,
+			"branchCode":    r.BranchCode,
+			"branchName":    r.BranchName,
+			"address":       r.Address,
+			"status":        r.Status,
+			"employeeCount": r.EmployeeCount,
+		})
+	}
+	return cols, rows, map[string]any{
+		"totalBranches":  len(data),
+		"activeBranches": active,
+		"totalEmployees": totalEmployees,
+	}, nil
+}
+
+func (s *svc) buildDepartmentReport(ctx context.Context, orgID string, f request.ReportFilterQuery) ([]response.ReportColumn, []map[string]any, map[string]any, error) {
+	data, err := s.repo.QueryDepartmentReport(ctx, orgID, f)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	cols := []response.ReportColumn{
+		{Key: "departmentCode", Label: "Department Code"},
+		{Key: "departmentName", Label: "Department Name"},
+		{Key: "branchName", Label: "Branch"},
+		{Key: "status", Label: "Status"},
+		{Key: "employeeCount", Label: "Employees"},
+	}
+	totalEmployees, active := 0, 0
+	rows := make([]map[string]any, 0, len(data))
+	for _, r := range data {
+		totalEmployees += r.EmployeeCount
+		if strings.EqualFold(r.Status, "ACTIVE") {
+			active++
+		}
+		rows = append(rows, map[string]any{
+			"departmentId":   r.DepartmentID,
+			"departmentCode": r.DepartmentCode,
+			"departmentName": r.DepartmentName,
+			"branchName":     r.BranchName,
+			"status":         r.Status,
+			"employeeCount":  r.EmployeeCount,
+		})
+	}
+	return cols, rows, map[string]any{
+		"totalDepartments":  len(data),
+		"activeDepartments": active,
+		"totalEmployees":    totalEmployees,
+	}, nil
+}
+
+func (s *svc) buildExitReport(ctx context.Context, orgID string, f request.ReportFilterQuery) ([]response.ReportColumn, []map[string]any, map[string]any, error) {
+	data, err := s.repo.QueryExitReport(ctx, orgID, f)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	cols := []response.ReportColumn{
+		{Key: "employeeCode", Label: "Employee Code"},
+		{Key: "employeeName", Label: "Employee Name"},
+		{Key: "branchName", Label: "Branch"},
+		{Key: "departmentName", Label: "Department"},
+		{Key: "exitType", Label: "Exit Type"},
+		{Key: "effectiveDate", Label: "Effective Date"},
+		{Key: "decisionStatus", Label: "Decision Status"},
+		{Key: "reason", Label: "Reason"},
+	}
+	byType := map[string]int{}
+	rows := make([]map[string]any, 0, len(data))
+	for _, r := range data {
+		byType[r.ExitType]++
+		rows = append(rows, map[string]any{
+			"exitId":         r.ExitID,
+			"employeeId":     r.EmployeeID,
+			"employeeCode":   r.EmployeeCode,
+			"employeeName":   r.EmployeeName,
+			"branchName":     r.BranchName,
+			"departmentName": r.DepartmentName,
+			"exitType":       r.ExitType,
+			"effectiveDate":  r.EffectiveDate.Format("2006-01-02"),
+			"decisionStatus": r.DecisionStatus,
+			"reason":         r.Reason,
+		})
+	}
+	return cols, rows, map[string]any{
+		"totalExits": len(data),
+		"byExitType": byType,
+	}, nil
+}
+
+func (s *svc) buildKPIReport(ctx context.Context, orgID string, f request.ReportFilterQuery) ([]response.ReportColumn, []map[string]any, map[string]any, error) {
+	data, err := s.repo.QueryKPIReport(ctx, orgID, f)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	cols := []response.ReportColumn{
+		{Key: "evaluationDate", Label: "Evaluation Date"},
+		{Key: "employeeCode", Label: "Employee Code"},
+		{Key: "employeeName", Label: "Employee Name"},
+		{Key: "branchName", Label: "Branch"},
+		{Key: "departmentName", Label: "Department"},
+		{Key: "kpiName", Label: "KPI Name"},
+		{Key: "score", Label: "Score"},
+		{Key: "notes", Label: "Notes"},
+	}
+	totalScore := 0.0
+	rows := make([]map[string]any, 0, len(data))
+	for _, r := range data {
+		totalScore += r.Score
+		rows = append(rows, map[string]any{
+			"kpiId":          r.KPIID,
+			"employeeId":     r.EmployeeID,
+			"evaluationDate": r.EvaluationDate.Format("2006-01-02"),
+			"employeeCode":   r.EmployeeCode,
+			"employeeName":   r.EmployeeName,
+			"branchName":     r.BranchName,
+			"departmentName": r.DepartmentName,
+			"kpiName":        r.KPIName,
+			"score":          r.Score,
+			"notes":          r.Notes,
+		})
+	}
+	avg := 0.0
+	if len(data) > 0 {
+		avg = float64(int((totalScore/float64(len(data)))*100+0.5)) / 100
+	}
+	return cols, rows, map[string]any{
+		"totalEvaluations": len(data),
+		"averageScore":     avg,
+	}, nil
+}
+
 func (s *svc) loadForms(ctx context.Context, defID string) ([]response.ReportFormResponse, error) {
 	forms, err := s.repo.ListFormsByDefinition(ctx, defID)
 	if err != nil {
@@ -840,6 +1026,9 @@ func buildAppliedFilters(f request.ReportFilterQuery) map[string]any {
 	}
 	if f.LeaveTypeID != "" {
 		m["leaveTypeId"] = f.LeaveTypeID
+	}
+	if f.FormID != "" {
+		m["formId"] = f.FormID
 	}
 	if f.Status != "" {
 		m["status"] = f.Status

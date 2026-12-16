@@ -169,6 +169,10 @@ func (h *Handler) OvertimeReport(c *gin.Context)   { h.serveBuiltIn(c, "OVERTIME
 func (h *Handler) LeaveReport(c *gin.Context)      { h.serveBuiltIn(c, "LEAVE") }
 func (h *Handler) ShiftReport(c *gin.Context)      { h.serveBuiltIn(c, "SHIFTS") }
 func (h *Handler) HolidayReport(c *gin.Context)    { h.serveBuiltIn(c, "HOLIDAYS") }
+func (h *Handler) BranchReport(c *gin.Context)     { h.serveBuiltIn(c, "BRANCHES") }
+func (h *Handler) DepartmentReport(c *gin.Context) { h.serveBuiltIn(c, "DEPARTMENTS") }
+func (h *Handler) ExitReport(c *gin.Context)       { h.serveBuiltIn(c, "EXITS") }
+func (h *Handler) KPIReport(c *gin.Context)        { h.serveBuiltIn(c, "KPIS") }
 
 func (h *Handler) serveBuiltIn(c *gin.Context, sourceType string) {
 	claims := security.GetClaims(c)
