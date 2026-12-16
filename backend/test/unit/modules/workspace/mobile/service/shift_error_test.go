@@ -19,7 +19,7 @@ func TestMobileService_ShiftLookupFailureSavesNothing(t *testing.T) {
 	now := time.Now().UTC()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 	checkedIn := now.Add(-time.Hour)
-	open := []attendancemodels.AttendanceRecord{{ID: "rec-1", AttendanceDate: today, CheckIn: &checkedIn}}
+	open := []attendancemodels.AttendanceDay{{ID: "rec-1", WorkDate: today, CheckIn: &checkedIn}}
 	newService := func(repo *mockMobileRepo) service.Service {
 		repo.shiftErr = errors.New("db down")
 		return service.New(repo, security.NewTokenManager("test-secret"))
@@ -31,7 +31,7 @@ func TestMobileService_ShiftLookupFailureSavesNothing(t *testing.T) {
 		t.Errorf("check-in: err=%v records=%+v", appErr, repo.records)
 	}
 
-	repo = &mockMobileRepo{records: append([]attendancemodels.AttendanceRecord(nil), open...)}
+	repo = &mockMobileRepo{records: append([]attendancemodels.AttendanceDay(nil), open...)}
 	if _, appErr := newService(repo).CheckOut(ctx, "org-1", "emp-1", request.MobilePunchRequest{}); appErr == nil {
 		t.Error("check-out: expected an error")
 	}

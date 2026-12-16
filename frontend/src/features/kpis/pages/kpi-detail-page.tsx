@@ -27,7 +27,7 @@ function scoreTone(score: number) {
 }
 
 export function KPIDetailPage() {
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation("kpis")
   const { t: tCommon } = useTranslation("common")
   const navigate = useNavigate()
   const { id = "" } = useParams()
@@ -43,8 +43,8 @@ export function KPIDetailPage() {
     return (
       <NotFoundState
         backTo="/kpis"
-        backLabel="KPI Evaluations"
-        description="KPI evaluation record not found."
+        backLabel={t("title")}
+        description={t("form.not_found")}
       />
     )
   }
@@ -54,7 +54,7 @@ export function KPIDetailPage() {
 
   const detailItems = [
     {
-      label: "Employee",
+      label: t("columns.employee"),
       value: record?.employeeId ? (
         <Link
           to={`/employees/${record.employeeId}`}
@@ -67,16 +67,16 @@ export function KPIDetailPage() {
       ),
     },
     {
-      label: "Employee Code",
+      label: t("columns.employee_code"),
       value: record?.employeeCode,
       mono: true,
     },
     {
-      label: "KPI Metric",
+      label: t("columns.metric"),
       value: record?.kpiName,
     },
     {
-      label: "Score",
+      label: t("columns.score"),
       value:
         record !== undefined ? (
           <ToneBadge tone={scoreTone(record.score)}>
@@ -87,28 +87,28 @@ export function KPIDetailPage() {
         ),
     },
     {
-      label: "Evaluation Date",
+      label: t("columns.evaluation_date"),
       value: record?.evaluationDate
         ? formatDate(record.evaluationDate, i18n.language)
         : "—",
     },
     {
-      label: "Evaluator",
+      label: t("columns.evaluator"),
       value: record?.evaluatedByName || "—",
     },
     {
-      label: "Notes",
+      label: t("columns.notes"),
       value: record?.notes || "—",
       fullWidth: true,
     },
     {
-      label: "Created At",
+      label: t("columns.created_at"),
       value: record?.createdAt
         ? formatDateTime(record.createdAt, i18n.language)
         : "—",
     },
     {
-      label: "Updated At",
+      label: t("columns.updated_at"),
       value: record?.updatedAt
         ? formatDateTime(record.updatedAt, i18n.language)
         : "—",
@@ -118,10 +118,10 @@ export function KPIDetailPage() {
   return (
     <MotionStack className="flex flex-col gap-8 pb-6">
       <PageHeader
-        title={displayName || "KPI Evaluation"}
+        title={displayName || t("detail.fallback_title")}
         description={record ? `${employeeLabel}${record.employeeCode ? ` · ${record.employeeCode}` : ""}` : undefined}
         backTo="/kpis"
-        backLabel="KPI Evaluations"
+        backLabel={t("title")}
         actions={
           canManage && record ? (
             <div className="flex flex-wrap items-center gap-2">
@@ -154,7 +154,7 @@ export function KPIDetailPage() {
           badges={
             record ? (
               <ToneBadge tone={scoreTone(record.score)}>
-                Score: {record.score}
+                {t("detail.score_badge", { score: record.score })}
               </ToneBadge>
             ) : null
           }
@@ -162,7 +162,7 @@ export function KPIDetailPage() {
 
         <div className="flex min-w-0 flex-col gap-6 rounded-lg border border-border bg-surface p-6">
           <h2 className="text-body-1 font-semibold text-foreground">
-            Evaluation Details
+            {t("detail.section_title")}
           </h2>
           {kpiQuery.isPending ? (
             <FormSkeleton fields={6} columns={2} />
@@ -174,8 +174,8 @@ export function KPIDetailPage() {
 
       <ConfirmDialog
         open={showDeleteDialog}
-        title="Delete KPI Evaluation?"
-        description="This action permanently deletes this KPI evaluation record."
+        title={t("delete_dialog.title")}
+        description={t("delete_dialog.description")}
         confirmLabel={tCommon("actions.delete")}
         confirmVariant="destructive"
         isPending={deleteMutation.isPending}
@@ -184,7 +184,7 @@ export function KPIDetailPage() {
           if (!record) return
           deleteMutation.mutate(record.id, {
             onSuccess: () => {
-              toast.success("KPI record deleted.")
+              toast.success(t("toast.deleted"))
               setShowDeleteDialog(false)
               void navigate("/kpis", { replace: true })
             },

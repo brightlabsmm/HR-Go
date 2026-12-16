@@ -36,6 +36,13 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { PAGE_PARAM, PAGE_SIZE_PARAM } from "@/constants/pagination"
 import {
   ReportDataGrid,
@@ -47,14 +54,17 @@ import {
   useCreatePlatformReportFormMutation,
   useDeletePlatformReportDefinitionMutation,
   useDeletePlatformReportFormMutation,
+  usePlatformEmployeesQuery,
   usePlatformOrgOverviewQuery,
   usePlatformReportDefinitionDetailQuery,
   usePlatformReportDefinitionsQuery,
   usePlatformReportRunsQuery,
 } from "@/shared/queries/report.query"
 import {
-  downloadPlatformOrgOverviewCSV,
-  downloadPlatformReportRunCSV,
+  downloadPlatformEmployees,
+  downloadPlatformOrgOverview,
+  downloadPlatformReportRun,
+  type ExportFormat,
   type ReportDefinition,
   type ReportFormFieldInput,
   type ReportRun,
@@ -63,13 +73,13 @@ import { toast } from "@/shared/stores/toast.store"
 import { formatDate } from "@/util/format-date"
 import { parsePageParam, parsePageSizeParam } from "@/util/pagination"
 
-type TabKey = "overview" | "definitions" | "runs"
+type TabKey = "overview" | "employees" | "definitions" | "runs"
 
 const defCol = createDataTableColumns<ReportDefinition>()
 const runCol = createDataTableColumns<ReportRun>()
 
 export function PlatformReportsPage() {
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation("reports")
   const [searchParams, setSearchParams] = useSearchParams()
   const { can } = usePermissions()
   const canManage = can("platform.report.manage")
@@ -77,9 +87,12 @@ export function PlatformReportsPage() {
 
   const rawTab = searchParams.get("tab")
   const activeTab: TabKey =
-    rawTab === "definitions" || rawTab === "runs" ? rawTab : "overview"
+    rawTab === "employees" || rawTab === "definitions" || rawTab === "runs"
+      ? rawTab
+      : "overview"
 
   const status = searchParams.get("status") ?? undefined
+  const formId = searchParams.get("formId") ?? undefined
   const from = searchParams.get("from") ?? ""
   const to = searchParams.get("to") ?? ""
   const q = searchParams.get("q") ?? ""
@@ -89,19 +102,34 @@ export function PlatformReportsPage() {
   const overviewFilters = useMemo(
     () => ({
       status,
+      formId,
       from: from || undefined,
       to: to || undefined,
       q: q || undefined,
     }),
-    [status, from, to, q]
+    [status, formId, from, to, q]
   )
 
   const overviewQuery = usePlatformOrgOverviewQuery(overviewFilters)
+  const employeesQuery = usePlatformEmployeesQuery(overviewFilters)
   const defsQuery = usePlatformReportDefinitionsQuery({
     page,
     pageSize,
     q: q || undefined,
   })
+  const activeSourceType = activeTab === "employees" ? "EMPLOYEES" : "ORGANIZATIONS"
+  const matchedPlatformDef = (defsQuery.data?.items ?? []).find(
+    (d) => d.sourceType === activeSourceType
+  )
+  const matchedPlatformDefDetail = usePlatformReportDefinitionDetailQuery(
+    matchedPlatformDef?.id ?? ""
+  )
+  const platformFormItems = [
+    { value: "all", label: t("filters.default_columns") },
+    ...((matchedPlatformDefDetail.data?.forms ?? [])
+      .filter((f) => f.status === "ACTIVE")
+      .map((f) => ({ value: f.id, label: `${f.formName} (v${f.version})` }))),
+  ]
   const runsQuery = usePlatformReportRunsQuery({
     page,
     pageSize,
@@ -117,6 +145,7 @@ export function PlatformReportsPage() {
   const [showDefDialog, setShowDefDialog] = useState(false)
   const [defCode, setDefCode] = useState("")
   const [defName, setDefName] = useState("")
+  const [defSourceType, setDefSourceType] = useState<"ORGANIZATIONS" | "EMPLOYEES">("ORGANIZATIONS")
 
   const [formsDefId, setFormsDefId] = useState("")
   const formsDetailQuery = usePlatformReportDefinitionDetailQuery(formsDefId)
@@ -142,11 +171,15 @@ export function PlatformReportsPage() {
     setSearchParams(next)
   }
 
-  async function handleExportCSV() {
+  async function handleExportOverview(format: ExportFormat) {
     setExporting(true)
     try {
-      await downloadPlatformOrgOverviewCSV(overviewFilters)
-      toast.success("Organization overview exported as CSV.")
+      if (activeTab === "employees") {
+        await downloadPlatformEmployees(overviewFilters, format)
+      } else {
+        await downloadPlatformOrgOverview(overviewFilters, format)
+      }
+      toast.success(t("toast.exported", { format: format.toUpperCase() }))
     } catch (err) {
       notifyApiError(err)
     } finally {
@@ -156,14 +189,14 @@ export function PlatformReportsPage() {
 
   const defColumns = defCol.columns([
     defCol.accessor("reportCode", {
-      header: "Code",
+      header: t("columns.code"),
       enableSorting: false,
       cell: ({ getValue }) => (
         <span className="font-mono text-xs font-medium">{getValue()}</span>
       ),
     }),
     defCol.accessor("reportName", {
-      header: "Report Name",
+      header: t("columns.report_name"),
       enableSorting: false,
       cell: ({ row }) => (
         <div className="flex items-center gap-2">
@@ -171,24 +204,24 @@ export function PlatformReportsPage() {
             {row.original.reportName}
           </span>
           {row.original.isSystemDefault && (
-            <ToneBadge tone="info">System Default</ToneBadge>
+            <ToneBadge tone="info">{t("columns.system_default")}</ToneBadge>
           )}
         </div>
       ),
     }),
     defCol.accessor("sourceType", {
-      header: "Source",
+      header: t("columns.source"),
       enableSorting: false,
       cell: ({ getValue }) => <Badge variant="outline">{getValue()}</Badge>,
     }),
     defCol.accessor("status", {
-      header: "Status",
+      header: t("columns.status"),
       enableSorting: false,
       cell: ({ getValue }) => <StatusBadge status={getValue()} />,
     }),
     defCol.display({
       id: "actions",
-      header: "Actions",
+      header: t("columns.actions"),
       enableSorting: false,
       meta: { align: "end" },
       cell: ({ row }) => (
@@ -199,7 +232,7 @@ export function PlatformReportsPage() {
             onClick={() => setFormsDefId(row.original.id)}
           >
             <LayersIcon className="size-3.5" />
-            Forms
+            {t("actions.forms")}
           </Button>
           {canManage && !row.original.isSystemDefault && (
             <Button
@@ -208,7 +241,7 @@ export function PlatformReportsPage() {
               disabled={deleteDefMut.isPending}
               onClick={() =>
                 deleteDefMut.mutate(row.original.id, {
-                  onSuccess: () => toast.success("Definition deleted."),
+                  onSuccess: () => toast.success(t("toast.def_deleted")),
                   onError: (err) => notifyApiError(err),
                 })
               }
@@ -223,7 +256,7 @@ export function PlatformReportsPage() {
 
   const runColumns = runCol.columns([
     runCol.accessor("reportName", {
-      header: "Report",
+      header: t("columns.report"),
       enableSorting: false,
       cell: ({ row }) => (
         <div>
@@ -237,38 +270,51 @@ export function PlatformReportsPage() {
       ),
     }),
     runCol.accessor("rowCount", {
-      header: "Rows",
+      header: t("columns.rows"),
       enableSorting: false,
     }),
     runCol.accessor("status", {
-      header: "Status",
+      header: t("columns.status"),
       enableSorting: false,
       cell: ({ getValue }) => <StatusBadge status={getValue()} />,
     }),
     runCol.accessor("generatedAt", {
-      header: "Generated At",
+      header: t("columns.generated_at"),
       enableSorting: false,
       cell: ({ getValue }) => formatDate(getValue(), i18n.language),
     }),
     runCol.display({
       id: "actions",
-      header: "Export",
+      header: t("columns.export"),
       enableSorting: false,
       meta: { align: "end" },
       cell: ({ row }) =>
         canExport ? (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() =>
-              void downloadPlatformReportRunCSV(row.original.id).catch(
-                notifyApiError
-              )
-            }
-          >
-            <DownloadIcon className="size-3.5" />
-            CSV
-          </Button>
+          <div className="flex items-center justify-end gap-1">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                void downloadPlatformReportRun(row.original.id, "csv").catch(
+                  notifyApiError
+                )
+              }
+            >
+              <DownloadIcon className="size-3.5" />
+              {t("actions.csv")}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                void downloadPlatformReportRun(row.original.id, "xlsx").catch(
+                  notifyApiError
+                )
+              }
+            >
+              {t("actions.excel")}
+            </Button>
+          </div>
         ) : (
           "—"
         ),
@@ -278,24 +324,34 @@ export function PlatformReportsPage() {
   return (
     <MotionStack className="flex h-full min-h-0 flex-col gap-6">
       <PageHeader
-        title="Platform Reports"
-        description="View tenant lifecycle analytics, export organization overview reports, and manage report definitions"
+        title={t("platform.title")}
+        description={t("platform.description")}
         actions={
           <div className="flex items-center gap-2">
-            {activeTab === "overview" && canExport && (
-              <Button
-                type="button"
-                loading={exporting}
-                onClick={() => void handleExportCSV()}
-              >
-                <DownloadIcon className="size-4" />
-                Export CSV
-              </Button>
+            {(activeTab === "overview" || activeTab === "employees") && canExport && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  loading={exporting}
+                  onClick={() => void handleExportOverview("csv")}
+                >
+                  <DownloadIcon className="size-4" />
+                  {t("actions.export_csv")}
+                </Button>
+                <Button
+                  type="button"
+                  loading={exporting}
+                  onClick={() => void handleExportOverview("xlsx")}
+                >
+                  {t("actions.export_excel")}
+                </Button>
+              </>
             )}
             {activeTab === "definitions" && canManage && (
               <Button type="button" onClick={() => setShowDefDialog(true)}>
                 <PlusIcon className="size-4" />
-                New Definition
+                {t("actions.new_def_short")}
               </Button>
             )}
           </div>
@@ -305,9 +361,10 @@ export function PlatformReportsPage() {
       <div className="flex gap-1 border-b">
         {(
           [
-            { key: "overview", label: "Organization Overview" },
-            { key: "definitions", label: "Report Definitions & Forms" },
-            { key: "runs", label: "Run History" },
+            { key: "overview", label: t("platform.tabs.overview") },
+            { key: "employees", label: t("platform.tabs.employees") },
+            { key: "definitions", label: t("platform.tabs.definitions") },
+            { key: "runs", label: t("platform.tabs.runs") },
           ] as const
         ).map((tab) => (
           <button
@@ -325,34 +382,57 @@ export function PlatformReportsPage() {
         ))}
       </div>
 
-      {activeTab === "overview" && (
+      {(activeTab === "overview" || activeTab === "employees") && (
         <div className="flex flex-col gap-5">
-          {overviewQuery.data && (
-            <ReportSummaryCards summary={overviewQuery.data.summary} />
+          {(activeTab === "employees" ? employeesQuery.data : overviewQuery.data) && (
+            <ReportSummaryCards
+              summary={
+                (activeTab === "employees"
+                  ? employeesQuery.data
+                  : overviewQuery.data)!.summary
+              }
+            />
           )}
 
           <ListCard
             toolbar={
               <FilterBar
-                hasFilters={Boolean(status || from || to || q)}
-                onReset={() => setSearchParams(new URLSearchParams())}
+                hasFilters={Boolean(status || formId || from || to || q)}
+                onReset={() =>
+                  setSearchParams(
+                    activeTab === "employees"
+                      ? new URLSearchParams({ tab: "employees" })
+                      : new URLSearchParams()
+                  )
+                }
               >
                 <SearchBox
                   value={q}
                   onValueChange={(val) => updateParam("q", val)}
-                  placeholder="Search organization..."
+                  placeholder={
+                    activeTab === "employees"
+                      ? t("filters.search_emp_org")
+                      : t("filters.search_org")
+                  }
                   className="w-64"
                 />
                 <FilterSelect
                   items={[
-                    { value: "all", label: "All status" },
-                    { value: "ACTIVE", label: "Active" },
-                    { value: "PENDING", label: "Pending" },
-                    { value: "SUSPENDED", label: "Suspended" },
-                    { value: "INACTIVE", label: "Inactive" },
+                    { value: "all", label: t("filters.all_status") },
+                    { value: "ACTIVE", label: t("filters.status_active") },
+                    ...(activeTab === "employees"
+                      ? [
+                          { value: "RESIGNED", label: t("filters.status_resigned") },
+                          { value: "TERMINATED", label: t("filters.status_terminated") },
+                        ]
+                      : [
+                          { value: "PENDING", label: t("filters.status_pending") },
+                          { value: "SUSPENDED", label: t("filters.status_suspended") },
+                          { value: "INACTIVE", label: t("filters.status_inactive") },
+                        ]),
                   ]}
                   value={status ?? "all"}
-                  label="All status"
+                  label={t("filters.all_status")}
                   onValueChange={(val) => updateParam("status", val)}
                   className="w-40"
                 />
@@ -368,26 +448,55 @@ export function PlatformReportsPage() {
                   onChange={(e) => updateParam("to", e.target.value)}
                   className="w-40"
                 />
+                {platformFormItems.length > 1 && (
+                  <FilterSelect
+                    items={platformFormItems}
+                    value={formId ?? "all"}
+                    label={t("filters.default_columns")}
+                    onValueChange={(val) => updateParam("formId", val)}
+                    className="w-48"
+                  />
+                )}
               </FilterBar>
             }
             footer={
-              overviewQuery.data ? (
+              (activeTab === "employees" ? employeesQuery.data : overviewQuery.data) ? (
                 <div className="flex items-center justify-between px-4 py-3 text-xs text-muted-foreground">
                   <span>
-                    {overviewQuery.data.totalRows} organization(s) included
+                    {t("footer.records_included", {
+                      count: (activeTab === "employees"
+                        ? employeesQuery.data
+                        : overviewQuery.data)!.totalRows,
+                    })}
                   </span>
                   <span>
-                    Generated{" "}
-                    {formatDate(overviewQuery.data.generatedAt, i18n.language)}
+                    {t("footer.generated", {
+                      date: formatDate(
+                        (activeTab === "employees"
+                          ? employeesQuery.data
+                          : overviewQuery.data)!.generatedAt,
+                        i18n.language
+                      ),
+                    })}
                   </span>
                 </div>
               ) : null
             }
           >
-            {overviewQuery.isPending ? (
+            {(activeTab === "employees"
+              ? employeesQuery.isPending
+              : overviewQuery.isPending) ? (
               <TableSkeleton columns={8} />
-            ) : overviewQuery.data ? (
-              <ReportDataGrid report={overviewQuery.data} />
+            ) : (activeTab === "employees"
+                ? employeesQuery.data
+                : overviewQuery.data) ? (
+              <ReportDataGrid
+                report={
+                  (activeTab === "employees"
+                    ? employeesQuery.data
+                    : overviewQuery.data)!
+                }
+              />
             ) : null}
           </ListCard>
         </div>
@@ -406,8 +515,8 @@ export function PlatformReportsPage() {
             <TableSkeleton columns={5} />
           ) : (defsQuery.data?.items ?? []).length === 0 ? (
             <PageEmptyState
-              title="No platform report definitions"
-              description="Create a platform report definition to customize reporting forms."
+              title={t("empty.defs_title")}
+              description={t("empty.defs_desc")}
             />
           ) : (
             <DataTable
@@ -415,7 +524,7 @@ export function PlatformReportsPage() {
               columns={defColumns}
               data={defsQuery.data?.items ?? []}
               getRowId={(r) => r.id}
-              label="Platform Report Definitions"
+              label={t("platform.tabs.definitions")}
             />
           )}
         </ListCard>
@@ -434,8 +543,8 @@ export function PlatformReportsPage() {
             <TableSkeleton columns={5} />
           ) : (runsQuery.data?.items ?? []).length === 0 ? (
             <PageEmptyState
-              title="No platform report runs"
-              description="Generated platform reports will appear here for re-export."
+              title={t("empty.runs_title")}
+              description={t("empty.runs_desc")}
             />
           ) : (
             <DataTable
@@ -443,7 +552,7 @@ export function PlatformReportsPage() {
               columns={runColumns}
               data={runsQuery.data?.items ?? []}
               getRowId={(r) => r.id}
-              label="Platform Report Runs"
+              label={t("platform.tabs.runs")}
             />
           )}
         </ListCard>
@@ -453,14 +562,14 @@ export function PlatformReportsPage() {
       <Dialog open={showDefDialog} onOpenChange={setShowDefDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Create Platform Report Definition</DialogTitle>
+            <DialogTitle>{t("platform.def_dialog_title")}</DialogTitle>
             <DialogDescription>
-              Create a custom platform-level report definition.
+              {t("platform.def_dialog_desc")}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3 py-2">
             <div>
-              <Label>Report Code</Label>
+              <Label>{t("dialog.report_code")}</Label>
               <Input
                 className="mt-1"
                 value={defCode}
@@ -469,7 +578,7 @@ export function PlatformReportsPage() {
               />
             </div>
             <div>
-              <Label>Report Name</Label>
+              <Label>{t("dialog.report_name")}</Label>
               <Input
                 className="mt-1"
                 value={defName}
@@ -477,10 +586,31 @@ export function PlatformReportsPage() {
                 placeholder="Tenant Growth & Adoption Summary"
               />
             </div>
+            <div>
+              <Label>{t("dialog.source_type")}</Label>
+              <Select
+                items={[
+                  { value: "ORGANIZATIONS", label: t("platform.source_organizations") },
+                  { value: "EMPLOYEES", label: t("platform.source_employees") },
+                ]}
+                value={defSourceType}
+                onValueChange={(val) =>
+                  setDefSourceType(val === "EMPLOYEES" ? "EMPLOYEES" : "ORGANIZATIONS")
+                }
+              >
+                <SelectTrigger className="mt-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ORGANIZATIONS">{t("platform.source_organizations")}</SelectItem>
+                  <SelectItem value="EMPLOYEES">{t("platform.source_employees")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowDefDialog(false)}>
-              Cancel
+              {t("actions.cancel")}
             </Button>
             <Button
               loading={createDefMut.isPending}
@@ -490,21 +620,21 @@ export function PlatformReportsPage() {
                   {
                     reportCode: defCode.trim(),
                     reportName: defName.trim(),
-                    sourceType: "ORGANIZATIONS",
+                    sourceType: defSourceType,
                   },
                   {
                     onSuccess: () => {
                       setShowDefDialog(false)
                       setDefCode("")
                       setDefName("")
-                      toast.success("Platform report definition created.")
+                      toast.success(t("toast.def_created"))
                     },
                     onError: (err) => notifyApiError(err),
                   }
                 )
               }
             >
-              Create Definition
+              {t("actions.create_definition")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -517,7 +647,7 @@ export function PlatformReportsPage() {
       >
         <DialogContent className="max-w-xl">
           <DialogHeader>
-            <DialogTitle>Platform Report Forms</DialogTitle>
+            <DialogTitle>{t("platform.forms_dialog_title")}</DialogTitle>
             <DialogDescription>
               {formsDetailQuery.data
                 ? `${formsDetailQuery.data.reportName} (${formsDetailQuery.data.reportCode})`
@@ -544,7 +674,7 @@ export function PlatformReportsPage() {
                     variant="ghost"
                     onClick={() =>
                       deleteFormMut.mutate(f.id, {
-                        onSuccess: () => toast.success("Form deleted."),
+                        onSuccess: () => toast.success(t("toast.form_deleted")),
                         onError: (err) => notifyApiError(err),
                       })
                     }
@@ -557,16 +687,16 @@ export function PlatformReportsPage() {
 
             {canManage && (
               <div className="flex flex-col gap-3 rounded-lg border p-3">
-                <div className="text-sm font-medium">Add New Form Version</div>
+                <div className="text-sm font-medium">{t("dialog.add_form_version")}</div>
                 <Input
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
-                  placeholder="Form name..."
+                  placeholder={t("dialog.form_name")}
                 />
                 {fields.map((fld, idx) => (
                   <div key={idx} className="grid grid-cols-2 gap-2">
                     <Input
-                      placeholder="fieldKey"
+                      placeholder={t("dialog.field_key")}
                       value={fld.fieldName}
                       onChange={(e) =>
                         setFields((prev) =>
@@ -577,7 +707,7 @@ export function PlatformReportsPage() {
                       }
                     />
                     <Input
-                      placeholder="Field Label"
+                      placeholder={t("dialog.field_label")}
                       value={fld.fieldLabel}
                       onChange={(e) =>
                         setFields((prev) =>
@@ -604,21 +734,21 @@ export function PlatformReportsPage() {
                       {
                         onSuccess: () => {
                           setFormName("")
-                          toast.success("Platform report form saved.")
+                          toast.success(t("toast.form_saved"))
                         },
                         onError: (err) => notifyApiError(err),
                       }
                     )
                   }
                 >
-                  Save Form
+                  {t("actions.save_form_short")}
                 </Button>
               </div>
             )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setFormsDefId("")}>
-              Close
+              {t("actions.close")}
             </Button>
           </DialogFooter>
         </DialogContent>

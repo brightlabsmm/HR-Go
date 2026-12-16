@@ -1,0 +1,117 @@
+{
+  "org": {
+    "title": "รายงานองค์กร",
+    "description": "สร้าง กรอง และส่งออกรายงานพนักงาน สาขา แผนก เวลาเข้างาน ล่วงเวลา การลา กะ วันหยุด การลาออก และ KPI",
+    "tabs": {
+      "core": "รายงานหลัก",
+      "definitions": "คำนิยามและแบบฟอร์ม",
+      "runs": "ประวัติการสร้างรายงาน"
+    }
+  },
+  "platform": {
+    "title": "รายงานแพลตฟอร์ม",
+    "description": "ดูรายงานภาพรวมองค์กรและพนักงาน ส่งออกข้อมูล และจัดการแบบฟอร์มรายงาน",
+    "tabs": {
+      "overview": "ภาพรวมองค์กร",
+      "employees": "รายชื่อพนักงาน",
+      "definitions": "คำนิยามและแบบฟอร์ม",
+      "runs": "ประวัติการสร้างรายงาน"
+    },
+    "def_dialog_title": "สร้างคำนิยามรายงานแพลตฟอร์ม",
+    "def_dialog_desc": "สร้างคำนิยามรายงานระดับแพลตฟอร์มแบบกำหนดเอง",
+    "forms_dialog_title": "แบบฟอร์มรายงานแพลตฟอร์ม",
+    "source_organizations": "องค์กร",
+    "source_employees": "พนักงาน"
+  },
+  "sources": {
+    "employees": "พนักงาน",
+    "branches": "สาขา",
+    "departments": "แผนก",
+    "attendance": "เวลาเข้างาน",
+    "overtime": "ล่วงเวลา",
+    "leave": "การลา",
+    "shifts": "กะงาน",
+    "holidays": "วันหยุด",
+    "exits": "การลาออก",
+    "kpis": "KPI"
+  },
+  "actions": {
+    "export_csv": "ส่งออก CSV",
+    "export_excel": "ส่งออก Excel",
+    "new_definition": "สร้างคำนิยามรายงาน",
+    "new_def_short": "คำนิยามใหม่",
+    "forms": "แบบฟอร์ม",
+    "csv": "CSV",
+    "excel": "Excel",
+    "add_field": "เพิ่มฟิลด์",
+    "remove": "ลบ",
+    "save_form": "บันทึกเวอร์ชันแบบฟอร์ม",
+    "save_form_short": "บันทึกแบบฟอร์ม",
+    "create_definition": "สร้างคำนิยาม",
+    "cancel": "ยกเลิก",
+    "close": "ปิด"
+  },
+  "filters": {
+    "search_rows": "ค้นหาข้อมูลรายงาน...",
+    "search_defs": "ค้นหาคำนิยามรายงาน...",
+    "search_org": "ค้นหาองค์กร...",
+    "search_emp_org": "ค้นหาพนักงานหรือองค์กร...",
+    "all_branches": "ทุกสาขา",
+    "all_departments": "ทุกแผนก",
+    "all_status": "ทุกสถานะ",
+    "default_columns": "คอลัมน์เริ่มต้น",
+    "status_active": "ใช้งานอยู่",
+    "status_pending": "รอดำเนินการ",
+    "status_suspended": "ระงับ",
+    "status_inactive": "ไม่ใช้งาน",
+    "status_resigned": "ลาออก",
+    "status_terminated": "เลิกจ้าง"
+  },
+  "columns": {
+    "code": "รหัส",
+    "report_name": "ชื่อรายงาน",
+    "data_source": "แหล่งข้อมูล",
+    "source": "แหล่งข้อมูล",
+    "status": "สถานะ",
+    "actions": "การทำงาน",
+    "report": "รายงาน",
+    "rows": "จำนวนแถว",
+    "generated_at": "สร้างเมื่อ",
+    "export": "ส่งออก",
+    "system_default": "ค่าเริ่มต้นระบบ"
+  },
+  "footer": {
+    "records_showing": "แสดง {{count}} รายการ · {{name}}",
+    "records_included": "รวม {{count}} รายการ",
+    "generated": "สร้างเมื่อ {{date}}"
+  },
+  "empty": {
+    "defs_title": "ยังไม่มีคำนิยามรายงาน",
+    "defs_desc": "สร้างคำนิยามรายงานเพื่อกำหนดแบบฟอร์มเฉพาะ",
+    "runs_title": "ยังไม่มีประวัติรายงาน",
+    "runs_desc": "รายงานที่สร้างแล้วจะแสดงที่นี่เพื่อตรวจสอบและส่งออกซ้ำ"
+  },
+  "dialog": {
+    "org_def_title": "สร้างคำนิยามรายงานแบบกำหนดเอง",
+    "org_def_desc": "กำหนดเทมเพลตรายงานที่เชื่อมต่อกับแหล่งข้อมูล HR",
+    "report_code": "รหัสรายงาน",
+    "report_name": "ชื่อรายงาน",
+    "source_type": "ประเภทแหล่งข้อมูล",
+    "forms_title": "แบบฟอร์มและฟิลด์รายงาน",
+    "forms_desc": "จัดการเวอร์ชันแบบฟอร์มสำหรับคำนิยามรายงานนี้",
+    "existing_forms": "แบบฟอร์มที่มีอยู่",
+    "no_fields": "ไม่มีฟิลด์กำหนดเอง",
+    "add_form_version": "เพิ่มเวอร์ชันแบบฟอร์มใหม่",
+    "form_name": "ชื่อแบบฟอร์ม",
+    "fields": "ฟิลด์",
+    "field_key": "fieldKey",
+    "field_label": "ป้ายชื่อ"
+  },
+  "toast": {
+    "exported": "ส่งออกรายงานเป็น {{format}} แล้ว",
+    "def_created": "สร้างคำนิยามรายงานแล้ว",
+    "def_deleted": "ลบคำนิยามรายงานแล้ว",
+    "form_saved": "บันทึกแบบฟอร์มรายงานแล้ว",
+    "form_deleted": "ลบแบบฟอร์มแล้ว"
+  }
+}

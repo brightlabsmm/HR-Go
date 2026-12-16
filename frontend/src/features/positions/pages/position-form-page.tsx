@@ -44,8 +44,19 @@ export function PositionFormPage() {
   const schema = useMemo(
     () =>
       z.object({
-        positionCode: z.string().trim().min(1, t("form.errors.code")),
-        positionName: z.string().trim().min(1, t("form.errors.name")),
+        positionCode: z
+          .string()
+          .trim()
+          .min(1, t("form.errors.code"))
+          .refine(
+            (value) => joinCodePrefix(POSITION_CODE_PREFIX, value).length <= 50,
+            t("form.errors.code_max")
+          ),
+        positionName: z
+          .string()
+          .trim()
+          .min(1, t("form.errors.name"))
+          .max(150, t("form.errors.name_max")),
         departmentId: z.string(),
       }),
     [t]
@@ -133,6 +144,7 @@ export function PositionFormPage() {
               <FormTextInput
                 control={control}
                 name="positionName"
+                maxLength={150}
                 required
                 label={t("form.name")}
                 disabled={isPending}

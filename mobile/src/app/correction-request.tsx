@@ -13,6 +13,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/theme';
 import { attendanceApi } from '../services/api/attendanceApi';
+import { useLocale } from '../context/LocaleContext';
 import {
   formatTime,
   localDateTimeToISO,
@@ -21,6 +22,8 @@ import {
 
 export default function CorrectionRequestScreen() {
   const router = useRouter();
+  const { messages } = useLocale();
+  const t = messages.correction;
   const params = useLocalSearchParams<{
     type?: string;
     date?: string;
@@ -76,29 +79,26 @@ export default function CorrectionRequestScreen() {
 
   const handleSubmit = async () => {
     if (!recordId) {
-      Alert.alert(
-        'No Attendance Record',
-        'Select an attendance date with an existing attendance record to submit a correction.'
-      );
+      Alert.alert(t.noRecordAlertTitle, t.noRecordAlertBody);
       return;
     }
     if (!reason.trim()) {
-      Alert.alert('Required Field', 'Please provide a reason for your correction request.');
+      Alert.alert(t.requiredFieldTitle, t.requiredReasonBody);
       return;
     }
 
     const checkInISO = checkIn.trim() ? localDateTimeToISO(date, checkIn) : undefined;
     const checkOutISO = checkOut.trim() ? localDateTimeToISO(date, checkOut) : undefined;
     if (checkIn.trim() && !checkInISO) {
-      Alert.alert('Invalid Check-in Time', 'Please use YYYY-MM-DD for date and HH:MM for check-in time.');
+      Alert.alert(t.invalidInTitle, t.invalidTimeBody);
       return;
     }
     if (checkOut.trim() && !checkOutISO) {
-      Alert.alert('Invalid Check-out Time', 'Please use YYYY-MM-DD for date and HH:MM for check-out time.');
+      Alert.alert(t.invalidOutTitle, t.invalidTimeBody);
       return;
     }
     if (!checkInISO && !checkOutISO) {
-      Alert.alert('Requested Time Required', 'Enter at least a requested check-in or check-out time.');
+      Alert.alert(t.requestedTimeTitle, t.requestedTimeBody);
       return;
     }
 
@@ -114,8 +114,8 @@ export default function CorrectionRequestScreen() {
       setSent(true);
     } catch (err: any) {
       Alert.alert(
-        'Submission Failed',
-        err.message || 'Unable to submit correction request. Please try again.'
+        t.submissionFailedTitle,
+        err.message || t.submissionFailedBody
       );
     } finally {
       setSubmitting(false);
@@ -133,7 +133,7 @@ export default function CorrectionRequestScreen() {
         >
           <Ionicons name="chevron-back" size={22} color={colors.primary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Attendance correction</Text>
+        <Text style={styles.headerTitle}>{t.screenTitle}</Text>
       </View>
 
       {!sent ? (
@@ -158,7 +158,7 @@ export default function CorrectionRequestScreen() {
                   requestType === 'corr' && styles.segmentTextActive,
                 ]}
               >
-                Correct times
+                {t.correctTimes}
               </Text>
             </TouchableOpacity>
 
@@ -176,14 +176,14 @@ export default function CorrectionRequestScreen() {
                   requestType === 'late' && styles.segmentTextActive,
                 ]}
               >
-                Late submission
+                {t.lateSubmission}
               </Text>
             </TouchableOpacity>
           </View>
 
           {/* Attendance Date */}
           <View style={styles.fieldGroup}>
-            <Text style={styles.fieldLabel}>Attendance date</Text>
+            <Text style={styles.fieldLabel}>{t.attendanceDate}</Text>
             <TextInput
               style={styles.input}
               value={date}
@@ -195,16 +195,16 @@ export default function CorrectionRequestScreen() {
 
           {/* Recorded Info Strip */}
           <View style={styles.recordedStrip}>
-            <Text style={styles.recordedLabel}>Recorded</Text>
+            <Text style={styles.recordedLabel}>{t.recordedLabel}</Text>
             <Text style={styles.recordedValue}>
-              {recordedTimesLabel || 'No attendance record found for this date'}
+              {recordedTimesLabel || t.noRecordForDate}
             </Text>
           </View>
 
           {/* Requested Times 2 Columns */}
           <View style={styles.rowInputs}>
             <View style={[styles.fieldGroup, { flex: 1 }]}>
-              <Text style={styles.fieldLabel}>Requested check-in</Text>
+              <Text style={styles.fieldLabel}>{t.requestedCheckIn}</Text>
               <TextInput
                 style={styles.input}
                 value={checkIn}
@@ -215,7 +215,7 @@ export default function CorrectionRequestScreen() {
             </View>
 
             <View style={[styles.fieldGroup, { flex: 1 }]}>
-              <Text style={styles.fieldLabel}>Requested check-out</Text>
+              <Text style={styles.fieldLabel}>{t.requestedCheckOut}</Text>
               <TextInput
                 style={styles.input}
                 value={checkOut}
@@ -229,21 +229,21 @@ export default function CorrectionRequestScreen() {
           {/* Reason Field */}
           <View style={styles.fieldGroup}>
             <View style={styles.labelRow}>
-              <Text style={styles.fieldLabel}>Reason</Text>
+              <Text style={styles.fieldLabel}>{t.reason}</Text>
               <Text style={styles.requiredAsterisk}>*</Text>
             </View>
             <TextInput
               style={styles.textArea}
               value={reason}
               onChangeText={setReason}
-              placeholder="Tell your approver what happened"
+              placeholder={t.reasonPlaceholder}
               placeholderTextColor={colors.textMuted}
               multiline
               numberOfLines={4}
               textAlignVertical="top"
             />
             <Text style={styles.helperText}>
-              Your original record stays unchanged until it is approved.
+              {t.helperText}
             </Text>
           </View>
 
@@ -257,7 +257,7 @@ export default function CorrectionRequestScreen() {
             {submitting ? (
               <ActivityIndicator color="#ffffff" />
             ) : (
-              <Text style={styles.submitButtonText}>Submit correction request</Text>
+              <Text style={styles.submitButtonText}>{t.submitButton}</Text>
             )}
           </TouchableOpacity>
         </ScrollView>
@@ -267,9 +267,9 @@ export default function CorrectionRequestScreen() {
           <View style={styles.successIconCircle}>
             <Ionicons name="checkmark" size={44} color="#12805C" />
           </View>
-          <Text style={styles.successTitle}>Correction request sent</Text>
+          <Text style={styles.successTitle}>{t.sentTitle}</Text>
           <Text style={styles.successSubtitle}>
-            Your approver has been notified. You can track this in My Requests.
+            {t.sentSubtitle}
           </Text>
 
           <TouchableOpacity
@@ -277,7 +277,7 @@ export default function CorrectionRequestScreen() {
             activeOpacity={0.8}
             onPress={() => router.replace('/my-requests')}
           >
-            <Text style={styles.viewRequestsButtonText}>View my requests</Text>
+            <Text style={styles.viewRequestsButtonText}>{t.viewMyRequests}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -285,7 +285,7 @@ export default function CorrectionRequestScreen() {
             activeOpacity={0.7}
             onPress={() => router.replace('/(tabs)/attendance')}
           >
-            <Text style={styles.backToAttendanceText}>Back to attendance</Text>
+            <Text style={styles.backToAttendanceText}>{t.backToAttendance}</Text>
           </TouchableOpacity>
         </View>
       )}

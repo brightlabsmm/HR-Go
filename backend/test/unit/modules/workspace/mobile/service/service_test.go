@@ -24,7 +24,9 @@ type mockMobileRepo struct {
 	profile       *employeemodels.EmployeeProfile
 	posHistory    []employeemodels.EmployeePositionHistory
 	device        *models.MobileDevice
-	records       []attendancemodels.AttendanceRecord
+	records       []attendancemodels.AttendanceDay
+	punches       []attendancemodels.AttendancePunch
+	lockedDates   map[string]bool
 	shift         *shiftmodels.Shift
 	shiftErr      error
 	holidays      []holidaymodels.Holiday
@@ -98,19 +100,31 @@ func (m *mockMobileRepo) GetAssignedShift(ctx context.Context, orgID, employeeID
 	return m.shift, m.shiftErr
 }
 
-func (m *mockMobileRepo) GetTodayAttendance(ctx context.Context, orgID, employeeID string, date time.Time) (*attendancemodels.AttendanceRecord, error) {
+func (m *mockMobileRepo) IsDateLocked(ctx context.Context, orgID, employeeID string, date time.Time) (bool, error) {
+	if m.lockedDates != nil && m.lockedDates[date.Format("2006-01-02")] {
+		return true, nil
+	}
+	return false, nil
+}
+
+func (m *mockMobileRepo) CreatePunch(ctx context.Context, punch *attendancemodels.AttendancePunch) error {
+	m.punches = append(m.punches, *punch)
+	return nil
+}
+
+func (m *mockMobileRepo) GetTodayAttendance(ctx context.Context, orgID, employeeID string, date time.Time) (*attendancemodels.AttendanceDay, error) {
 	dateStr := date.Format("2006-01-02")
 	for i := range m.records {
-		if m.records[i].AttendanceDate.Format("2006-01-02") == dateStr {
+		if m.records[i].WorkDate.Format("2006-01-02") == dateStr {
 			return &m.records[i], nil
 		}
 	}
 	return nil, nil
 }
 
-func (m *mockMobileRepo) SaveAttendance(ctx context.Context, record *attendancemodels.AttendanceRecord) error {
+func (m *mockMobileRepo) SaveAttendance(ctx context.Context, record *attendancemodels.AttendanceDay) error {
 	for i := range m.records {
-		if m.records[i].AttendanceDate.Format("2006-01-02") == record.AttendanceDate.Format("2006-01-02") {
+		if m.records[i].WorkDate.Format("2006-01-02") == record.WorkDate.Format("2006-01-02") {
 			m.records[i] = *record
 			return nil
 		}
@@ -119,11 +133,11 @@ func (m *mockMobileRepo) SaveAttendance(ctx context.Context, record *attendancem
 	return nil
 }
 
-func (m *mockMobileRepo) ListAttendanceHistory(ctx context.Context, orgID, employeeID string, q request.MobileAttendanceHistoryQuery) ([]attendancemodels.AttendanceRecord, int64, error) {
+func (m *mockMobileRepo) ListAttendanceHistory(ctx context.Context, orgID, employeeID string, q request.MobileAttendanceHistoryQuery) ([]attendancemodels.AttendanceDay, int64, error) {
 	return m.records, int64(len(m.records)), nil
 }
 
-func (m *mockMobileRepo) GetMonthlyAttendance(ctx context.Context, orgID, employeeID string, startDate, endDate time.Time) ([]attendancemodels.AttendanceRecord, error) {
+func (m *mockMobileRepo) GetMonthlyAttendance(ctx context.Context, orgID, employeeID string, startDate, endDate time.Time) ([]attendancemodels.AttendanceDay, error) {
 	return m.records, nil
 }
 
@@ -131,24 +145,24 @@ func (m *mockMobileRepo) GetMonthlyHolidays(ctx context.Context, orgID string, b
 	return m.holidays, nil
 }
 
-func (m *mockMobileRepo) CreateCorrection(ctx context.Context, corr *attendancemodels.AttendanceCorrectionRequest) error {
+func (m *mockMobileRepo) CreateCorrection(ctx context.Context, corr *attendancemodels.AttendanceCorrection) error {
 	m.corrections = append(m.corrections, models.MobileCorrectionRow{
 		ID:                corr.ID,
 		OrganizationID:    corr.OrganizationID,
-		AttendanceID:      corr.AttendanceID,
+		AttendanceID:      corr.AttendanceDayID,
 		EmployeeID:        corr.EmployeeID,
-		AttendanceDate:    corr.AttendanceDate,
+		AttendanceDate:    corr.WorkDate,
 		RequestedCheckIn:  corr.RequestedCheckIn,
 		RequestedCheckOut: corr.RequestedCheckOut,
 		Reason:            corr.Reason,
-		RequestStatus:     corr.RequestStatus,
+		RequestStatus:     corr.Status,
 		CreatedAt:         corr.CreatedAt,
 		UpdatedAt:         corr.UpdatedAt,
 	})
 	return nil
 }
 
-func (m *mockMobileRepo) FindRecordByID(ctx context.Context, orgID, recordID string) (*attendancemodels.AttendanceRecord, error) {
+func (m *mockMobileRepo) FindRecordByID(ctx context.Context, orgID, recordID string) (*attendancemodels.AttendanceDay, error) {
 	for i := range m.records {
 		if m.records[i].ID == recordID {
 			return &m.records[i], nil

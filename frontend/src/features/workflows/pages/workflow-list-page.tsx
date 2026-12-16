@@ -7,6 +7,7 @@ import {
   Trash2Icon,
 } from "lucide-react"
 import { useSearchParams } from "react-router"
+import { useTranslation } from "react-i18next"
 
 import { notifyApiError } from "@/app/api/feedback"
 import {
@@ -63,17 +64,14 @@ import { parsePageParam, parsePageSizeParam } from "@/util/pagination"
 
 const col = createDataTableColumns<ApprovalWorkflow>()
 
-const MODULE_OPTIONS: { value: WorkflowModuleType; label: string }[] = [
-  { value: "LEAVE", label: "Leave Management" },
-  { value: "OVERTIME", label: "Overtime Management" },
-  { value: "ATTENDANCE_CORRECTION", label: "Attendance Correction" },
+const MODULE_TYPES: WorkflowModuleType[] = [
+  "LEAVE",
+  "OVERTIME",
+  "ATTENDANCE_CORRECTION",
 ]
 
-function moduleLabel(m: string) {
-  return MODULE_OPTIONS.find((x) => x.value === m)?.label ?? m
-}
-
 export function WorkflowListPage() {
+  const { t } = useTranslation("workflows")
   const [searchParams, setSearchParams] = useSearchParams()
   const { can } = usePermissions()
   const canManage = can("org.workflow.manage")
@@ -196,33 +194,49 @@ export function WorkflowListPage() {
     })
   }
 
+  const moduleOptions = useMemo(
+    () =>
+      MODULE_TYPES.map((value) => ({
+        value,
+        label: t(`modules.${value}`),
+      })),
+    [t]
+  )
+
   const columns = col.columns([
     col.accessor("workflowName", {
-      header: "Workflow Name",
+      header: t("columns.name"),
       enableSorting: false,
       cell: ({ getValue }) => (
         <span className="font-medium text-foreground">{getValue()}</span>
       ),
     }),
     col.accessor("moduleType", {
-      header: "Module",
+      header: t("columns.module"),
       enableSorting: false,
       cell: ({ getValue }) => (
-        <ToneBadge tone="brand">{moduleLabel(getValue())}</ToneBadge>
+        <ToneBadge tone="brand">
+          {t(`modules.${getValue()}`, { defaultValue: getValue() })}
+        </ToneBadge>
       ),
     }),
     col.display({
       id: "steps",
-      header: "Approval Chain",
+      header: t("columns.chain"),
       enableSorting: false,
       cell: ({ row }) => (
         <div className="flex flex-wrap items-center gap-1.5">
           {(row.original.steps ?? []).length === 0 ? (
-            <span className="text-xs text-muted-foreground">No steps</span>
+            <span className="text-xs text-muted-foreground">
+              {t("columns.no_steps")}
+            </span>
           ) : (
             row.original.steps.map((s) => (
               <Badge key={s.id} variant="secondary" className="text-xs">
-                L{s.stepOrder}: {s.approverRoleName || s.approverRoleCode || "Role"}
+                L{s.stepOrder}:{" "}
+                {s.approverRoleName ||
+                  s.approverRoleCode ||
+                  t("columns.role_fallback")}
               </Badge>
             ))
           )}
@@ -230,7 +244,7 @@ export function WorkflowListPage() {
       ),
     }),
     col.accessor("isActive", {
-      header: "Status",
+      header: t("columns.status"),
       enableSorting: false,
       cell: ({ getValue }) => (
         <StatusBadge status={getValue() ? "ACTIVE" : "INACTIVE"} />
@@ -238,7 +252,7 @@ export function WorkflowListPage() {
     }),
     col.display({
       id: "actions",
-      header: "Actions",
+      header: t("columns.actions"),
       enableSorting: false,
       meta: { align: "end" },
       cell: ({ row }) =>
@@ -247,7 +261,7 @@ export function WorkflowListPage() {
             <Button
               size="icon-sm"
               variant="outline"
-              title="Edit workflow"
+              title={t("actions.edit")}
               onClick={() => openDialog(row.original)}
             >
               <PencilIcon className="size-4" />
@@ -255,11 +269,11 @@ export function WorkflowListPage() {
             <Button
               size="icon-sm"
               variant="outline"
-              title="Delete workflow"
+              title={t("actions.delete")}
               disabled={deleteMut.isPending}
               onClick={() =>
                 deleteMut.mutate(row.original.id, {
-                  onSuccess: () => toast.success("Approval workflow deleted."),
+                  onSuccess: () => toast.success(t("toast.deleted")),
                   onError: (err) => notifyApiError(err),
                 })
               }
@@ -279,13 +293,13 @@ export function WorkflowListPage() {
   return (
     <MotionStack className="flex h-full min-h-0 flex-col gap-6">
       <PageHeader
-        title="Approval Workflows"
-        description="Configure multi-level approval chains for Leave, Overtime, and Attendance Corrections"
+        title={t("title")}
+        description={t("description")}
         actions={
           canManage ? (
             <Button type="button" onClick={() => openDialog()}>
               <PlusIcon className="size-4" />
-              New Workflow
+              {t("actions.new")}
             </Button>
           ) : null
         }
@@ -300,16 +314,16 @@ export function WorkflowListPage() {
             <SearchBox
               value={q}
               onValueChange={(val) => updateParam("q", val)}
-              placeholder="Search workflow name..."
+              placeholder={t("filters.search_placeholder")}
               className="w-64"
             />
             <FilterSelect
               items={[
-                { value: "all", label: "All modules" },
-                ...MODULE_OPTIONS,
+                { value: "all", label: t("filters.all_modules") },
+                ...moduleOptions,
               ]}
               value={moduleType ?? "all"}
-              label="All modules"
+              label={t("filters.all_modules")}
               onValueChange={(val) => updateParam("moduleType", val)}
               className="w-52"
             />
@@ -326,8 +340,8 @@ export function WorkflowListPage() {
           <TableSkeleton columns={5} />
         ) : (workflowsQuery.data?.items ?? []).length === 0 ? (
           <PageEmptyState
-            title="No approval workflows configured"
-            description="Create a workflow to define multi-step role approvals for leave and overtime requests."
+            title={t("empty.title")}
+            description={t("empty.description")}
           />
         ) : (
           <DataTable
@@ -335,7 +349,7 @@ export function WorkflowListPage() {
             columns={columns}
             data={workflowsQuery.data?.items ?? []}
             getRowId={(r) => r.id}
-            label="Approval Workflows"
+            label={t("title")}
           />
         )}
       </ListCard>
@@ -344,27 +358,25 @@ export function WorkflowListPage() {
         <DialogContent className="max-w-xl">
           <DialogHeader>
             <DialogTitle>
-              {editing ? "Edit Approval Workflow" : "Create Approval Workflow"}
+              {editing ? t("dialog.edit_title") : t("dialog.create_title")}
             </DialogTitle>
-            <DialogDescription>
-              Define the ordered sequence of approver roles for this module.
-            </DialogDescription>
+            <DialogDescription>{t("dialog.description")}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4 py-2">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label>Workflow Name</Label>
+                <Label>{t("dialog.workflow_name")}</Label>
                 <Input
                   className="mt-1"
                   value={wfName}
                   onChange={(e) => setWfName(e.target.value)}
-                  placeholder="Standard 2-Step Leave Approval"
+                  placeholder={t("dialog.workflow_name_placeholder")}
                 />
               </div>
               <div>
-                <Label>Module</Label>
+                <Label>{t("dialog.module")}</Label>
                 <Select
-                  items={MODULE_OPTIONS}
+                  items={moduleOptions}
                   value={wfModule}
                   disabled={Boolean(editing)}
                   onValueChange={(v) =>
@@ -375,7 +387,7 @@ export function WorkflowListPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {MODULE_OPTIONS.map((m) => (
+                    {moduleOptions.map((m) => (
                       <SelectItem key={m.value} value={m.value}>
                         {m.label}
                       </SelectItem>
@@ -386,13 +398,13 @@ export function WorkflowListPage() {
             </div>
 
             <div className="flex items-center justify-between">
-              <Label>Workflow Active</Label>
+              <Label>{t("dialog.workflow_active")}</Label>
               <Switch checked={wfActive} onCheckedChange={setWfActive} />
             </div>
 
             <div>
               <div className="mb-2 flex items-center justify-between">
-                <Label>Approval Steps</Label>
+                <Label>{t("dialog.approval_steps")}</Label>
                 <Button
                   type="button"
                   size="sm"
@@ -400,7 +412,7 @@ export function WorkflowListPage() {
                   onClick={addStep}
                 >
                   <PlusIcon className="size-3.5" />
-                  Add Step
+                  {t("actions.add_step")}
                 </Button>
               </div>
               <div className="flex flex-col gap-2">
@@ -427,7 +439,7 @@ export function WorkflowListPage() {
                         }
                       >
                         <SelectTrigger size="sm">
-                          <SelectValue placeholder="Select approver role" />
+                          <SelectValue placeholder={t("dialog.select_approver_role")} />
                         </SelectTrigger>
                         <SelectContent>
                           {roleItems.map((r) => (
@@ -440,8 +452,8 @@ export function WorkflowListPage() {
                     </div>
                     <Select
                       items={[
-                        { value: "ANY", label: "Any" },
-                        { value: "ALL", label: "All" },
+                        { value: "ANY", label: t("dialog.approval_type_any") },
+                        { value: "ALL", label: t("dialog.approval_type_all") },
                       ]}
                       value={step.approvalType ?? "ANY"}
                       onValueChange={(val) =>
@@ -461,8 +473,8 @@ export function WorkflowListPage() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="ANY">Any</SelectItem>
-                        <SelectItem value="ALL">All</SelectItem>
+                        <SelectItem value="ANY">{t("dialog.approval_type_any")}</SelectItem>
+                        <SelectItem value="ALL">{t("dialog.approval_type_all")}</SelectItem>
                       </SelectContent>
                     </Select>
                     <div className="flex items-center gap-0.5">
@@ -501,7 +513,7 @@ export function WorkflowListPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowDialog(false)}>
-              Cancel
+              {t("actions.cancel")}
             </Button>
             <Button
               loading={createMut.isPending || updateMut.isPending}
@@ -524,7 +536,7 @@ export function WorkflowListPage() {
                     {
                       onSuccess: () => {
                         setShowDialog(false)
-                        toast.success("Approval workflow updated.")
+                        toast.success(t("toast.updated"))
                       },
                       onError: (err) => notifyApiError(err),
                     }
@@ -540,7 +552,7 @@ export function WorkflowListPage() {
                     {
                       onSuccess: () => {
                         setShowDialog(false)
-                        toast.success("Approval workflow created.")
+                        toast.success(t("toast.created"))
                       },
                       onError: (err) => notifyApiError(err),
                     }
@@ -548,7 +560,7 @@ export function WorkflowListPage() {
                 }
               }}
             >
-              {editing ? "Save Changes" : "Create Workflow"}
+              {editing ? t("actions.save_changes") : t("actions.create")}
             </Button>
           </DialogFooter>
         </DialogContent>

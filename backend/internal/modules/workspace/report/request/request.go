@@ -43,6 +43,7 @@ type ReportFilterQuery struct {
 	PositionID   string `form:"positionId" json:"positionId,omitempty"`
 	EmployeeID   string `form:"employeeId" json:"employeeId,omitempty"`
 	LeaveTypeID  string `form:"leaveTypeId" json:"leaveTypeId,omitempty"`
+	FormID       string `form:"formId" json:"formId,omitempty"`
 	Status       string `form:"status" json:"status,omitempty"`
 	Type         string `form:"type" json:"type,omitempty"`
 	Q            string `form:"q" json:"q,omitempty"`

@@ -181,12 +181,19 @@ export function AttendanceRecordsTable({
           options: statusOptions,
         },
       },
-      cell: ({ getValue }) => {
-        const val = getValue()
+      cell: ({ row }) => {
+        const val = row.original.attendanceStatus
         return (
-          <ToneBadge tone={attendanceStatusTone(val)} dot>
-            {t(`status.${val}`, { defaultValue: val })}
-          </ToneBadge>
+          <div className="flex items-center gap-1.5">
+            <ToneBadge tone={attendanceStatusTone(val)} dot>
+              {t(`status.${val}`, { defaultValue: val })}
+            </ToneBadge>
+            {row.original.isLocked && (
+              <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+                {t("locks.locked_badge")}
+              </Badge>
+            )}
+          </div>
         )
       },
     }),

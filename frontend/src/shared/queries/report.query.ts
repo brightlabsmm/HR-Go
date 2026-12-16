@@ -10,6 +10,7 @@ import {
   deletePlatformReportDefinition,
   deletePlatformReportForm,
   fetchOrgReport,
+  fetchPlatformEmployees,
   fetchPlatformOrgOverview,
   getOrgReportDefinition,
   getPlatformReportDefinition,
@@ -35,6 +36,8 @@ export const reportKeys = {
 
   platformOverview: (filters?: PlatformOverviewFilter) =>
     ["platform-org-overview", filters ?? {}] as const,
+  platformEmployees: (filters?: PlatformOverviewFilter) =>
+    ["platform-employees", filters ?? {}] as const,
   platformDefinitions: (params?: Record<string, unknown>) =>
     ["platform-report-definitions", params ?? {}] as const,
   platformDefinitionDetail: (id: string) =>
@@ -154,6 +157,16 @@ export function usePlatformOrgOverviewQuery(filters?: PlatformOverviewFilter) {
   return useQuery({
     queryKey: reportKeys.platformOverview(filters),
     queryFn: () => fetchPlatformOrgOverview(filters),
+    enabled: Boolean(accessToken),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function usePlatformEmployeesQuery(filters?: PlatformOverviewFilter) {
+  const accessToken = useAuthStore((s) => s.accessToken)
+  return useQuery({
+    queryKey: reportKeys.platformEmployees(filters),
+    queryFn: () => fetchPlatformEmployees(filters),
     enabled: Boolean(accessToken),
     placeholderData: keepPreviousData,
   })

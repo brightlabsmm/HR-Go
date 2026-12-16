@@ -16,6 +16,7 @@ import { Badge } from '../../components/Badge';
 import { attendanceApi } from '../../services/api/attendanceApi';
 import { profileApi } from '../../services/api/profileApi';
 import { useAuth } from '../../context/AuthContext';
+import { useLocale } from '../../context/LocaleContext';
 import { MobileShiftResponse } from '../../services/api/types';
 import { formatTime, toLocalDateString } from '../../utils/dateTime';
 
@@ -36,6 +37,8 @@ interface CalendarDayView {
 export default function CalendarScreen() {
   const router = useRouter();
   const { user } = useAuth();
+  const { messages } = useLocale();
+  const t = messages.calendar;
   const now = new Date();
 
   const [currentYear, setCurrentYear] = useState<number>(now.getFullYear());
@@ -63,34 +66,34 @@ export default function CalendarScreen() {
         let badgeBg: string = Colors.status.off.bg;
         let badgeFg: string = Colors.status.off.text;
         let dot: string = 'transparent';
-        let title = 'Work day';
+        let title: string = t.workDay;
 
         const normalizedStatus = (d.status || 'DAY OFF').toUpperCase();
         if (normalizedStatus === 'PRESENT') {
           dot = Colors.status.present.dot;
           badgeBg = Colors.status.present.bg;
           badgeFg = Colors.status.present.text;
-          title = 'Worked full shift';
+          title = t.workedFullShift;
         } else if (normalizedStatus === 'LATE') {
           dot = Colors.status.late.dot;
           badgeBg = Colors.status.late.bg;
           badgeFg = Colors.status.late.text;
-          title = 'Late arrival';
+          title = t.lateArrival;
         } else if (normalizedStatus === 'ABSENT') {
           dot = Colors.status.absent.dot;
           badgeBg = Colors.status.absent.bg;
           badgeFg = Colors.status.absent.text;
-          title = 'No attendance recorded';
+          title = t.noAttendanceRecorded;
         } else if (d.isHoliday || normalizedStatus === 'HOLIDAY') {
           dot = Colors.status.holiday.dot;
           badgeBg = Colors.status.holiday.bg;
           badgeFg = Colors.status.holiday.text;
-          title = d.holidayName || 'Holiday';
+          title = d.holidayName || t.holiday;
         } else if (normalizedStatus === 'WORKING' || normalizedStatus === 'TODAY') {
           dot = Colors.status.today.dot;
           badgeBg = Colors.status.today.bg;
           badgeFg = Colors.status.today.text;
-          title = 'Working today';
+          title = t.workingToday;
         }
 
         return {
@@ -100,7 +103,7 @@ export default function CalendarScreen() {
           status: normalizedStatus,
           inTime: formatTime(d.checkInTime),
           outTime: formatTime(d.checkOutTime),
-          note: d.isHoliday ? 'Paid holiday' : d.checkInTime ? 'Recorded' : 'No punches',
+          note: d.isHoliday ? t.paidHoliday : d.checkInTime ? t.recorded : t.noPunches,
           title,
           badgeBg,
           badgeFg,
@@ -155,11 +158,11 @@ export default function CalendarScreen() {
     day: selectedDayNum,
     dow: selectedDateObj.getDay(),
     rawDate: toLocalDateString(selectedDateObj),
-    status: 'DAY OFF',
+    status: t.dayOff,
     inTime: '--:--',
     outTime: '--:--',
-    note: 'No attendance record',
-    title: 'No punches recorded',
+    note: t.noAttendanceRecord,
+    title: t.noPunchesRecorded,
     badgeBg: Colors.status.off.bg,
     badgeFg: Colors.status.off.text,
     dot: 'transparent',
@@ -169,7 +172,7 @@ export default function CalendarScreen() {
   const fullDateLabel = `${dowNames[selectedDay.dow]}, ${selectedDay.day} ${monthNames[currentMonth - 1]} ${currentYear}`;
   const shiftSummary = shiftData
     ? `${shiftData.shiftName} · ${shiftData.startTime}–${shiftData.endTime}`
-    : 'Default Workspace Shift';
+    : t.defaultShift;
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -182,7 +185,7 @@ export default function CalendarScreen() {
       >
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.screenTitle}>Calendar</Text>
+          <Text style={styles.screenTitle}>{t.title}</Text>
           <View style={styles.headerShiftBadge}>
             <Feather name="clock" size={13} color={Colors.accentDark} />
             <Text style={styles.headerShiftText}>{shiftSummary}</Text>
@@ -276,25 +279,25 @@ export default function CalendarScreen() {
           {/* Punches & Duration Grid */}
           <View style={styles.punchesGrid}>
             <View style={styles.punchBox}>
-              <Text style={styles.punchBoxLabel}>Check in</Text>
+              <Text style={styles.punchBoxLabel}>{t.checkIn}</Text>
               <Text style={styles.punchBoxValue}>{selectedDay.inTime}</Text>
               <Text style={styles.punchBoxSub}>
-                {selectedDay.status === 'LATE' ? 'Late arrival' : 'Shift start'}
+                {selectedDay.status === 'LATE' ? t.lateArrival : t.shiftStart}
               </Text>
             </View>
 
             <View style={styles.punchBox}>
-              <Text style={styles.punchBoxLabel}>Check out</Text>
+              <Text style={styles.punchBoxLabel}>{t.checkOut}</Text>
               <Text style={styles.punchBoxValue}>{selectedDay.outTime}</Text>
               <Text style={styles.punchBoxSub}>
-                {selectedDay.outTime !== '--:--' ? 'Shift end' : 'Not recorded'}
+                {selectedDay.outTime !== '--:--' ? t.shiftEnd : t.notRecorded}
               </Text>
             </View>
 
             <View style={styles.punchBox}>
-              <Text style={styles.punchBoxLabel}>Status note</Text>
+              <Text style={styles.punchBoxLabel}>{t.statusNote}</Text>
               <Text style={styles.punchBoxValue}>{selectedDay.note}</Text>
-              <Text style={styles.punchBoxSub}>Validated</Text>
+              <Text style={styles.punchBoxSub}>{t.validated}</Text>
             </View>
           </View>
 
@@ -302,18 +305,18 @@ export default function CalendarScreen() {
           <View style={styles.shiftDetailsBox}>
             <View style={styles.shiftDetailsRow}>
               <Feather name="clock" size={15} color={Colors.textMuted} />
-              <Text style={styles.shiftDetailsLabel}>Assigned shift:</Text>
+              <Text style={styles.shiftDetailsLabel}>{t.assignedShift}</Text>
               <Text style={styles.shiftDetailsValue}>
                 {shiftData
                   ? `${shiftData.shiftName} (${shiftData.startTime} – ${shiftData.endTime})`
-                  : 'Default Workspace Shift'}
+                  : t.defaultShift}
               </Text>
             </View>
             <View style={styles.shiftDetailsRow}>
               <Feather name="coffee" size={15} color={Colors.textMuted} />
-              <Text style={styles.shiftDetailsLabel}>Break allowance:</Text>
+              <Text style={styles.shiftDetailsLabel}>{t.breakAllowance}</Text>
               <Text style={styles.shiftDetailsValue}>
-                {shiftData ? `${shiftData.breakMinutes ?? 0} minutes` : '—'}
+                {shiftData ? `${shiftData.breakMinutes ?? 0} ${t.minutesUnit}` : '—'}
               </Text>
             </View>
           </View>
@@ -340,7 +343,7 @@ export default function CalendarScreen() {
               }
               activeOpacity={0.8}
             >
-              <Text style={styles.detailActionText}>View full day details</Text>
+              <Text style={styles.detailActionText}>{t.viewFullDayDetails}</Text>
               <Feather name="arrow-right" size={15} color={Colors.accentDark} />
             </TouchableOpacity>
           </View>
@@ -348,23 +351,23 @@ export default function CalendarScreen() {
 
         {/* Legend */}
         <View style={styles.legendCard}>
-          <Text style={styles.legendTitle}>Legend</Text>
+          <Text style={styles.legendTitle}>{t.legend}</Text>
           <View style={styles.legendGrid}>
             <View style={styles.legendItem}>
               <View style={[styles.legendDot, { backgroundColor: Colors.status.present.dot }]} />
-              <Text style={styles.legendLabel}>Present</Text>
+              <Text style={styles.legendLabel}>{t.present}</Text>
             </View>
             <View style={styles.legendItem}>
               <View style={[styles.legendDot, { backgroundColor: Colors.status.late.dot }]} />
-              <Text style={styles.legendLabel}>Late</Text>
+              <Text style={styles.legendLabel}>{t.late}</Text>
             </View>
             <View style={styles.legendItem}>
               <View style={[styles.legendDot, { backgroundColor: Colors.status.absent.dot }]} />
-              <Text style={styles.legendLabel}>Absent</Text>
+              <Text style={styles.legendLabel}>{t.absent}</Text>
             </View>
             <View style={styles.legendItem}>
               <View style={[styles.legendDot, { backgroundColor: Colors.status.holiday.dot }]} />
-              <Text style={styles.legendLabel}>Holiday</Text>
+              <Text style={styles.legendLabel}>{t.holidayLabel}</Text>
             </View>
           </View>
         </View>

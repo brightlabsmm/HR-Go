@@ -10,6 +10,7 @@ import {
   FileSpreadsheetIcon,
   GitBranchIcon,
   HistoryIcon,
+  LayersIcon,
   LayoutDashboardIcon,
   NetworkIcon,
   ShieldIcon,
@@ -100,6 +101,7 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
       "org.attendance.create",
       "org.attendance.correct",
       "org.attendance.approve",
+      "org.attendance.lock",
     ],
   },
   {
@@ -144,6 +146,14 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
     icon: CalendarOffIcon,
     matchPrefix: "/leave",
     permissions: ["org.leave.read", "org.leave.approve", "org.leave.manage"],
+  },
+  {
+    to: "/leave-types",
+    labelKey: "nav.leave_types",
+    groupKey: "nav_groups.attendance",
+    icon: LayersIcon,
+    matchPrefix: "/leave-types",
+    permissions: ["org.leave.read", "org.leave.manage"],
   },
   {
     to: "/overtime",

@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/theme';
 import { Badge, StatusType } from '../components/Badge';
 import { attendanceApi } from '../services/api/attendanceApi';
+import { useLocale } from '../context/LocaleContext';
 import { formatFullDate, formatTime } from '../utils/dateTime';
 
 type TabType = 'All' | 'Pending' | 'Approved' | 'Rejected';
@@ -32,6 +33,8 @@ interface CorrectionItemView {
 
 export default function MyRequestsScreen() {
   const router = useRouter();
+  const { messages } = useLocale();
+  const t = messages.correction;
   const [tab, setTab] = useState<TabType>('All');
   const [requests, setRequests] = useState<CorrectionItemView[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -49,27 +52,27 @@ export default function MyRequestsScreen() {
         const reqOut = formatTime(item.requestedCheckOutTime);
 
         const reviewerNote = item.reviewerNotes
-          ? `${item.status === 'REJECTED' ? 'Rejected' : 'Approved'}: "${item.reviewerNotes}"`
+          ? `${item.status === 'REJECTED' ? t.tabRejected : t.tabApproved}: "${item.reviewerNotes}"`
           : item.status === 'PENDING'
-          ? 'Waiting for HR Manager review.'
-          : `Reviewed and ${item.status.toLowerCase()}`;
+          ? t.waitingReview
+          : item.status;
 
         return {
           id: item.id,
           attendanceRecordId: item.attendanceRecordId,
           rawDate: item.attendanceDate || item.createdAt.slice(0, 10),
           date: formatFullDate(item.attendanceDate || item.createdAt),
-          type: 'Correct times',
+          type: t.correctTimes,
           sent: formatFullDate(item.createdAt),
-          was: `In ${wasIn} · Out ${wasOut}`,
-          req: `In ${reqIn} · Out ${reqOut}`,
+          was: `${wasIn} – ${wasOut}`,
+          req: `${reqIn} – ${reqOut}`,
           status: item.status,
           note: reviewerNote,
         };
       });
       setRequests(mapped);
     } catch (err: any) {
-      setErrorMessage(err.message || 'Unable to load correction requests.');
+      setErrorMessage(err.message || t.loadError);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -102,7 +105,7 @@ export default function MyRequestsScreen() {
           >
             <Ionicons name="chevron-back" size={22} color={colors.primary} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>My correction requests</Text>
+          <Text style={styles.headerTitle}>{t.myRequestsTitle}</Text>
         </View>
 
         <TouchableOpacity
@@ -123,17 +126,23 @@ export default function MyRequestsScreen() {
       >
         {/* Status Filter Tabs */}
         <View style={styles.tabsContainer}>
-          {(['All', 'Pending', 'Approved', 'Rejected'] as TabType[]).map((t) => {
-            const active = tab === t;
+          {(['All', 'Pending', 'Approved', 'Rejected'] as TabType[]).map((tabKey) => {
+            const active = tab === tabKey;
+            const tabLabels: Record<TabType, string> = {
+              All: t.tabAll,
+              Pending: t.tabPending,
+              Approved: t.tabApproved,
+              Rejected: t.tabRejected,
+            };
             return (
               <TouchableOpacity
-                key={t}
+                key={tabKey}
                 style={[styles.tabButton, active && styles.tabButtonActive]}
-                onPress={() => setTab(t)}
+                onPress={() => setTab(tabKey)}
                 activeOpacity={0.8}
               >
                 <Text style={[styles.tabText, active && styles.tabTextActive]}>
-                  {t}
+                  {tabLabels[tabKey]}
                 </Text>
               </TouchableOpacity>
             );
@@ -151,9 +160,9 @@ export default function MyRequestsScreen() {
           </View>
         ) : filteredRequests.length === 0 ? (
           <View style={styles.card}>
-            <Text style={styles.cardDate}>No correction requests</Text>
+            <Text style={styles.cardDate}>{t.emptyTitle}</Text>
             <Text style={styles.noteText}>
-              Submitted attendance correction requests will appear here.
+              {t.emptyBody}
             </Text>
           </View>
         ) : (
@@ -166,7 +175,7 @@ export default function MyRequestsScreen() {
                   <View>
                     <Text style={styles.cardDate}>{req.date}</Text>
                     <Text style={styles.cardMeta}>
-                      {req.type} · sent {req.sent}
+                      {req.type} · {t.sentPrefix} {req.sent}
                     </Text>
                   </View>
                   <Badge status={req.status as StatusType} />
@@ -175,11 +184,11 @@ export default function MyRequestsScreen() {
                 {/* Was vs Requested */}
                 <View style={styles.compareGrid}>
                   <View style={styles.compareBox}>
-                    <Text style={styles.compareLabel}>Recorded</Text>
+                    <Text style={styles.compareLabel}>{t.recordedLabel}</Text>
                     <Text style={styles.compareValue}>{req.was}</Text>
                   </View>
                   <View style={styles.compareBox}>
-                    <Text style={styles.compareLabel}>Requested</Text>
+                    <Text style={styles.compareLabel}>{t.requestedLabel}</Text>
                     <Text style={styles.compareValue}>{req.req}</Text>
                   </View>
                 </View>
@@ -211,7 +220,7 @@ export default function MyRequestsScreen() {
                       })
                     }
                   >
-                    <Text style={styles.resubmitButtonText}>Edit and resubmit</Text>
+                    <Text style={styles.resubmitButtonText}>{t.editAndResubmit}</Text>
                   </TouchableOpacity>
                 )}
               </View>

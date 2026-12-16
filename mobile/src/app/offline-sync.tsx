@@ -13,10 +13,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../constants/theme';
 import { Badge, StatusType } from '../components/Badge';
 import { offlineQueue, StoredOfflineEvent } from '../services/offline/offlineQueue';
+import { useLocale } from '../context/LocaleContext';
 import { formatFullDate } from '../utils/dateTime';
 
 export default function OfflineSyncScreen() {
   const router = useRouter();
+  const { messages } = useLocale();
+  const t = messages.offlineSync;
   const [events, setEvents] = useState<StoredOfflineEvent[]>([]);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
 
@@ -36,8 +39,8 @@ export default function OfflineSyncScreen() {
       });
       await loadEvents();
       Alert.alert(
-        'Offline Action Stored',
-        `${type === 'CHECK_IN' ? 'Check-in' : 'Check-out'} has been timestamped and stored offline on this device.`
+        t.storedTitle,
+        `${type === 'CHECK_IN' ? 'Check-in' : 'Check-out'} ${t.storedBodySuffix}`
       );
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to save offline punch.');
@@ -47,7 +50,7 @@ export default function OfflineSyncScreen() {
   const handleSyncNow = async () => {
     const pendingCount = events.filter((e) => e.status === 'PENDING').length;
     if (pendingCount === 0) {
-      Alert.alert('Queue Up to Date', 'All offline events have already been synced.');
+      Alert.alert(t.queueUpToDateTitle, t.queueUpToDateBody);
       return;
     }
 
@@ -56,13 +59,13 @@ export default function OfflineSyncScreen() {
       const res = await offlineQueue.sync();
       await loadEvents();
       Alert.alert(
-        'Sync Complete',
-        `Successfully synced ${res.success} of ${res.processed} event(s) to HRGo server.`
+        t.syncCompleteTitle,
+        `${res.success} / ${res.processed}`
       );
     } catch (err: any) {
       Alert.alert(
-        'Sync Failed',
-        err.message || 'Unable to connect to HRGo server. Actions remain safely queued offline.'
+        t.syncFailedTitle,
+        err.message || t.syncFailedBody
       );
     } finally {
       setIsSyncing(false);
@@ -83,7 +86,7 @@ export default function OfflineSyncScreen() {
         >
           <Ionicons name="chevron-back" size={22} color={colors.primary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Offline attendance</Text>
+        <Text style={styles.headerTitle}>{t.title}</Text>
       </View>
 
       <ScrollView
@@ -110,7 +113,7 @@ export default function OfflineSyncScreen() {
                 { color: isAllSynced ? '#0E6B4C' : '#ffffff' },
               ]}
             >
-              {isAllSynced ? 'All actions synced' : 'You have offline actions'}
+              {isAllSynced ? t.allSyncedTitle : t.pendingTitle}
             </Text>
             <Text
               style={[
@@ -118,9 +121,7 @@ export default function OfflineSyncScreen() {
                 { color: isAllSynced ? '#0E6B4C' : 'rgba(255,255,255,0.85)' },
               ]}
             >
-              {isAllSynced
-                ? 'Conflicts and rejections need your review or an HR correction.'
-                : 'You can still check in, check out and view saved attendance. We will sync automatically when you reconnect.'}
+              {isAllSynced ? t.allSyncedBody : t.pendingBody}
             </Text>
           </View>
         </View>
@@ -132,12 +133,12 @@ export default function OfflineSyncScreen() {
               <Text style={styles.shiftMeta}>{formatFullDate(new Date().toISOString())}</Text>
               <Text style={styles.punchStatus}>
                 {pendingCount > 0
-                  ? `${pendingCount} offline punch${pendingCount === 1 ? '' : 'es'} waiting to sync`
-                  : 'No pending offline punches'}
+                  ? `${pendingCount} ${t.waitingToSyncSuffix}`
+                  : t.noPendingPunches}
               </Text>
             </View>
             <View style={styles.onDeviceBadge}>
-              <Text style={styles.onDeviceText}>On device</Text>
+              <Text style={styles.onDeviceText}>{t.onDevice}</Text>
             </View>
           </View>
 
@@ -147,25 +148,25 @@ export default function OfflineSyncScreen() {
               activeOpacity={0.8}
               onPress={() => void handleQueueOffline('CHECK_IN')}
             >
-              <Text style={styles.actionButtonText}>Queue Check-in</Text>
+              <Text style={styles.actionButtonText}>{t.queueCheckIn}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.actionButton, { flex: 1 }]}
               activeOpacity={0.8}
               onPress={() => void handleQueueOffline('CHECK_OUT')}
             >
-              <Text style={styles.actionButtonText}>Queue Check-out</Text>
+              <Text style={styles.actionButtonText}>{t.queueCheckOut}</Text>
             </TouchableOpacity>
           </View>
 
           <Text style={styles.actionCardFootnote}>
-            Actions are time-stamped and stored on this device until synced with HRGo.
+            {t.footnote}
           </Text>
         </View>
 
         {/* Events Section Header */}
         <View style={styles.eventsHeader}>
-          <Text style={styles.sectionHeading}>Pending & recent events</Text>
+          <Text style={styles.sectionHeading}>{t.pendingAndRecent}</Text>
           <TouchableOpacity
             style={[
               styles.syncButton,
@@ -184,7 +185,7 @@ export default function OfflineSyncScreen() {
                   isAllSynced && styles.syncButtonTextDone,
                 ]}
               >
-                {isAllSynced ? 'Synced' : 'Sync now'}
+                {isAllSynced ? t.synced : t.syncNow}
               </Text>
             )}
           </TouchableOpacity>
@@ -193,9 +194,9 @@ export default function OfflineSyncScreen() {
         {/* Sync Queue List */}
         {events.length === 0 ? (
           <View style={styles.card}>
-            <Text style={styles.eventTitle}>No queued offline punches</Text>
+            <Text style={styles.eventTitle}>{t.emptyTitle}</Text>
             <Text style={styles.eventNote}>
-              Offline check-ins and check-outs will appear here until synced.
+              {t.emptyBody}
             </Text>
           </View>
         ) : (
@@ -252,7 +253,7 @@ export default function OfflineSyncScreen() {
           onPress={() => router.push('/correction-request')}
         >
           <Text style={styles.conflictCtaText}>
-            Conflict? Submit an attendance correction
+            {t.conflictCta}
           </Text>
         </TouchableOpacity>
       </ScrollView>

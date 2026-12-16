@@ -3,6 +3,7 @@ package service
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
@@ -18,6 +19,7 @@ import (
 	"hrgo/backend/internal/modules/workspace/attendanceimport/response"
 	"hrgo/backend/internal/shared/audit"
 	apperrors "hrgo/backend/internal/shared/errors"
+	"hrgo/backend/internal/shared/export"
 )
 
 var validStatuses = map[string]bool{
@@ -34,6 +36,7 @@ type Service interface {
 	ImportCSV(ctx context.Context, orgID, accountID string, req request.ImportAttendanceCSVRequest, auditCtx audit.RecordInput) (*response.ImportBatchResponse, *apperrors.Error)
 	ListBatches(ctx context.Context, orgID string, q request.ListImportBatchesQuery) ([]response.ImportBatchResponse, int64, *apperrors.Error)
 	ExportCSV(ctx context.Context, orgID string, q request.ExportAttendanceQuery) ([]byte, *apperrors.Error)
+	ExportData(ctx context.Context, orgID string, q request.ExportAttendanceQuery) ([]string, [][]string, *apperrors.Error)
 }
 
 type svc struct {
@@ -45,7 +48,37 @@ func New(repo repository.Repository, recorder audit.Recorder) Service {
 	return &svc{repo: repo, recorder: recorder}
 }
 
-func (s *svc) ImportCSV(ctx context.Context, orgID, accountID string, req request.ImportAttendanceCSVRequest, auditCtx audit.RecordInput) (*response.ImportBatchResponse, *apperrors.Error) {
+func parseImportRows(req request.ImportAttendanceCSVRequest) ([][]string, *apperrors.Error) {
+	if encoded := strings.TrimSpace(req.XLSXBase64); encoded != "" {
+		raw, err := base64.StdEncoding.DecodeString(encoded)
+		if err != nil {
+			return nil, apperrors.ValidationFailed([]apperrors.FieldIssue{{
+				Field:   "xlsxBase64",
+				Message: "Invalid base64 Excel payload.",
+			}})
+		}
+		rows, err := export.ParseXLSXRows(raw)
+		if err != nil {
+			return nil, apperrors.ValidationFailed([]apperrors.FieldIssue{{
+				Field:   "xlsxBase64",
+				Message: "Unable to parse Excel (.xlsx) file.",
+			}})
+		}
+		if len(rows) < 2 {
+			return nil, apperrors.ValidationFailed([]apperrors.FieldIssue{{
+				Field:   "xlsxBase64",
+				Message: "Excel sheet must include header row and at least one data row.",
+			}})
+		}
+		return rows, nil
+	}
+
+	if strings.TrimSpace(req.CSVContent) == "" {
+		return nil, apperrors.ValidationFailed([]apperrors.FieldIssue{{
+			Field:   "csvContent",
+			Message: "Provide csvContent or xlsxBase64 to import attendance.",
+		}})
+	}
 	reader := csv.NewReader(strings.NewReader(strings.TrimSpace(req.CSVContent)))
 	reader.TrimLeadingSpace = true
 	rows, err := reader.ReadAll()
@@ -60,6 +93,14 @@ func (s *svc) ImportCSV(ctx context.Context, orgID, accountID string, req reques
 			Field:   "csvContent",
 			Message: "CSV must include header row and at least one data row.",
 		}})
+	}
+	return rows, nil
+}
+
+func (s *svc) ImportCSV(ctx context.Context, orgID, accountID string, req request.ImportAttendanceCSVRequest, auditCtx audit.RecordInput) (*response.ImportBatchResponse, *apperrors.Error) {
+	rows, parseErr := parseImportRows(req)
+	if parseErr != nil {
+		return nil, parseErr
 	}
 
 	headerIdx := make(map[string]int, len(rows[0]))
@@ -132,6 +173,14 @@ func (s *svc) ImportCSV(ctx context.Context, orgID, accountID string, req reques
 			}
 			empID = foundID
 			empCache[empCode] = empID
+		}
+
+		if locked, lockErr := s.repo.IsDateLocked(ctx, orgID, empID, attDate); lockErr == nil && locked {
+			rowErrors = append(rowErrors, response.ImportBatchError{
+				Row:     rowNum,
+				Message: fmt.Sprintf("attendance period is locked for %s", dateStr),
+			})
+			continue
 		}
 
 		if statusStr == "" {
@@ -253,20 +302,17 @@ func (s *svc) ListBatches(ctx context.Context, orgID string, q request.ListImpor
 	return out, total, nil
 }
 
-func (s *svc) ExportCSV(ctx context.Context, orgID string, q request.ExportAttendanceQuery) ([]byte, *apperrors.Error) {
+func (s *svc) ExportData(ctx context.Context, orgID string, q request.ExportAttendanceQuery) ([]string, [][]string, *apperrors.Error) {
 	rows, err := s.repo.ListExportRows(ctx, orgID, q)
 	if err != nil {
-		return nil, apperrors.Internal()
+		return nil, nil, apperrors.Internal()
 	}
-
-	var buf bytes.Buffer
-	w := csv.NewWriter(&buf)
-	_ = w.Write([]string{
+	headers := []string{
 		"employeeCode", "employeeName", "branch", "shift",
 		"attendanceDate", "checkIn", "checkOut", "status",
 		"lateMinutes", "earlyLeaveMinutes", "workedMinutes", "source", "remarks",
-	})
-
+	}
+	data := make([][]string, 0, len(rows))
 	for _, r := range rows {
 		checkInStr := ""
 		if r.CheckIn != nil {
@@ -276,21 +322,39 @@ func (s *svc) ExportCSV(ctx context.Context, orgID string, q request.ExportAtten
 		if r.CheckOut != nil {
 			checkOutStr = r.CheckOut.UTC().Format(time.RFC3339)
 		}
-		_ = w.Write([]string{
-			sanitizeCSVCell(r.EmployeeCode),
-			sanitizeCSVCell(r.EmployeeName),
-			sanitizeCSVCell(deref(r.BranchName)),
-			sanitizeCSVCell(deref(r.ShiftName)),
+		data = append(data, []string{
+			r.EmployeeCode,
+			r.EmployeeName,
+			deref(r.BranchName),
+			deref(r.ShiftName),
 			r.AttendanceDate.Format("2006-01-02"),
 			checkInStr,
 			checkOutStr,
-			sanitizeCSVCell(r.AttendanceStatus),
+			r.AttendanceStatus,
 			strconv.Itoa(r.LateMinutes),
 			strconv.Itoa(r.EarlyLeaveMinutes),
 			strconv.Itoa(r.WorkedMinutes),
-			sanitizeCSVCell(r.Source),
-			sanitizeCSVCell(deref(r.Remarks)),
+			r.Source,
+			deref(r.Remarks),
 		})
+	}
+	return headers, data, nil
+}
+
+func (s *svc) ExportCSV(ctx context.Context, orgID string, q request.ExportAttendanceQuery) ([]byte, *apperrors.Error) {
+	headers, rows, appErr := s.ExportData(ctx, orgID, q)
+	if appErr != nil {
+		return nil, appErr
+	}
+	var buf bytes.Buffer
+	w := csv.NewWriter(&buf)
+	_ = w.Write(headers)
+	for _, row := range rows {
+		safe := make([]string, len(row))
+		for i, cell := range row {
+			safe[i] = sanitizeCSVCell(cell)
+		}
+		_ = w.Write(safe)
 	}
 	w.Flush()
 	if err := w.Error(); err != nil {

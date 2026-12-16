@@ -38,6 +38,10 @@ type Repository interface {
 	QueryLeaveReport(ctx context.Context, orgID string, f request.ReportFilterQuery) ([]models.LeaveReportRow, error)
 	QueryShiftReport(ctx context.Context, orgID string, f request.ReportFilterQuery) ([]models.ShiftReportRow, error)
 	QueryHolidayReport(ctx context.Context, orgID string, f request.ReportFilterQuery) ([]models.HolidayReportRow, error)
+	QueryBranchReport(ctx context.Context, orgID string, f request.ReportFilterQuery) ([]models.BranchReportRow, error)
+	QueryDepartmentReport(ctx context.Context, orgID string, f request.ReportFilterQuery) ([]models.DepartmentReportRow, error)
+	QueryExitReport(ctx context.Context, orgID string, f request.ReportFilterQuery) ([]models.ExitReportRow, error)
+	QueryKPIReport(ctx context.Context, orgID string, f request.ReportFilterQuery) ([]models.KPIReportRow, error)
 
 	QueryMobileAttendanceTotals(ctx context.Context, orgID, employeeID, from, to string) (models.MobileAttendanceTotals, error)
 	QueryMobileOvertimeTotals(ctx context.Context, orgID, employeeID, from, to string) (models.MobileOvertimeTotals, error)
@@ -363,7 +367,7 @@ func (r *repo) QueryEmployeeReport(ctx context.Context, orgID string, f request.
 
 func (r *repo) QueryAttendanceReport(ctx context.Context, orgID string, f request.ReportFilterQuery) ([]models.AttendanceReportRow, error) {
 	tx := r.db.WithContext(ctx).
-		Table("attendance_records a").
+		Table("attendance_days a").
 		Select(`a.id AS record_id,
 			a.employee_id,
 			e.employee_code,
@@ -371,10 +375,10 @@ func (r *repo) QueryAttendanceReport(ctx context.Context, orgID string, f reques
 			COALESCE(b.name, '') AS branch_name,
 			COALESCE(d.name, '') AS department_name,
 			COALESCE(s.shift_name, '') AS shift_name,
-			a.attendance_date,
+			a.work_date AS attendance_date,
 			a.check_in,
 			a.check_out,
-			a.attendance_status,
+			a.status AS attendance_status,
 			a.late_minutes,
 			a.early_leave_minutes,
 			a.worked_minutes,
@@ -386,10 +390,10 @@ func (r *repo) QueryAttendanceReport(ctx context.Context, orgID string, f reques
 		Where("a.organization_id = ?", orgID)
 
 	if f.From != "" {
-		tx = tx.Where("a.attendance_date >= ?", f.From)
+		tx = tx.Where("a.work_date >= ?", f.From)
 	}
 	if f.To != "" {
-		tx = tx.Where("a.attendance_date <= ?", f.To)
+		tx = tx.Where("a.work_date <= ?", f.To)
 	}
 	if f.BranchID != "" {
 		tx = tx.Where("e.branch_id = ?", f.BranchID)
@@ -401,7 +405,7 @@ func (r *repo) QueryAttendanceReport(ctx context.Context, orgID string, f reques
 		tx = tx.Where("a.employee_id = ?", f.EmployeeID)
 	}
 	if f.Status != "" {
-		tx = tx.Where("LOWER(a.attendance_status) = LOWER(?)", f.Status)
+		tx = tx.Where("LOWER(a.status) = LOWER(?)", f.Status)
 	}
 	if term := strings.TrimSpace(f.Q); term != "" {
 		like := "%" + strings.ToLower(term) + "%"
@@ -409,7 +413,7 @@ func (r *repo) QueryAttendanceReport(ctx context.Context, orgID string, f reques
 	}
 
 	var rows []models.AttendanceReportRow
-	err := tx.Order("a.attendance_date DESC, e.employee_code ASC").Scan(&rows).Error
+	err := tx.Order("a.work_date DESC, e.employee_code ASC").Scan(&rows).Error
 	return rows, err
 }
 
@@ -606,23 +610,164 @@ func (r *repo) QueryHolidayReport(ctx context.Context, orgID string, f request.R
 	return rows, err
 }
 
+func (r *repo) QueryBranchReport(ctx context.Context, orgID string, f request.ReportFilterQuery) ([]models.BranchReportRow, error) {
+	tx := r.db.WithContext(ctx).
+		Table("branches b").
+		Select(`b.id AS branch_id,
+			b.code AS branch_code,
+			b.name AS branch_name,
+			COALESCE(b.address, '') AS address,
+			b.status,
+			COALESCE((SELECT COUNT(*) FROM employee_identities e WHERE e.branch_id = b.id AND e.deleted_at IS NULL), 0) AS employee_count`).
+		Where("b.organization_id = ?", orgID)
+
+	if f.Status != "" {
+		tx = tx.Where("LOWER(b.status) = LOWER(?)", f.Status)
+	}
+	if term := strings.TrimSpace(f.Q); term != "" {
+		like := "%" + strings.ToLower(term) + "%"
+		tx = tx.Where("(LOWER(b.code) LIKE ? OR LOWER(b.name) LIKE ?)", like, like)
+	}
+
+	var rows []models.BranchReportRow
+	err := tx.Order("b.code ASC").Scan(&rows).Error
+	return rows, err
+}
+
+func (r *repo) QueryDepartmentReport(ctx context.Context, orgID string, f request.ReportFilterQuery) ([]models.DepartmentReportRow, error) {
+	tx := r.db.WithContext(ctx).
+		Table("departments d").
+		Select(`d.id AS department_id,
+			d.code AS department_code,
+			d.name AS department_name,
+			COALESCE(b.name, '') AS branch_name,
+			d.status,
+			COALESCE((SELECT COUNT(*) FROM employee_identities e WHERE e.department_id = d.id AND e.deleted_at IS NULL), 0) AS employee_count`).
+		Joins("LEFT JOIN branches b ON b.id = d.branch_id").
+		Where("d.organization_id = ?", orgID)
+
+	if f.BranchID != "" {
+		tx = tx.Where("d.branch_id = ?", f.BranchID)
+	}
+	if f.Status != "" {
+		tx = tx.Where("LOWER(d.status) = LOWER(?)", f.Status)
+	}
+	if term := strings.TrimSpace(f.Q); term != "" {
+		like := "%" + strings.ToLower(term) + "%"
+		tx = tx.Where("(LOWER(d.code) LIKE ? OR LOWER(d.name) LIKE ?)", like, like)
+	}
+
+	var rows []models.DepartmentReportRow
+	err := tx.Order("d.code ASC").Scan(&rows).Error
+	return rows, err
+}
+
+func (r *repo) QueryExitReport(ctx context.Context, orgID string, f request.ReportFilterQuery) ([]models.ExitReportRow, error) {
+	tx := r.db.WithContext(ctx).
+		Table("employee_exit_records er").
+		Select(`er.id AS exit_id,
+			er.employee_id,
+			e.employee_code,
+			TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, '')) AS employee_name,
+			COALESCE(b.name, '') AS branch_name,
+			COALESCE(d.name, '') AS department_name,
+			er.exit_type,
+			er.effective_date,
+			er.decision_status,
+			COALESCE(er.reason, '') AS reason`).
+		Joins("JOIN employee_identities e ON e.id = er.employee_id").
+		Joins("LEFT JOIN branches b ON b.id = e.branch_id").
+		Joins("LEFT JOIN departments d ON d.id = e.department_id").
+		Where("er.organization_id = ?", orgID)
+
+	if f.BranchID != "" {
+		tx = tx.Where("e.branch_id = ?", f.BranchID)
+	}
+	if f.DepartmentID != "" {
+		tx = tx.Where("e.department_id = ?", f.DepartmentID)
+	}
+	if f.Type != "" {
+		tx = tx.Where("LOWER(er.exit_type) = LOWER(?)", f.Type)
+	}
+	if f.Status != "" {
+		tx = tx.Where("LOWER(er.decision_status) = LOWER(?)", f.Status)
+	}
+	if f.From != "" {
+		tx = tx.Where("er.effective_date >= ?", f.From)
+	}
+	if f.To != "" {
+		tx = tx.Where("er.effective_date <= ?", f.To)
+	}
+	if term := strings.TrimSpace(f.Q); term != "" {
+		like := "%" + strings.ToLower(term) + "%"
+		tx = tx.Where("(LOWER(e.employee_code) LIKE ? OR LOWER(TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, ''))) LIKE ? OR LOWER(er.exit_type) LIKE ?)", like, like, like)
+	}
+
+	var rows []models.ExitReportRow
+	err := tx.Order("er.effective_date DESC").Scan(&rows).Error
+	return rows, err
+}
+
+func (r *repo) QueryKPIReport(ctx context.Context, orgID string, f request.ReportFilterQuery) ([]models.KPIReportRow, error) {
+	tx := r.db.WithContext(ctx).
+		Table("kpi_records k").
+		Select(`k.id AS kpi_id,
+			k.employee_id,
+			e.employee_code,
+			TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, '')) AS employee_name,
+			COALESCE(b.name, '') AS branch_name,
+			COALESCE(d.name, '') AS department_name,
+			k.kpi_name,
+			k.score,
+			k.evaluation_date,
+			COALESCE(k.notes, '') AS notes`).
+		Joins("JOIN employee_identities e ON e.id = k.employee_id").
+		Joins("LEFT JOIN branches b ON b.id = e.branch_id").
+		Joins("LEFT JOIN departments d ON d.id = e.department_id").
+		Where("k.organization_id = ? AND k.deleted_at IS NULL", orgID)
+
+	if f.BranchID != "" {
+		tx = tx.Where("e.branch_id = ?", f.BranchID)
+	}
+	if f.DepartmentID != "" {
+		tx = tx.Where("e.department_id = ?", f.DepartmentID)
+	}
+	if f.EmployeeID != "" {
+		tx = tx.Where("k.employee_id = ?", f.EmployeeID)
+	}
+	if f.From != "" {
+		tx = tx.Where("k.evaluation_date >= ?", f.From)
+	}
+	if f.To != "" {
+		tx = tx.Where("k.evaluation_date <= ?", f.To)
+	}
+	if term := strings.TrimSpace(f.Q); term != "" {
+		like := "%" + strings.ToLower(term) + "%"
+		tx = tx.Where("(LOWER(e.employee_code) LIKE ? OR LOWER(TRIM(COALESCE(e.first_name, '') || ' ' || COALESCE(e.last_name, ''))) LIKE ? OR LOWER(k.kpi_name) LIKE ?)", like, like, like)
+	}
+
+	var rows []models.KPIReportRow
+	err := tx.Order("k.evaluation_date DESC, e.employee_code ASC").Scan(&rows).Error
+	return rows, err
+}
+
 func (r *repo) QueryMobileAttendanceTotals(ctx context.Context, orgID, employeeID, from, to string) (models.MobileAttendanceTotals, error) {
 	tx := r.db.WithContext(ctx).
-		Table("attendance_records").
+		Table("attendance_days").
 		Select(`COUNT(*) AS total_days,
-			COUNT(*) FILTER (WHERE UPPER(attendance_status) IN ('PRESENT', 'LATE', 'HALF_DAY')) AS present_days,
-			COUNT(*) FILTER (WHERE UPPER(attendance_status) = 'LATE' OR late_minutes > 0) AS late_days,
-			COUNT(*) FILTER (WHERE UPPER(attendance_status) = 'ABSENT') AS absent_days,
+			COUNT(*) FILTER (WHERE UPPER(status) IN ('PRESENT', 'LATE', 'HALF_DAY')) AS present_days,
+			COUNT(*) FILTER (WHERE UPPER(status) = 'LATE' OR late_minutes > 0) AS late_days,
+			COUNT(*) FILTER (WHERE UPPER(status) = 'ABSENT') AS absent_days,
 			COALESCE(SUM(worked_minutes), 0) AS worked_minutes,
 			COALESCE(SUM(late_minutes), 0) AS late_minutes,
 			COALESCE(SUM(early_leave_minutes), 0) AS early_leave_minutes`).
 		Where("organization_id = ? AND employee_id = ?", orgID, employeeID)
 
 	if from != "" {
-		tx = tx.Where("attendance_date >= ?", from)
+		tx = tx.Where("work_date >= ?", from)
 	}
 	if to != "" {
-		tx = tx.Where("attendance_date <= ?", to)
+		tx = tx.Where("work_date <= ?", to)
 	}
 
 	var totals models.MobileAttendanceTotals

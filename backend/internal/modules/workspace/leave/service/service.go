@@ -13,11 +13,13 @@ import (
 	"hrgo/backend/internal/modules/workspace/leave/request"
 	"hrgo/backend/internal/modules/workspace/leave/response"
 	apperrors "hrgo/backend/internal/shared/errors"
+	"hrgo/backend/internal/shared/workflowcheck"
 )
 
 type Service interface {
 	ListTypes(ctx context.Context, orgID string, q request.ListLeaveTypesQuery, activeOnly bool) ([]response.LeaveTypeResponse, int64, *apperrors.Error)
 	CreateType(ctx context.Context, orgID string, req request.CreateLeaveTypeRequest) (*response.LeaveTypeResponse, *apperrors.Error)
+	SeedDefaultTypes(ctx context.Context, orgID string) (*response.SeedLeaveTypesResponse, *apperrors.Error)
 	UpdateType(ctx context.Context, orgID, id string, req request.UpdateLeaveTypeRequest) (*response.LeaveTypeResponse, *apperrors.Error)
 	DeleteType(ctx context.Context, orgID, id string) *apperrors.Error
 
@@ -153,7 +155,11 @@ func (s *svc) UpdateType(ctx context.Context, orgID, id string, req request.Upda
 		lt.AnnualAllowance = *req.AnnualAllowance
 	}
 	if req.Status != nil && strings.TrimSpace(*req.Status) != "" {
-		lt.Status = strings.ToUpper(strings.TrimSpace(*req.Status))
+		nextStatus := strings.ToUpper(strings.TrimSpace(*req.Status))
+		if nextStatus != "ACTIVE" && nextStatus != "INACTIVE" {
+			return nil, apperrors.BadRequest("Status must be ACTIVE or INACTIVE.")
+		}
+		lt.Status = nextStatus
 	}
 	lt.UpdatedAt = time.Now().UTC()
 
@@ -162,6 +168,14 @@ func (s *svc) UpdateType(ctx context.Context, orgID, id string, req request.Upda
 	}
 	res := toTypeResp(*lt)
 	return &res, nil
+}
+
+func (s *svc) SeedDefaultTypes(ctx context.Context, orgID string) (*response.SeedLeaveTypesResponse, *apperrors.Error) {
+	created, err := s.repo.SeedDefaultLeaveTypes(ctx, orgID)
+	if err != nil {
+		return nil, apperrors.Internal()
+	}
+	return &response.SeedLeaveTypesResponse{CreatedCount: created}, nil
 }
 
 func (s *svc) DeleteType(ctx context.Context, orgID, id string) *apperrors.Error {
@@ -660,8 +674,10 @@ func (s *svc) ReviewRequest(ctx context.Context, orgID, id, actorAccountID strin
 	requiresBalance := err == nil && lt != nil && lt.RequiresBalance
 
 	totalSteps := 1
+	var workflowID string
 	if rule, rErr := s.repo.FindLeaveRuleByType(ctx, lr.LeaveTypeID); rErr == nil && rule != nil && rule.ApprovalWorkflowID != nil && *rule.ApprovalWorkflowID != "" {
-		if count, cErr := s.repo.WorkflowStepCount(ctx, orgID, *rule.ApprovalWorkflowID); cErr == nil && count > 1 {
+		workflowID = *rule.ApprovalWorkflowID
+		if count, cErr := s.repo.WorkflowStepCount(ctx, orgID, workflowID); cErr == nil && count > 1 {
 			totalSteps = count
 		}
 	}
@@ -669,6 +685,16 @@ func (s *svc) ReviewRequest(ctx context.Context, orgID, id, actorAccountID strin
 	currentLevel := lr.CurrentStepOrder
 	if currentLevel <= 0 {
 		currentLevel = 1
+	}
+
+	if workflowID != "" {
+		allowed, requiredRole, stepErr := s.repo.CanActorApproveStep(ctx, orgID, workflowID, actorAccountID, currentLevel)
+		if stepErr != nil {
+			return nil, apperrors.Internal()
+		}
+		if !allowed {
+			return nil, workflowcheck.ForbiddenStepError(currentLevel, requiredRole)
+		}
 	}
 
 	if decision == "APPROVED" && currentLevel < totalSteps {

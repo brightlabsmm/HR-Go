@@ -44,7 +44,7 @@ function scoreTone(score: number) {
 }
 
 export function KPIListPage() {
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation("kpis")
   const { t: tCommon } = useTranslation("common")
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -92,7 +92,7 @@ export function KPIListPage() {
 
   const columns = col.columns([
     col.accessor("employeeName", {
-      header: "Employee",
+      header: t("columns.employee"),
       enableSorting: false,
       cell: ({ row }) => (
         <div>
@@ -106,37 +106,37 @@ export function KPIListPage() {
       ),
     }),
     col.accessor("kpiName", {
-      header: "KPI Metric",
+      header: t("columns.metric"),
       enableSorting: false,
       cell: ({ getValue }) => (
         <span className="font-medium text-foreground">{getValue()}</span>
       ),
     }),
     col.accessor("score", {
-      header: "Score",
+      header: t("columns.score"),
       enableSorting: false,
       cell: ({ getValue }) => (
         <ToneBadge tone={scoreTone(getValue())}>{String(getValue())}</ToneBadge>
       ),
     }),
     col.accessor("evaluationDate", {
-      header: "Evaluation Date",
+      header: t("columns.evaluation_date"),
       enableSorting: false,
       cell: ({ getValue }) => formatDate(getValue(), i18n.language),
     }),
     col.accessor("evaluatedByName", {
-      header: "Evaluator",
+      header: t("columns.evaluator"),
       enableSorting: false,
       cell: ({ getValue }) => getValue() || "—",
     }),
     col.accessor("notes", {
-      header: "Notes",
+      header: t("columns.notes"),
       enableSorting: false,
       cell: ({ getValue }) => getValue() || "—",
     }),
     col.display({
       id: "actions",
-      header: "Actions",
+      header: t("columns.actions"),
       enableSorting: false,
       meta: { align: "end" },
       cell: ({ row }) =>
@@ -154,13 +154,13 @@ export function KPIListPage() {
   return (
     <MotionStack className="flex h-full min-h-0 flex-col gap-6">
       <PageHeader
-        title="KPI Evaluations"
-        description="Track and manage employee Key Performance Indicator scores and evaluation history"
+        title={t("title")}
+        description={t("description")}
         actions={
           canManage ? (
             <Button type="button" onClick={() => void navigate("/kpis/new")}>
               <PlusIcon className="size-4" />
-              Record KPI
+              {t("actions.record")}
             </Button>
           ) : null
         }
@@ -175,16 +175,16 @@ export function KPIListPage() {
             <SearchBox
               value={q}
               onValueChange={(val) => updateParam("q", val)}
-              placeholder="Search KPI name or employee..."
+              placeholder={t("filters.search_placeholder")}
               className="w-64"
             />
             <FilterSelect
               items={[
-                { value: "all", label: "All employees" },
+                { value: "all", label: t("filters.all_employees") },
                 ...employeeItems,
               ]}
               value={employeeId ?? "all"}
-              label="All employees"
+              label={t("filters.all_employees")}
               onValueChange={(val) => updateParam("employeeId", val)}
               className="w-56"
             />
@@ -213,8 +213,8 @@ export function KPIListPage() {
           <TableSkeleton columns={7} />
         ) : (kpisQuery.data?.items ?? []).length === 0 ? (
           <PageEmptyState
-            title="No KPI records found"
-            description="Record employee KPI evaluations to track performance over time."
+            title={t("empty.title")}
+            description={t("empty.description")}
           />
         ) : (
           <DataTable
@@ -222,7 +222,7 @@ export function KPIListPage() {
             columns={columns}
             data={kpisQuery.data?.items ?? []}
             getRowId={(r) => r.id}
-            label="KPI Evaluations"
+            label={t("title")}
             onRowClick={(r) => void navigate(`/kpis/${r.id}`)}
           />
         )}
@@ -230,10 +230,13 @@ export function KPIListPage() {
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title="Delete KPI Evaluation?"
+        title={t("delete_dialog.title")}
         description={
           deleteTarget
-            ? `This will permanently delete "${deleteTarget.kpiName}" for ${deleteTarget.employeeName || deleteTarget.employeeId}.`
+            ? t("delete_dialog.description_item", {
+                name: deleteTarget.kpiName,
+                employee: deleteTarget.employeeName || deleteTarget.employeeId,
+              })
             : ""
         }
         confirmLabel={tCommon("actions.delete")}
@@ -246,7 +249,7 @@ export function KPIListPage() {
           if (!deleteTarget) return
           deleteMut.mutate(deleteTarget.id, {
             onSuccess: () => {
-              toast.success("KPI record deleted.")
+              toast.success(t("toast.deleted"))
               setDeleteTarget(null)
             },
             onError: (err) => notifyApiError(err),

@@ -169,6 +169,10 @@ func (h *Handler) OvertimeReport(c *gin.Context)   { h.serveBuiltIn(c, "OVERTIME
 func (h *Handler) LeaveReport(c *gin.Context)      { h.serveBuiltIn(c, "LEAVE") }
 func (h *Handler) ShiftReport(c *gin.Context)      { h.serveBuiltIn(c, "SHIFTS") }
 func (h *Handler) HolidayReport(c *gin.Context)    { h.serveBuiltIn(c, "HOLIDAYS") }
+func (h *Handler) BranchReport(c *gin.Context)     { h.serveBuiltIn(c, "BRANCHES") }
+func (h *Handler) DepartmentReport(c *gin.Context) { h.serveBuiltIn(c, "DEPARTMENTS") }
+func (h *Handler) ExitReport(c *gin.Context)       { h.serveBuiltIn(c, "EXITS") }
+func (h *Handler) KPIReport(c *gin.Context)        { h.serveBuiltIn(c, "KPIS") }
 
 func (h *Handler) serveBuiltIn(c *gin.Context, sourceType string) {
 	claims := security.GetClaims(c)
@@ -181,8 +185,8 @@ func (h *Handler) serveBuiltIn(c *gin.Context, sourceType string) {
 		responses.Fail(c, apperrors.BindError(err))
 		return
 	}
-	isCSV := strings.EqualFold(strings.TrimSpace(f.Format), "csv")
-	if isCSV && !hasPermission(claims, "org.report.export") {
+	isExport := export.IsSpreadsheetFormat(f.Format)
+	if isExport && !hasPermission(claims, "org.report.export") {
 		responses.Fail(c, apperrors.Forbidden("Permission org.report.export is required to export reports."))
 		return
 	}
@@ -192,10 +196,10 @@ func (h *Handler) serveBuiltIn(c *gin.Context, sourceType string) {
 		responses.Fail(c, appErr)
 		return
 	}
-	if isCSV {
+	if isExport {
 		headers, rows := h.svc.ToCSVData(rep)
-		filename := fmt.Sprintf("%s_%s.csv", strings.ToLower(rep.ReportCode), rep.GeneratedAt.Format("20060102_150405"))
-		if err := export.WriteCSV(c, filename, headers, rows); err != nil {
+		filename := fmt.Sprintf("%s_%s", strings.ToLower(rep.ReportCode), rep.GeneratedAt.Format("20060102_150405"))
+		if err := export.WriteTabular(c, f.Format, filename, rep.ReportName, headers, rows); err != nil {
 			responses.Fail(c, apperrors.Internal())
 		}
 		return
@@ -258,7 +262,7 @@ func (h *Handler) ExportRun(c *gin.Context) {
 		responses.Fail(c, appErr)
 		return
 	}
-	if err := export.WriteCSV(c, filename, headers, rows); err != nil {
+	if err := export.WriteTabular(c, c.Query("format"), filename, "ReportRun", headers, rows); err != nil {
 		responses.Fail(c, apperrors.Internal())
 	}
 }

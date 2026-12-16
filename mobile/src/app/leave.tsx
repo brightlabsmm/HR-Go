@@ -18,11 +18,14 @@ import {
   MobileLeaveBalance,
   MobileLeaveRequest,
 } from '../services/api/leaveApi';
+import { useLocale } from '../context/LocaleContext';
 
 const PALETTE = ['#1787f5', '#12805C', '#D97706', '#7C3AED'];
 
 export default function LeaveScreen() {
   const router = useRouter();
+  const { messages } = useLocale();
+  const t = messages.leave;
   const [balances, setBalances] = useState<MobileLeaveBalance[]>([]);
   const [requests, setRequests] = useState<MobileLeaveRequest[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -38,7 +41,7 @@ export default function LeaveScreen() {
       setBalances(balList);
       setRequests(reqPage?.items ?? []);
     } catch (err: any) {
-      Alert.alert('Load Failed', err?.message || 'Unable to load leave data.');
+      Alert.alert(t.loadFailed, err?.message || t.loadError);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -70,7 +73,7 @@ export default function LeaveScreen() {
           >
             <Ionicons name="chevron-back" size={22} color={colors.primary} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Leave</Text>
+          <Text style={styles.headerTitle}>{t.title}</Text>
         </View>
 
         <TouchableOpacity
@@ -79,7 +82,7 @@ export default function LeaveScreen() {
           onPress={() => router.push('/new-leave')}
         >
           <Ionicons name="add" size={18} color="#ffffff" />
-          <Text style={styles.applyButtonText}>Apply leave</Text>
+          <Text style={styles.applyButtonText}>{t.applyLeave}</Text>
         </TouchableOpacity>
       </View>
 
@@ -110,7 +113,9 @@ export default function LeaveScreen() {
                         {b.requiresBalance ? b.remainingDays : '—'}
                       </Text>
                       <Text style={styles.balanceOf}>
-                        {b.requiresBalance ? `of ${b.allocatedDays} left` : 'no limit'}
+                        {b.requiresBalance
+                          ? `${t.ofPrefix} ${b.allocatedDays} ${t.leftSuffix}`
+                          : t.noLimit}
                       </Text>
                     </View>
                     <View style={styles.progressBarBg}>
@@ -127,20 +132,20 @@ export default function LeaveScreen() {
             </View>
 
             {/* Leave Requests Heading */}
-            <Text style={styles.sectionHeading}>Leave requests</Text>
+            <Text style={styles.sectionHeading}>{t.sectionHeading}</Text>
 
             {/* Requests List */}
             {requests.length === 0 ? (
               <View style={styles.card}>
-                <Text style={styles.cardType}>No leave requests yet</Text>
-                <Text style={styles.detailValue}>Tap &ldquo;Apply leave&rdquo; to submit a request.</Text>
+                <Text style={styles.cardType}>{t.emptyTitle}</Text>
+                <Text style={styles.detailValue}>{t.emptyBody}</Text>
               </View>
             ) : (
               <View style={styles.list}>
                 {requests.map((item) => {
                   const isOpen = openId === item.id;
                   const isRejected = item.requestStatus === 'REJECTED';
-                  const daysLabel = `${item.requestedDays} ${item.requestedDays === 1 ? 'day' : 'days'}`;
+                  const daysLabel = `${item.requestedDays} ${item.requestedDays === 1 ? t.daySingular : t.dayPlural}`;
                   const rangeLabel =
                     item.startDate === item.endDate
                       ? item.startDate
@@ -174,12 +179,12 @@ export default function LeaveScreen() {
                       {isOpen && (
                         <View style={styles.expandedContent}>
                           <View style={styles.detailRow}>
-                            <Text style={styles.detailLabel}>Reason</Text>
+                            <Text style={styles.detailLabel}>{t.reasonLabel}</Text>
                             <Text style={styles.detailValue}>{item.reason}</Text>
                           </View>
 
                           <View style={styles.detailRow}>
-                            <Text style={styles.detailLabel}>Decision</Text>
+                            <Text style={styles.detailLabel}>{t.decisionLabel}</Text>
                             <Text
                               style={[
                                 styles.detailValue,
@@ -188,7 +193,7 @@ export default function LeaveScreen() {
                             >
                               {item.decisionNotes ||
                                 (item.requestStatus === 'PENDING'
-                                  ? 'Waiting for approval'
+                                  ? t.waitingApproval
                                   : item.requestStatus)}
                             </Text>
                           </View>
@@ -199,7 +204,7 @@ export default function LeaveScreen() {
                               activeOpacity={0.8}
                               onPress={() => router.push('/new-leave')}
                             >
-                              <Text style={styles.resubmitButtonText}>Edit and resubmit</Text>
+                              <Text style={styles.resubmitButtonText}>{t.editAndResubmit}</Text>
                             </TouchableOpacity>
                           )}
                         </View>

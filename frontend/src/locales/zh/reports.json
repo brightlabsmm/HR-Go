@@ -1,0 +1,117 @@
+{
+  "org": {
+    "title": "组织报表",
+    "description": "生成、筛选并导出员工、分支、部门、考勤、加班、请假、班次、节假日、离职和 KPI 报表",
+    "tabs": {
+      "core": "核心报表",
+      "definitions": "报表定义与表单",
+      "runs": "运行历史"
+    }
+  },
+  "platform": {
+    "title": "平台报表",
+    "description": "查看租户生命周期与员工分析、导出报表并管理自定义报表表单",
+    "tabs": {
+      "overview": "组织概览",
+      "employees": "员工目录",
+      "definitions": "报表定义与表单",
+      "runs": "运行历史"
+    },
+    "def_dialog_title": "创建平台报表定义",
+    "def_dialog_desc": "创建平台级自定义报表定义。",
+    "forms_dialog_title": "平台报表表单",
+    "source_organizations": "组织",
+    "source_employees": "员工"
+  },
+  "sources": {
+    "employees": "员工",
+    "branches": "分支",
+    "departments": "部门",
+    "attendance": "考勤",
+    "overtime": "加班",
+    "leave": "请假",
+    "shifts": "班次",
+    "holidays": "节假日",
+    "exits": "离职",
+    "kpis": "KPI"
+  },
+  "actions": {
+    "export_csv": "导出 CSV",
+    "export_excel": "导出 Excel",
+    "new_definition": "新建报表定义",
+    "new_def_short": "新建定义",
+    "forms": "表单",
+    "csv": "CSV",
+    "excel": "Excel",
+    "add_field": "添加字段",
+    "remove": "移除",
+    "save_form": "保存表单版本",
+    "save_form_short": "保存表单",
+    "create_definition": "创建定义",
+    "cancel": "取消",
+    "close": "关闭"
+  },
+  "filters": {
+    "search_rows": "搜索报表行...",
+    "search_defs": "搜索报表定义...",
+    "search_org": "搜索组织...",
+    "search_emp_org": "搜索员工或组织...",
+    "all_branches": "所有分支",
+    "all_departments": "所有部门",
+    "all_status": "所有状态",
+    "default_columns": "默认列",
+    "status_active": "启用",
+    "status_pending": "待处理",
+    "status_suspended": "已暂停",
+    "status_inactive": "未启用",
+    "status_resigned": "已离职",
+    "status_terminated": "已终止"
+  },
+  "columns": {
+    "code": "编码",
+    "report_name": "报表名称",
+    "data_source": "数据源",
+    "source": "来源",
+    "status": "状态",
+    "actions": "操作",
+    "report": "报表",
+    "rows": "行数",
+    "generated_at": "生成时间",
+    "export": "导出",
+    "system_default": "系统默认"
+  },
+  "footer": {
+    "records_showing": "显示 {{count}} 条记录 · {{name}}",
+    "records_included": "共 {{count}} 条记录",
+    "generated": "生成于 {{date}}"
+  },
+  "empty": {
+    "defs_title": "暂无报表定义",
+    "defs_desc": "创建自定义报表定义以配置专属报表表单。",
+    "runs_title": "暂无运行记录",
+    "runs_desc": "已生成的报表将在此显示以便审计与重新导出。"
+  },
+  "dialog": {
+    "org_def_title": "创建自定义报表定义",
+    "org_def_desc": "定义关联到 HR 数据源的自定义组织报表模板。",
+    "report_code": "报表编码",
+    "report_name": "报表名称",
+    "source_type": "数据源类型",
+    "forms_title": "报表表单与字段布局",
+    "forms_desc": "管理此报表定义的版本化表单布局。",
+    "existing_forms": "现有表单",
+    "no_fields": "暂无自定义字段",
+    "add_form_version": "添加新表单版本",
+    "form_name": "表单名称",
+    "fields": "字段",
+    "field_key": "字段键名",
+    "field_label": "显示标签"
+  },
+  "toast": {
+    "exported": "报表已导出为 {{format}}。",
+    "def_created": "报表定义已创建。",
+    "def_deleted": "报表定义已删除。",
+    "form_saved": "报表表单已保存。",
+    "form_deleted": "表单已删除。"
+  }
+}

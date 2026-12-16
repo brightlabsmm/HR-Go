@@ -12,19 +12,23 @@ import (
 	"hrgo/backend/internal/modules/workspace/leave/models"
 	"hrgo/backend/internal/modules/workspace/leave/request"
 	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/leavedefaults"
 	"hrgo/backend/internal/shared/sorting"
+	"hrgo/backend/internal/shared/workflowcheck"
 )
 
 type Repository interface {
 	ValidateEmployee(ctx context.Context, orgID, employeeID string) (bool, error)
 	ValidateWorkflow(ctx context.Context, orgID, workflowID string) (bool, error)
 	WorkflowStepCount(ctx context.Context, orgID, workflowID string) (int, error)
+	CanActorApproveStep(ctx context.Context, orgID, workflowID, actorAccountID string, stepOrder int) (bool, string, error)
 
 	ListLeaveTypes(ctx context.Context, orgID string, q request.ListLeaveTypesQuery, activeOnly bool) ([]models.LeaveType, int64, error)
 	FindLeaveTypeByID(ctx context.Context, orgID, id string) (*models.LeaveType, error)
 	FindLeaveRuleByType(ctx context.Context, leaveTypeID string) (*models.LeaveRule, error)
 	ListLeaveRules(ctx context.Context, orgID string, q request.ListLeaveRulesQuery) ([]models.LeaveRule, int64, error)
 	CreateLeaveTypeWithRule(ctx context.Context, lt *models.LeaveType, rule *models.LeaveRule) error
+	SeedDefaultLeaveTypes(ctx context.Context, orgID string) (int, error)
 	UpdateLeaveType(ctx context.Context, lt *models.LeaveType) error
 	SoftDeleteLeaveType(ctx context.Context, orgID, id string) error
 	UpsertLeaveRule(ctx context.Context, rule *models.LeaveRule) error
@@ -80,6 +84,10 @@ func (r *repo) WorkflowStepCount(ctx context.Context, orgID, workflowID string) 
 		Where("s.workflow_id = ? AND w.organization_id = ? AND w.deleted_at IS NULL AND w.is_active = TRUE", workflowID, orgID).
 		Count(&count).Error
 	return int(count), err
+}
+
+func (r *repo) CanActorApproveStep(ctx context.Context, orgID, workflowID, actorAccountID string, stepOrder int) (bool, string, error) {
+	return workflowcheck.CheckStepApprover(ctx, r.db, orgID, workflowID, actorAccountID, stepOrder)
 }
 
 func (r *repo) ListLeaveTypes(ctx context.Context, orgID string, q request.ListLeaveTypesQuery, activeOnly bool) ([]models.LeaveType, int64, error) {
@@ -224,6 +232,19 @@ func (r *repo) CreateLeaveTypeWithRule(ctx context.Context, lt *models.LeaveType
 
 func (r *repo) UpdateLeaveType(ctx context.Context, lt *models.LeaveType) error {
 	return r.db.WithContext(ctx).Save(lt).Error
+}
+
+func (r *repo) SeedDefaultLeaveTypes(ctx context.Context, orgID string) (int, error) {
+	var created int
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		n, seedErr := leavedefaults.SeedStarterLeaveTypesTx(tx, orgID)
+		if seedErr != nil {
+			return seedErr
+		}
+		created = n
+		return nil
+	})
+	return created, err
 }
 
 func (r *repo) SoftDeleteLeaveType(ctx context.Context, orgID, id string) error {

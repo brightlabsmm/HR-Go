@@ -188,6 +188,11 @@ export const LeaveListPage = pageLoader(
   "LeaveListPage"
 )
 
+export const LeaveTypesPage = pageLoader(
+  () => import("@/features/leave/pages/leave-types-page"),
+  "LeaveTypesPage"
+)
+
 export const OvertimeListPage = pageLoader(
   () => import("@/features/overtime/pages/overtime-list-page"),
   "OvertimeListPage"

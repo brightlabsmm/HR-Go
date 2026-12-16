@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"hrgo/backend/internal/modules/control/report/request"
+	"hrgo/backend/internal/modules/control/report/response"
 	"hrgo/backend/internal/modules/control/report/service"
 	apperrors "hrgo/backend/internal/shared/errors"
 	"hrgo/backend/internal/shared/export"
@@ -157,6 +158,14 @@ func (h *Handler) DeleteForm(c *gin.Context) {
 }
 
 func (h *Handler) OrganizationOverview(c *gin.Context) {
+	h.serveSource(c, "ORGANIZATIONS")
+}
+
+func (h *Handler) PlatformEmployees(c *gin.Context) {
+	h.serveSource(c, "EMPLOYEES")
+}
+
+func (h *Handler) serveSource(c *gin.Context, source string) {
 	claims := security.GetClaims(c)
 	if claims == nil {
 		responses.Fail(c, apperrors.Unauthorized("Unauthorized"))
@@ -167,21 +176,29 @@ func (h *Handler) OrganizationOverview(c *gin.Context) {
 		responses.Fail(c, apperrors.BindError(err))
 		return
 	}
-	isCSV := strings.EqualFold(strings.TrimSpace(f.Format), "csv")
-	if isCSV && !hasPermission(claims, "platform.report.export") {
+	isExport := export.IsSpreadsheetFormat(f.Format)
+	if isExport && !hasPermission(claims, "platform.report.export") {
 		responses.Fail(c, apperrors.Forbidden("Permission platform.report.export is required to export reports."))
 		return
 	}
 
-	rep, appErr := h.svc.OrganizationOverview(c.Request.Context(), claims.UserID, f, true)
+	var (
+		rep    *response.PlatformGeneratedReportResponse
+		appErr *apperrors.Error
+	)
+	if source == "EMPLOYEES" {
+		rep, appErr = h.svc.PlatformEmployees(c.Request.Context(), claims.UserID, f, true)
+	} else {
+		rep, appErr = h.svc.OrganizationOverview(c.Request.Context(), claims.UserID, f, true)
+	}
 	if appErr != nil {
 		responses.Fail(c, appErr)
 		return
 	}
-	if isCSV {
+	if isExport {
 		headers, rows := h.svc.ToCSVData(rep)
-		filename := fmt.Sprintf("%s_%s.csv", strings.ToLower(rep.ReportCode), rep.GeneratedAt.Format("20060102_150405"))
-		if err := export.WriteCSV(c, filename, headers, rows); err != nil {
+		filename := fmt.Sprintf("%s_%s", strings.ToLower(rep.ReportCode), rep.GeneratedAt.Format("20060102_150405"))
+		if err := export.WriteTabular(c, f.Format, filename, rep.ReportName, headers, rows); err != nil {
 			responses.Fail(c, apperrors.Internal())
 		}
 		return
@@ -242,7 +259,7 @@ func (h *Handler) ExportRun(c *gin.Context) {
 		responses.Fail(c, appErr)
 		return
 	}
-	if err := export.WriteCSV(c, filename, headers, rows); err != nil {
+	if err := export.WriteTabular(c, c.Query("format"), filename, "PlatformReportRun", headers, rows); err != nil {
 		responses.Fail(c, apperrors.Internal())
 	}
 }

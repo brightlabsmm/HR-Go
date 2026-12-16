@@ -49,21 +49,21 @@ func (SynchronizationResult) TableName() string {
 type MobileCorrectionRow struct {
 	ID                  string     `gorm:"column:id"`
 	OrganizationID      string     `gorm:"column:organization_id"`
-	AttendanceID        *string    `gorm:"column:attendance_id"`
+	AttendanceID        *string    `gorm:"column:attendance_day_id"`
 	EmployeeID          string     `gorm:"column:employee_id"`
 	EmployeeCode        string     `gorm:"column:employee_code"`
 	EmployeeName        string     `gorm:"column:employee_name"`
-	AttendanceDate      time.Time  `gorm:"column:attendance_date"`
+	AttendanceDate      time.Time  `gorm:"column:work_date"`
 	RequestedCheckIn    *time.Time `gorm:"column:requested_check_in"`
 	RequestedCheckOut   *time.Time `gorm:"column:requested_check_out"`
 	OriginalCheckIn     *time.Time `gorm:"column:original_check_in"`
 	OriginalCheckOut    *time.Time `gorm:"column:original_check_out"`
 	Reason              string     `gorm:"column:reason"`
-	RequestStatus       string     `gorm:"column:request_status"`
+	RequestStatus       string     `gorm:"column:status"`
 	ReviewedByAccountID *string    `gorm:"column:reviewed_by_account_id"`
 	ReviewerName        *string    `gorm:"column:reviewer_name"`
 	ReviewedAt          *time.Time `gorm:"column:reviewed_at"`
-	RejectionReason     *string    `gorm:"column:rejection_reason"`
+	RejectionReason     *string    `gorm:"column:review_notes"`
 	CreatedAt           time.Time  `gorm:"column:created_at"`
 	UpdatedAt           time.Time  `gorm:"column:updated_at"`
 }

@@ -1,0 +1,103 @@
+{
+  "types": {
+    "title": "请假类型与休假政策",
+    "subtitle": "配置组织的请假类别、年度额度、累计规则与审批流程",
+    "paid": "带薪",
+    "unpaid": "无薪",
+    "tracked": "追踪余额",
+    "no_balance": "无额度限制",
+    "untracked": "不追踪",
+    "allowance_days": "每年 {{count}} 天",
+    "notice_short": "提前 {{count}} 天通知",
+    "carry_short": "可结转 {{count}} 天",
+    "half_day_ok": "支持半天假",
+    "columns": {
+      "code": "编码",
+      "name": "请假类型",
+      "allowance": "年度额度",
+      "compensation": "薪资与额度追踪",
+      "policy": "政策与审批流程",
+      "status": "状态",
+      "actions": "操作"
+    },
+    "filters": {
+      "search_placeholder": "按编码或名称搜索请假类型...",
+      "all_status": "全部状态",
+      "all_paid": "带薪与无薪"
+    },
+    "actions": {
+      "create": "新建请假类型",
+      "edit": "编辑请假类型",
+      "configure_rule": "配置规则与流程",
+      "activate": "启用",
+      "deactivate": "停用",
+      "delete": "删除请假类型",
+      "load_defaults": "加载预设类型"
+    },
+    "dialog": {
+      "create_title": "创建请假类型",
+      "edit_title": "编辑请假类型",
+      "description": "配置请假额度、带薪属性及默认休假规则。"
+    },
+    "form": {
+      "code": "请假编码",
+      "name": "请假类型名称",
+      "name_placeholder": "年假",
+      "description": "说明",
+      "description_placeholder": "可选的休假政策说明...",
+      "allowance": "年度额度（天）",
+      "is_paid": "带薪休假",
+      "requires_balance": "启用请假余额追踪",
+      "active_status": "启用状态",
+      "initial_rule": "初始休假政策规则"
+    },
+    "delete_dialog": {
+      "title": "确认删除请假类型？",
+      "description": "确定要删除 {{name}} ({{code}}) 吗？历史请假记录仍将保留。"
+    },
+    "empty": {
+      "title": "暂无请假类型",
+      "description": "请新建请假类型或加载预设模板（年假、病假、事假、无薪假）。"
+    },
+    "toast": {
+      "created": "请假类型已创建。",
+      "updated": "请假类型已更新。",
+      "deleted": "请假类型已删除。",
+      "activated": "请假类型已启用。",
+      "deactivated": "请假类型已停用。",
+      "seeded": "已加载 {{count}} 个预设请假类型。",
+      "already_seeded": "预设请假类型已全部存在。"
+    }
+  },
+  "rules": {
+    "dialog": {
+      "title": "配置休假规则"
+    },
+    "form": {
+      "rule_name": "规则名称（可选）",
+      "rule_name_placeholder": "全职员工标准政策",
+      "entitlement": "额度覆盖（天）",
+      "workflow": "审批流程",
+      "workflow_placeholder": "选择审批流程",
+      "default_single_step": "默认单级审批",
+      "workflow_option": "{{name}} ({{count}} 步)",
+      "accrual_type": "额度发放方式",
+      "min_notice": "最少提前天数",
+      "max_consecutive": "单次连续上限（天）",
+      "carry_over": "结转上限（天）",
+      "unlimited": "不限",
+      "allow_half_day": "允许半天请假申请"
+    },
+    "accrual": {
+      "ANNUAL_UPFRONT": "年初一次性发放",
+      "MONTHLY_ACCRUAL": "按月累计",
+      "NONE": "不累计"
+    },
+    "actions": {
+      "save": "保存规则"
+    },
+    "toast": {
+      "saved": "休假规则已保存。"
+    }
+  }
+}

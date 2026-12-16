@@ -12,6 +12,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
+import { useLocale } from '../../context/LocaleContext';
 import { profileApi } from '../../services/api/profileApi';
 import { MobileShiftResponse } from '../../services/api/types';
 import { formatShortDate } from '../../utils/dateTime';
@@ -19,6 +20,8 @@ import { formatShortDate } from '../../utils/dateTime';
 export default function ProfileScreen() {
   const router = useRouter();
   const { user, device, logout, refreshProfile } = useAuth();
+  const { locale, setLocale, messages } = useLocale();
+  const pt = messages.profile;
 
   const [shiftData, setShiftData] = useState<MobileShiftResponse | null>(null);
   const [refreshing, setRefreshing] = useState<boolean>(false);
@@ -45,10 +48,10 @@ export default function ProfileScreen() {
   };
 
   const handleSignOut = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(pt.signOut, pt.signOutConfirm, [
+      { text: pt.cancel, style: 'cancel' },
       {
-        text: 'Sign Out',
+        text: pt.signOut,
         style: 'destructive',
         onPress: async () => {
           await logout();
@@ -112,7 +115,7 @@ export default function ProfileScreen() {
               <Ionicons name="time-outline" size={22} color={colors.accent} />
             </View>
             <View style={styles.shiftInfo}>
-              <Text style={styles.sectionSubtitle}>Assigned shift</Text>
+              <Text style={styles.sectionSubtitle}>{pt.assignedShift}</Text>
               <Text style={styles.shiftTitle}>
                 {shiftName} {shiftHours !== '—' ? `· ${shiftHours}` : ''}
               </Text>
@@ -122,34 +125,34 @@ export default function ProfileScreen() {
 
           {/* Personal Information Card */}
           <View style={styles.infoCard}>
-            <Text style={styles.cardHeading}>Personal information</Text>
+            <Text style={styles.cardHeading}>{pt.personalInfo}</Text>
             <View style={styles.row}>
-              <Text style={styles.rowLabel}>Phone</Text>
+              <Text style={styles.rowLabel}>{pt.phone}</Text>
               <Text style={styles.rowValue}>{phone}</Text>
             </View>
             <View style={styles.row}>
-              <Text style={styles.rowLabel}>Date of joining</Text>
+              <Text style={styles.rowLabel}>{pt.dateOfJoining}</Text>
               <Text style={styles.rowValue}>{joinDate}</Text>
             </View>
             <View style={styles.row}>
-              <Text style={styles.rowLabel}>Date of birth</Text>
+              <Text style={styles.rowLabel}>{pt.dateOfBirth}</Text>
               <Text style={styles.rowValue}>{dob}</Text>
             </View>
             <View style={styles.row}>
-              <Text style={styles.rowLabel}>Gender · Marital status</Text>
+              <Text style={styles.rowLabel}>{pt.genderMarital}</Text>
               <Text style={styles.rowValue}>{genderMarital}</Text>
             </View>
             <View style={[styles.row, { borderBottomWidth: 0 }]}>
-              <Text style={styles.rowLabel}>Emergency contact</Text>
+              <Text style={styles.rowLabel}>{pt.emergencyContact}</Text>
               <Text style={styles.rowValue}>{emergencyContact}</Text>
             </View>
           </View>
 
           {/* Position History Card */}
           <View style={styles.cardSection}>
-            <Text style={styles.cardHeading}>Position history</Text>
+            <Text style={styles.cardHeading}>{pt.positionHistory}</Text>
             {positionHistory.length === 0 ? (
-              <Text style={styles.timelineSubtitle}>No position changes recorded.</Text>
+              <Text style={styles.timelineSubtitle}>{pt.noPositionChanges}</Text>
             ) : (
               positionHistory.map((item) => (
                 <View key={item.id} style={styles.timelineItem}>
@@ -174,10 +177,42 @@ export default function ProfileScreen() {
             <TouchableOpacity
               style={styles.navMenuItem}
               activeOpacity={0.7}
+              onPress={() => router.push('/reports')}
+            >
+              <Ionicons name="bar-chart-outline" size={20} color={colors.primary} />
+              <Text style={styles.navMenuText}>{pt.myReports}</Text>
+              <Ionicons name="chevron-forward" size={18} color="#8A94AD" />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.navMenuItem}
+              activeOpacity={0.7}
+              onPress={() => router.push('/exit')}
+            >
+              <Ionicons name="exit-outline" size={20} color={colors.primary} />
+              <Text style={styles.navMenuText}>{pt.exitResignation}</Text>
+              <Ionicons name="chevron-forward" size={18} color="#8A94AD" />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.navMenuItem}
+              activeOpacity={0.7}
+              onPress={() => void setLocale(locale === 'en' ? 'my' : 'en')}
+            >
+              <Ionicons name="language-outline" size={20} color={colors.primary} />
+              <Text style={styles.navMenuText}>{pt.language}</Text>
+              <Text style={styles.langBadge}>
+                {locale === 'my' ? 'မြန်မာ (MY)' : 'English (EN)'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.navMenuItem}
+              activeOpacity={0.7}
               onPress={() => router.push('/change-password')}
             >
               <Ionicons name="lock-closed-outline" size={20} color={colors.primary} />
-              <Text style={styles.navMenuText}>Change password</Text>
+              <Text style={styles.navMenuText}>{pt.changePassword}</Text>
               <Ionicons name="chevron-forward" size={18} color="#8A94AD" />
             </TouchableOpacity>
 
@@ -187,7 +222,7 @@ export default function ProfileScreen() {
               onPress={() => router.push('/offline-sync')}
             >
               <Ionicons name="phone-portrait-outline" size={20} color={colors.primary} />
-              <Text style={styles.navMenuText}>This device & offline sync</Text>
+              <Text style={styles.navMenuText}>{pt.offlineSync}</Text>
               <Text style={styles.deviceBadge}>
                 {device?.status === 'ACTIVE' ? 'Registered' : 'Device'}
               </Text>
@@ -200,7 +235,7 @@ export default function ProfileScreen() {
             >
               <Ionicons name="log-out-outline" size={20} color={colors.error} />
               <Text style={[styles.navMenuText, { color: colors.error, fontWeight: '600' }]}>
-                Sign out
+                {pt.signOut}
               </Text>
             </TouchableOpacity>
           </View>
@@ -402,5 +437,10 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.status.presentText,
     fontWeight: '600',
+  },
+  langBadge: {
+    fontSize: 12,
+    color: colors.primary,
+    fontWeight: '700',
   },
 });
