@@ -63,8 +63,9 @@ import {
   useOrgReportRunsQuery,
 } from "@/shared/queries/report.query"
 import {
-  downloadOrgReportCSV,
-  downloadOrgReportRunCSV,
+  downloadOrgReport,
+  downloadOrgReportRun,
+  type ExportFormat,
   type OrgReportSource,
   type ReportDefinition,
   type ReportFormFieldInput,
@@ -201,11 +202,11 @@ export function OrganizationReportsPage() {
     setSearchParams(next)
   }
 
-  async function handleExportCSV() {
+  async function handleExportReport(format: ExportFormat) {
     setExporting(true)
     try {
-      await downloadOrgReportCSV(activeSource, filters)
-      toast.success("Report exported as CSV.")
+      await downloadOrgReport(activeSource, filters, format)
+      toast.success(`Report exported as ${format.toUpperCase()}.`)
     } catch (err) {
       notifyApiError(err)
     } finally {
@@ -321,16 +322,28 @@ export function OrganizationReportsPage() {
       meta: { align: "end" },
       cell: ({ row }) =>
         canExport ? (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() =>
-              void downloadOrgReportRunCSV(row.original.id).catch(notifyApiError)
-            }
-          >
-            <DownloadIcon className="size-3.5" />
-            CSV
-          </Button>
+          <div className="flex items-center justify-end gap-1">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                void downloadOrgReportRun(row.original.id, "csv").catch(notifyApiError)
+              }
+            >
+              <DownloadIcon className="size-3.5" />
+              CSV
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                void downloadOrgReportRun(row.original.id, "xlsx").catch(notifyApiError)
+              }
+            >
+              <FileSpreadsheetIcon className="size-3.5" />
+              Excel
+            </Button>
+          </div>
         ) : (
           "—"
         ),
@@ -345,14 +358,25 @@ export function OrganizationReportsPage() {
         actions={
           <div className="flex items-center gap-2">
             {activeTab === "core" && canExport && (
-              <Button
-                type="button"
-                loading={exporting}
-                onClick={() => void handleExportCSV()}
-              >
-                <DownloadIcon className="size-4" />
-                Export CSV
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  loading={exporting}
+                  onClick={() => void handleExportReport("csv")}
+                >
+                  <DownloadIcon className="size-4" />
+                  Export CSV
+                </Button>
+                <Button
+                  type="button"
+                  loading={exporting}
+                  onClick={() => void handleExportReport("xlsx")}
+                >
+                  <FileSpreadsheetIcon className="size-4" />
+                  Export Excel
+                </Button>
+              </>
             )}
             {activeTab === "definitions" && canManage && (
               <Button type="button" onClick={() => setShowDefDialog(true)}>

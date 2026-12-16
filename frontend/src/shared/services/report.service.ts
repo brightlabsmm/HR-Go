@@ -139,19 +139,29 @@ export function fetchOrgReport(source: OrgReportSource, filters?: OrgReportFilte
   )
 }
 
-export async function downloadOrgReportCSV(
+export type ExportFormat = "csv" | "xlsx"
+
+export async function downloadOrgReport(
   source: OrgReportSource,
-  filters?: OrgReportFilter
+  filters?: OrgReportFilter,
+  format: ExportFormat = "csv"
 ) {
   const response = await apiClient.get<Blob>(workspacePath(`/reports/${source}`), {
-    params: compactParams({ ...(filters ?? {}), format: "csv" }),
+    params: compactParams({ ...(filters ?? {}), format }),
     responseType: "blob",
   })
   triggerBlobDownload(
     response.data,
-    `org_${source}_report.csv`,
+    `org_${source}_report.${format}`,
     response.headers["content-disposition"] as string | undefined
   )
+}
+
+export function downloadOrgReportCSV(
+  source: OrgReportSource,
+  filters?: OrgReportFilter
+) {
+  return downloadOrgReport(source, filters, "csv")
 }
 
 export function listOrgReportDefinitions(params?: {
@@ -228,16 +238,23 @@ export function listOrgReportRuns(params?: {
   )
 }
 
-export async function downloadOrgReportRunCSV(runId: string) {
+export async function downloadOrgReportRun(
+  runId: string,
+  format: ExportFormat = "csv"
+) {
   const response = await apiClient.get<Blob>(
     workspacePath(`/reports/runs/${runId}/export`),
-    { responseType: "blob" }
+    { params: { format }, responseType: "blob" }
   )
   triggerBlobDownload(
     response.data,
-    `report_run_${runId}.csv`,
+    `report_run_${runId}.${format}`,
     response.headers["content-disposition"] as string | undefined
   )
+}
+
+export function downloadOrgReportRunCSV(runId: string) {
+  return downloadOrgReportRun(runId, "csv")
 }
 
 // --- Platform Control Reporting ---
@@ -250,21 +267,28 @@ export function fetchPlatformOrgOverview(filters?: PlatformOverviewFilter) {
   )
 }
 
-export async function downloadPlatformOrgOverviewCSV(
-  filters?: PlatformOverviewFilter
+export async function downloadPlatformOrgOverview(
+  filters?: PlatformOverviewFilter,
+  format: ExportFormat = "csv"
 ) {
   const response = await apiClient.get<Blob>(
     controlPath("/reports/organizations/overview"),
     {
-      params: compactParams({ ...(filters ?? {}), format: "csv" }),
+      params: compactParams({ ...(filters ?? {}), format }),
       responseType: "blob",
     }
   )
   triggerBlobDownload(
     response.data,
-    "platform_org_overview.csv",
+    `platform_org_overview.${format}`,
     response.headers["content-disposition"] as string | undefined
   )
+}
+
+export function downloadPlatformOrgOverviewCSV(
+  filters?: PlatformOverviewFilter
+) {
+  return downloadPlatformOrgOverview(filters, "csv")
 }
 
 export function listPlatformReportDefinitions(params?: {
@@ -332,14 +356,21 @@ export function listPlatformReportRuns(params?: {
   )
 }
 
-export async function downloadPlatformReportRunCSV(runId: string) {
+export async function downloadPlatformReportRun(
+  runId: string,
+  format: ExportFormat = "csv"
+) {
   const response = await apiClient.get<Blob>(
     controlPath(`/reports/runs/${runId}/export`),
-    { responseType: "blob" }
+    { params: { format }, responseType: "blob" }
   )
   triggerBlobDownload(
     response.data,
-    `platform_report_run_${runId}.csv`,
+    `platform_report_run_${runId}.${format}`,
     response.headers["content-disposition"] as string | undefined
   )
+}
+
+export function downloadPlatformReportRunCSV(runId: string) {
+  return downloadPlatformReportRun(runId, "csv")
 }

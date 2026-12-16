@@ -15,6 +15,7 @@ type fakeLeaveRepo struct {
 	empValid    bool
 	wfValid     bool
 	wfStepCount int
+	stepActors  map[int]string
 	lt          models.LeaveType
 	rule        *models.LeaveRule
 	bal         models.LeaveBalance
@@ -32,6 +33,16 @@ func (f *fakeLeaveRepo) ValidateWorkflow(_ context.Context, _, _ string) (bool, 
 }
 func (f *fakeLeaveRepo) WorkflowStepCount(_ context.Context, _, _ string) (int, error) {
 	return f.wfStepCount, nil
+}
+func (f *fakeLeaveRepo) CanActorApproveStep(_ context.Context, _, _, actorAccountID string, stepOrder int) (bool, string, error) {
+	if len(f.stepActors) == 0 {
+		return true, "", nil
+	}
+	expected, ok := f.stepActors[stepOrder]
+	if !ok || expected == "" {
+		return true, "", nil
+	}
+	return actorAccountID == expected, "Step Approver", nil
 }
 func (f *fakeLeaveRepo) ListLeaveTypes(_ context.Context, _ string, _ request.ListLeaveTypesQuery, _ bool) ([]models.LeaveType, int64, error) {
 	return []models.LeaveType{f.lt}, 1, nil
@@ -238,6 +249,47 @@ func TestLeaveRequestReserveAndApproveFlow(t *testing.T) {
 	}
 	if manual.Source != "HR_MANUAL" || manual.RequestStatus != "APPROVED" || repo.bal.UsedDays != 3 || repo.bal.RemainingDays != 7 {
 		t.Fatalf("unexpected manual leave result: req=%+v bal=%+v", manual, repo.bal)
+	}
+}
+
+func TestLeaveWorkflowStepRoleEnforcement(t *testing.T) {
+	wfID := "wf-leave-1"
+	repo := &fakeLeaveRepo{
+		empValid:    true,
+		wfValid:     true,
+		wfStepCount: 2,
+		stepActors:  map[int]string{1: "mgr-1", 2: "hr-1"},
+		lt: models.LeaveType{
+			ID: "lt-1", Code: "ANNUAL", Name: "Annual Leave",
+			RequiresBalance: true, AnnualAllowance: 10, Status: "ACTIVE",
+		},
+		rule: &models.LeaveRule{AllowHalfDay: true, ApprovalWorkflowID: &wfID},
+		bal: models.LeaveBalance{
+			ID: "bal-1", AllocatedDays: 10, RemainingDays: 10, BalanceYear: 2026,
+		},
+	}
+	svc := service.New(repo)
+
+	_, appErr := svc.CreateRequest(context.Background(), "org-1", "emp-1", request.CreateLeaveRequest{
+		LeaveTypeID: "lt-1", StartDate: "2026-12-10", EndDate: "2026-12-10", Reason: "Personal",
+	})
+	if appErr != nil {
+		t.Fatalf("unexpected create error: %+v", appErr)
+	}
+
+	if _, err := svc.ReviewRequest(context.Background(), "org-1", "lr-1", "hr-1", request.ReviewLeaveRequest{Decision: "APPROVED"}); err == nil || err.Status != 403 {
+		t.Fatalf("expected 403 when hr-1 attempts step 1, got %+v", err)
+	}
+	step1, err := svc.ReviewRequest(context.Background(), "org-1", "lr-1", "mgr-1", request.ReviewLeaveRequest{Decision: "APPROVED"})
+	if err != nil || step1.RequestStatus != "PENDING" || step1.CurrentStepOrder != 2 {
+		t.Fatalf("expected PENDING step 2 after mgr-1 approval, got err=%+v res=%+v", err, step1)
+	}
+	if _, err := svc.ReviewRequest(context.Background(), "org-1", "lr-1", "mgr-1", request.ReviewLeaveRequest{Decision: "APPROVED"}); err == nil || err.Status != 403 {
+		t.Fatalf("expected 403 when mgr-1 attempts step 2, got %+v", err)
+	}
+	step2, err := svc.ReviewRequest(context.Background(), "org-1", "lr-1", "hr-1", request.ReviewLeaveRequest{Decision: "APPROVED"})
+	if err != nil || step2.RequestStatus != "APPROVED" {
+		t.Fatalf("expected APPROVED after hr-1 step 2, got err=%+v res=%+v", err, step2)
 	}
 }
 

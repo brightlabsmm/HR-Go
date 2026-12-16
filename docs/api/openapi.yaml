@@ -39,6 +39,12 @@ tags:
     description: Platform user administration and role assignment
   - name: Control - Organizations
     description: Customer organization CRUD and lifecycle status transitions
+  - name: Control - Platform Settings
+    description: Global platform configuration key-value settings (`/api/v1/control/settings`)
+  - name: Control - Audit Logs
+    description: Platform-level audit history (`/api/v1/control/audit-logs`)
+  - name: Control - Platform Reports
+    description: Platform report definitions, forms, runs, and organization overview analytics (`/api/v1/control/reports`)
   - name: Workspace - Auth
     description: Organization / employee workspace authentication (`/api/v1/workspace/auth`)
   - name: Workspace - Branches
@@ -62,15 +68,21 @@ tags:
   - name: Workspace - Attendance
     description: Daily check-in/out, manual attendance logs, summaries, and correction approvals
   - name: Workspace - Attendance Import & Export
-    description: CSV bulk attendance import batches and attendance CSV export
+    description: CSV and Excel (.xlsx) bulk attendance import batches and exports
   - name: Workspace - Leave Management
     description: Leave types, rules, balances, adjustments, requests, and approvals
   - name: Workspace - Overtime Management
     description: Overtime categories, rules, requests, approvals, and generated entries
   - name: Workspace - Audit Logs
     description: Organization-scoped audit trail events
+  - name: Workspace - Approval Workflows
+    description: Multi-step role-based approval chains for leave, overtime, and attendance corrections
+  - name: Workspace - KPIs
+    description: Employee performance KPI evaluation records
+  - name: Workspace - Reports
+    description: Organization report definitions, custom forms, core analytics, and CSV/Excel exports
   - name: Workspace - Mobile Self-Service
-    description: Employee mobile app authentication, punches, offline sync, calendar, leave, and overtime
+    description: Employee mobile app authentication, punches, offline sync, calendar, leave, overtime, dashboard, exits, and summary reports
 
 components:
   securitySchemes:
@@ -3006,13 +3018,13 @@ paths:
   /api/v1/workspace/attendance/imports:
     get:
       tags: [Workspace - Attendance Import & Export]
-      summary: List CSV attendance import batches
+      summary: List CSV/XLSX attendance import batches
       security: [{ BearerAuth: [] }]
       responses:
         "200": { description: Paginated import batches }
     post:
       tags: [Workspace - Attendance Import & Export]
-      summary: Import attendance records from CSV
+      summary: Import attendance records from CSV (`csvContent`) or Excel (`xlsxBase64`)
       security: [{ BearerAuth: [] }]
       responses:
         "201": { description: Import batch summary with row counts and error report }
@@ -3020,15 +3032,25 @@ paths:
   /api/v1/workspace/attendance/export:
     get:
       tags: [Workspace - Attendance Import & Export]
-      summary: Export attendance records as CSV
+      summary: Export attendance records as CSV or Excel (.xlsx)
       security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: branchId, in: query, schema: { type: string, format: uuid } }
+        - { name: status, in: query, schema: { type: string } }
+        - { name: format, in: query, schema: { type: string, enum: [csv, xlsx], default: csv } }
       responses:
         "200":
-          description: CSV export stream
+          description: CSV or XLSX export stream
           content:
             text/csv:
               schema:
                 type: string
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
 
   /api/v1/workspace/audit-logs:
     get:
@@ -3300,3 +3322,421 @@ paths:
       security: [{ BearerAuth: [] }]
       responses:
         "201": { description: Created overtime request }
+
+  # =========================================================================
+  # Phase 3: Control Settings, Audit Logs & Platform Reporting
+  # =========================================================================
+
+  /api/v1/control/settings:
+    get:
+      tags: [Control - Platform Settings]
+      summary: List global platform settings
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Platform settings list }
+    put:
+      tags: [Control - Platform Settings]
+      summary: Upsert platform setting
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Updated platform setting }
+
+  /api/v1/control/audit-logs:
+    get:
+      tags: [Control - Audit Logs]
+      summary: List platform audit logs
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated platform audit logs }
+
+  /api/v1/control/reports/definitions:
+    get:
+      tags: [Control - Platform Reports]
+      summary: List platform report definitions
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated platform report definitions }
+    post:
+      tags: [Control - Platform Reports]
+      summary: Create platform report definition
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Created platform report definition }
+
+  /api/v1/control/reports/definitions/{id}:
+    get:
+      tags: [Control - Platform Reports]
+      summary: Get platform report definition by ID
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Platform report definition detail }
+    put:
+      tags: [Control - Platform Reports]
+      summary: Update platform report definition
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Updated platform report definition }
+    delete:
+      tags: [Control - Platform Reports]
+      summary: Delete platform report definition
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Deleted platform report definition }
+
+  /api/v1/control/reports/definitions/{id}/forms:
+    post:
+      tags: [Control - Platform Reports]
+      summary: Create report form under platform report definition
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201": { description: Created report form }
+
+  /api/v1/control/reports/forms/{formId}:
+    put:
+      tags: [Control - Platform Reports]
+      summary: Update platform report form
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: formId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Updated platform report form }
+    delete:
+      tags: [Control - Platform Reports]
+      summary: Delete platform report form
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: formId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Deleted platform report form }
+
+  /api/v1/control/reports/organizations/overview:
+    get:
+      tags: [Control - Platform Reports]
+      summary: Generate or export platform organization overview report
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
+      responses:
+        "200": { description: Overview JSON or CSV/XLSX download }
+
+  /api/v1/control/reports/runs:
+    get:
+      tags: [Control - Platform Reports]
+      summary: List platform report runs
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated platform report runs }
+    post:
+      tags: [Control - Platform Reports]
+      summary: Execute platform report run
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Executed report run }
+
+  /api/v1/control/reports/runs/{id}/export:
+    get:
+      tags: [Control - Platform Reports]
+      summary: Export platform report run as CSV or XLSX
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: format, in: query, schema: { type: string, enum: [csv, xlsx], default: csv } }
+      responses:
+        "200": { description: CSV or XLSX export stream }
+
+  # =========================================================================
+  # Phase 3: Workspace Workflows, KPIs, Reports & Mobile Hub
+  # =========================================================================
+
+  /api/v1/workspace/approval-workflows:
+    get:
+      tags: [Workspace - Approval Workflows]
+      summary: List organization approval workflows
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated approval workflows }
+    post:
+      tags: [Workspace - Approval Workflows]
+      summary: Create multi-step approval workflow
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Created approval workflow }
+
+  /api/v1/workspace/approval-workflows/{id}:
+    get:
+      tags: [Workspace - Approval Workflows]
+      summary: Get approval workflow detail
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Approval workflow detail }
+    put:
+      tags: [Workspace - Approval Workflows]
+      summary: Update approval workflow and steps
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Updated approval workflow }
+    delete:
+      tags: [Workspace - Approval Workflows]
+      summary: Delete approval workflow
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Deleted approval workflow }
+
+  /api/v1/workspace/kpis:
+    get:
+      tags: [Workspace - KPIs]
+      summary: List employee KPI records
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated KPI records }
+    post:
+      tags: [Workspace - KPIs]
+      summary: Create employee KPI record
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Created KPI record }
+
+  /api/v1/workspace/kpis/{id}:
+    get:
+      tags: [Workspace - KPIs]
+      summary: Get KPI record detail
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: KPI record detail }
+    put:
+      tags: [Workspace - KPIs]
+      summary: Update KPI record
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Updated KPI record }
+    delete:
+      tags: [Workspace - KPIs]
+      summary: Delete KPI record
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Deleted KPI record }
+
+  /api/v1/workspace/employees/{id}/kpis:
+    get:
+      tags: [Workspace - KPIs]
+      summary: List KPI records for a specific employee
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Employee KPI records }
+
+  /api/v1/workspace/reports/definitions:
+    get:
+      tags: [Workspace - Reports]
+      summary: List organization report definitions
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated organization report definitions }
+    post:
+      tags: [Workspace - Reports]
+      summary: Create organization report definition
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Created organization report definition }
+
+  /api/v1/workspace/reports/definitions/{id}:
+    get:
+      tags: [Workspace - Reports]
+      summary: Get organization report definition
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Report definition detail }
+    put:
+      tags: [Workspace - Reports]
+      summary: Update organization report definition
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Updated report definition }
+    delete:
+      tags: [Workspace - Reports]
+      summary: Delete organization report definition
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Deleted report definition }
+
+  /api/v1/workspace/reports/definitions/{id}/forms:
+    post:
+      tags: [Workspace - Reports]
+      summary: Create report form under organization report definition
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201": { description: Created report form }
+
+  /api/v1/workspace/reports/forms/{formId}:
+    put:
+      tags: [Workspace - Reports]
+      summary: Update organization report form
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: formId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Updated report form }
+    delete:
+      tags: [Workspace - Reports]
+      summary: Delete organization report form
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: formId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Deleted report form }
+
+  /api/v1/workspace/reports/employees:
+    get:
+      tags: [Workspace - Reports]
+      summary: Employee report (JSON, CSV, or XLSX)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
+      responses:
+        "200": { description: Generated report }
+
+  /api/v1/workspace/reports/attendance:
+    get:
+      tags: [Workspace - Reports]
+      summary: Attendance report (JSON, CSV, or XLSX)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
+      responses:
+        "200": { description: Generated report }
+
+  /api/v1/workspace/reports/overtime:
+    get:
+      tags: [Workspace - Reports]
+      summary: Overtime report (JSON, CSV, or XLSX)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
+      responses:
+        "200": { description: Generated report }
+
+  /api/v1/workspace/reports/leave:
+    get:
+      tags: [Workspace - Reports]
+      summary: Leave report (JSON, CSV, or XLSX)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
+      responses:
+        "200": { description: Generated report }
+
+  /api/v1/workspace/reports/shifts:
+    get:
+      tags: [Workspace - Reports]
+      summary: Shift report (JSON, CSV, or XLSX)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
+      responses:
+        "200": { description: Generated report }
+
+  /api/v1/workspace/reports/holidays:
+    get:
+      tags: [Workspace - Reports]
+      summary: Holiday report (JSON, CSV, or XLSX)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
+      responses:
+        "200": { description: Generated report }
+
+  /api/v1/workspace/reports/runs:
+    get:
+      tags: [Workspace - Reports]
+      summary: List organization report runs
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated report runs }
+    post:
+      tags: [Workspace - Reports]
+      summary: Execute organization report run
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Executed report run }
+
+  /api/v1/workspace/reports/runs/{id}/export:
+    get:
+      tags: [Workspace - Reports]
+      summary: Export organization report run as CSV or XLSX
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: format, in: query, schema: { type: string, enum: [csv, xlsx], default: csv } }
+      responses:
+        "200": { description: CSV or XLSX export stream }
+
+  /api/v1/workspace/mobile/dashboard:
+    get:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Employee mobile home dashboard summary
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Mobile dashboard summary }
+
+  /api/v1/workspace/mobile/requests:
+    get:
+      tags: [Workspace - Mobile Self-Service]
+      summary: List unified mobile requests (leave, overtime, attendance corrections)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated unified requests }
+
+  /api/v1/workspace/mobile/exits:
+    get:
+      tags: [Workspace - Mobile Self-Service]
+      summary: List employee exit / resignation records
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Employee exit records }
+
+  /api/v1/workspace/mobile/exits/resignation:
+    post:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Submit resignation request from mobile app
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Recorded resignation request }
+
+  /api/v1/workspace/mobile/reports/summary:
+    get:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Employee personal attendance, overtime, and leave summary report
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: year, in: query, schema: { type: integer } }
+      responses:
+        "200": { description: Mobile summary report }

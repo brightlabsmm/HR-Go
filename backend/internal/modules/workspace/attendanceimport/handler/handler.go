@@ -9,6 +9,7 @@ import (
 	"hrgo/backend/internal/modules/workspace/attendanceimport/service"
 	"hrgo/backend/internal/shared/audit"
 	apperrors "hrgo/backend/internal/shared/errors"
+	"hrgo/backend/internal/shared/export"
 	"hrgo/backend/internal/shared/responses"
 	"hrgo/backend/internal/shared/security"
 )
@@ -87,6 +88,18 @@ func (h *Handler) ExportCSV(c *gin.Context) {
 	var q request.ExportAttendanceQuery
 	if err := c.ShouldBindQuery(&q); err != nil {
 		responses.Fail(c, apperrors.BindError(err))
+		return
+	}
+
+	if export.IsXLSXFormat(q.Format) {
+		headers, rows, appErr := h.svc.ExportData(c.Request.Context(), claims.OrganizationID, q)
+		if appErr != nil {
+			responses.Fail(c, appErr)
+			return
+		}
+		if err := export.WriteXLSX(c, "attendance-export.xlsx", "Attendance", headers, rows); err != nil {
+			responses.Fail(c, apperrors.Internal())
+		}
 		return
 	}
 

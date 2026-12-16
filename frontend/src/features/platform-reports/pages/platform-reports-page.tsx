@@ -53,8 +53,9 @@ import {
   usePlatformReportRunsQuery,
 } from "@/shared/queries/report.query"
 import {
-  downloadPlatformOrgOverviewCSV,
-  downloadPlatformReportRunCSV,
+  downloadPlatformOrgOverview,
+  downloadPlatformReportRun,
+  type ExportFormat,
   type ReportDefinition,
   type ReportFormFieldInput,
   type ReportRun,
@@ -142,11 +143,11 @@ export function PlatformReportsPage() {
     setSearchParams(next)
   }
 
-  async function handleExportCSV() {
+  async function handleExportOverview(format: ExportFormat) {
     setExporting(true)
     try {
-      await downloadPlatformOrgOverviewCSV(overviewFilters)
-      toast.success("Organization overview exported as CSV.")
+      await downloadPlatformOrgOverview(overviewFilters, format)
+      toast.success(`Organization overview exported as ${format.toUpperCase()}.`)
     } catch (err) {
       notifyApiError(err)
     } finally {
@@ -257,18 +258,31 @@ export function PlatformReportsPage() {
       meta: { align: "end" },
       cell: ({ row }) =>
         canExport ? (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() =>
-              void downloadPlatformReportRunCSV(row.original.id).catch(
-                notifyApiError
-              )
-            }
-          >
-            <DownloadIcon className="size-3.5" />
-            CSV
-          </Button>
+          <div className="flex items-center justify-end gap-1">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                void downloadPlatformReportRun(row.original.id, "csv").catch(
+                  notifyApiError
+                )
+              }
+            >
+              <DownloadIcon className="size-3.5" />
+              CSV
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                void downloadPlatformReportRun(row.original.id, "xlsx").catch(
+                  notifyApiError
+                )
+              }
+            >
+              Excel
+            </Button>
+          </div>
         ) : (
           "—"
         ),
@@ -283,14 +297,24 @@ export function PlatformReportsPage() {
         actions={
           <div className="flex items-center gap-2">
             {activeTab === "overview" && canExport && (
-              <Button
-                type="button"
-                loading={exporting}
-                onClick={() => void handleExportCSV()}
-              >
-                <DownloadIcon className="size-4" />
-                Export CSV
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  loading={exporting}
+                  onClick={() => void handleExportOverview("csv")}
+                >
+                  <DownloadIcon className="size-4" />
+                  Export CSV
+                </Button>
+                <Button
+                  type="button"
+                  loading={exporting}
+                  onClick={() => void handleExportOverview("xlsx")}
+                >
+                  Export Excel
+                </Button>
+              </>
             )}
             {activeTab === "definitions" && canManage && (
               <Button type="button" onClick={() => setShowDefDialog(true)}>

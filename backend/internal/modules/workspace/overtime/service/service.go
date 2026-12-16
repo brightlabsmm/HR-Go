@@ -16,6 +16,7 @@ import (
 	"hrgo/backend/internal/modules/workspace/overtime/request"
 	"hrgo/backend/internal/modules/workspace/overtime/response"
 	apperrors "hrgo/backend/internal/shared/errors"
+	"hrgo/backend/internal/shared/workflowcheck"
 )
 
 var hhmmRegex = regexp.MustCompile(`^([01]\d|2[0-3]):([0-5]\d)$`)
@@ -473,8 +474,10 @@ func (s *svc) ReviewRequest(ctx context.Context, orgID, id, actorAccountID strin
 	}
 
 	totalSteps := 1
+	var workflowID string
 	if cat, catErr := s.repo.FindCategoryByID(ctx, orgID, ot.OvertimeCategoryID); catErr == nil && cat != nil && cat.ApprovalWorkflowID != nil && *cat.ApprovalWorkflowID != "" {
-		if steps, sErr := s.repo.GetWorkflowStepCount(ctx, orgID, *cat.ApprovalWorkflowID); sErr == nil && steps > 0 {
+		workflowID = *cat.ApprovalWorkflowID
+		if steps, sErr := s.repo.GetWorkflowStepCount(ctx, orgID, workflowID); sErr == nil && steps > 0 {
 			totalSteps = steps
 		}
 	}
@@ -482,6 +485,16 @@ func (s *svc) ReviewRequest(ctx context.Context, orgID, id, actorAccountID strin
 	currentStep := ot.CurrentStepOrder
 	if currentStep <= 0 {
 		currentStep = 1
+	}
+
+	if workflowID != "" {
+		allowed, requiredRole, stepErr := s.repo.CanActorApproveStep(ctx, orgID, workflowID, actorAccountID, currentStep)
+		if stepErr != nil {
+			return nil, apperrors.Internal()
+		}
+		if !allowed {
+			return nil, workflowcheck.ForbiddenStepError(currentStep, requiredRole)
+		}
 	}
 
 	var actorPtr *string

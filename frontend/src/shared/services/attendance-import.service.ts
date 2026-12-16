@@ -31,11 +31,26 @@ export function listImportBatches(params?: { page?: number; pageSize?: number })
 
 export function importAttendanceCsv(input: {
   fileReference: string
-  csvContent: string
+  csvContent?: string
+  xlsxBase64?: string
 }) {
   return unwrap<AttendanceImportBatch>(
     apiClient.post(workspacePath("/attendance/imports"), input)
   )
+}
+
+export async function exportAttendanceFile(params?: {
+  from?: string
+  to?: string
+  branchId?: string
+  status?: string
+  format?: "csv" | "xlsx"
+}) {
+  const res = await apiClient.get<Blob>(workspacePath("/attendance/export"), {
+    params: compactParams(params ?? {}),
+    responseType: "blob",
+  })
+  return res.data
 }
 
 export async function exportAttendanceCsv(params?: {

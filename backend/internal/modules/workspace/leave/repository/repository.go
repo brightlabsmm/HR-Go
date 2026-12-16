@@ -14,12 +14,14 @@ import (
 	"hrgo/backend/internal/shared/filtering"
 	"hrgo/backend/internal/shared/leavedefaults"
 	"hrgo/backend/internal/shared/sorting"
+	"hrgo/backend/internal/shared/workflowcheck"
 )
 
 type Repository interface {
 	ValidateEmployee(ctx context.Context, orgID, employeeID string) (bool, error)
 	ValidateWorkflow(ctx context.Context, orgID, workflowID string) (bool, error)
 	WorkflowStepCount(ctx context.Context, orgID, workflowID string) (int, error)
+	CanActorApproveStep(ctx context.Context, orgID, workflowID, actorAccountID string, stepOrder int) (bool, string, error)
 
 	ListLeaveTypes(ctx context.Context, orgID string, q request.ListLeaveTypesQuery, activeOnly bool) ([]models.LeaveType, int64, error)
 	FindLeaveTypeByID(ctx context.Context, orgID, id string) (*models.LeaveType, error)
@@ -82,6 +84,10 @@ func (r *repo) WorkflowStepCount(ctx context.Context, orgID, workflowID string) 
 		Where("s.workflow_id = ? AND w.organization_id = ? AND w.deleted_at IS NULL AND w.is_active = TRUE", workflowID, orgID).
 		Count(&count).Error
 	return int(count), err
+}
+
+func (r *repo) CanActorApproveStep(ctx context.Context, orgID, workflowID, actorAccountID string, stepOrder int) (bool, string, error) {
+	return workflowcheck.CheckStepApprover(ctx, r.db, orgID, workflowID, actorAccountID, stepOrder)
 }
 
 func (r *repo) ListLeaveTypes(ctx context.Context, orgID string, q request.ListLeaveTypesQuery, activeOnly bool) ([]models.LeaveType, int64, error) {
