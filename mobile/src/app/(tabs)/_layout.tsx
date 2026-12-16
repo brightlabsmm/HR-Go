@@ -3,8 +3,11 @@ import { Tabs } from 'expo-router';
 import { Platform, StyleSheet } from 'react-native';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { Colors } from '../../constants/theme';
+import { useLocale } from '../../context/LocaleContext';
 
 export default function TabsLayout() {
+  const { messages } = useLocale();
+  const t = messages.tabs;
   return (
     <Tabs
       screenOptions={{
@@ -18,7 +21,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Home',
+          title: t.home,
           tabBarIcon: ({ color, size, focused }) => (
             <Feather name="home" size={22} color={color} />
           ),
@@ -27,7 +30,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="calendar"
         options={{
-          title: 'Calendar',
+          title: t.calendar,
           tabBarIcon: ({ color, size, focused }) => (
             <Feather name="calendar" size={22} color={color} />
           ),
@@ -36,7 +39,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="attendance"
         options={{
-          title: 'Attendance',
+          title: t.attendance,
           tabBarIcon: ({ color, size, focused }) => (
             <Feather name="check-square" size={22} color={color} />
           ),
@@ -45,7 +48,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="profile"
         options={{
-          title: 'Profile',
+          title: t.profile,
           tabBarIcon: ({ color, size, focused }) => (
             <Feather name="user" size={22} color={color} />
           ),

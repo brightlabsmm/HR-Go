@@ -15,6 +15,7 @@ import { Ionicons, Feather } from '@expo/vector-icons';
 import { Colors } from '../../constants/theme';
 import { HrGoLogo } from '../../components/HrGoLogo';
 import { useAuth } from '../../context/AuthContext';
+import { useLocale } from '../../context/LocaleContext';
 import { attendanceApi } from '../../services/api/attendanceApi';
 import { profileApi } from '../../services/api/profileApi';
 import { offlineQueue } from '../../services/offline/offlineQueue';
@@ -80,6 +81,8 @@ function buildCurrentWeekDays(
 export default function HomeScreen() {
   const router = useRouter();
   const { user, deviceIdentifier } = useAuth();
+  const { messages } = useLocale();
+  const ht = messages.home;
 
   const [currentTime, setCurrentTime] = useState<string>(() =>
     formatTime(new Date().toISOString())
@@ -317,7 +320,7 @@ export default function HomeScreen() {
           <View style={styles.userRow}>
             <HrGoLogo width={36} height={36} />
             <View>
-              <Text style={styles.greetingText}>Mingalaba,</Text>
+              <Text style={styles.greetingText}>{ht.greeting}</Text>
               <Text style={styles.userName}>{displayName}</Text>
             </View>
           </View>
@@ -395,15 +398,15 @@ export default function HomeScreen() {
           {/* Stats Row */}
           <View style={styles.statsGrid}>
             <View style={styles.statBox}>
-              <Text style={styles.statLabel}>Check in</Text>
+              <Text style={styles.statLabel}>{ht.checkInLabel}</Text>
               <Text style={styles.statValue}>{inTime}</Text>
             </View>
             <View style={styles.statBox}>
-              <Text style={styles.statLabel}>Check out</Text>
+              <Text style={styles.statLabel}>{ht.checkOutLabel}</Text>
               <Text style={styles.statValue}>{outTime}</Text>
             </View>
             <View style={styles.statBox}>
-              <Text style={styles.statLabel}>Worked</Text>
+              <Text style={styles.statLabel}>{ht.workedLabel}</Text>
               <Text style={styles.statValue}>{worked}</Text>
             </View>
           </View>
@@ -411,7 +414,7 @@ export default function HomeScreen() {
 
         {/* Quick Actions */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Quick actions</Text>
+          <Text style={styles.sectionTitle}>{ht.quickActions}</Text>
           <View style={styles.actionsGrid}>
             <TouchableOpacity
               style={styles.actionCard}
@@ -421,7 +424,7 @@ export default function HomeScreen() {
               <View style={styles.actionIconWrapper}>
                 <Feather name="clock" size={20} color={Colors.accentDark} />
               </View>
-              <Text style={styles.actionLabel}>Overtime</Text>
+              <Text style={styles.actionLabel}>{ht.overtime}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -432,7 +435,7 @@ export default function HomeScreen() {
               <View style={styles.actionIconWrapper}>
                 <Feather name="check-square" size={20} color={Colors.accentDark} />
               </View>
-              <Text style={styles.actionLabel}>Attendance</Text>
+              <Text style={styles.actionLabel}>{ht.attendance}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -443,7 +446,7 @@ export default function HomeScreen() {
               <View style={styles.actionIconWrapper}>
                 <Feather name="calendar" size={20} color={Colors.accentDark} />
               </View>
-              <Text style={styles.actionLabel}>Leave</Text>
+              <Text style={styles.actionLabel}>{ht.leave}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -454,7 +457,29 @@ export default function HomeScreen() {
               <View style={styles.actionIconWrapper}>
                 <Feather name="list" size={20} color={Colors.accentDark} />
               </View>
-              <Text style={styles.actionLabel}>Requests</Text>
+              <Text style={styles.actionLabel}>{ht.requests}</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.actionCard}
+              onPress={() => router.push('/reports')}
+              activeOpacity={0.7}
+            >
+              <View style={styles.actionIconWrapper}>
+                <Feather name="bar-chart-2" size={20} color={Colors.accentDark} />
+              </View>
+              <Text style={styles.actionLabel}>{ht.reports}</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.actionCard}
+              onPress={() => router.push('/exit')}
+              activeOpacity={0.7}
+            >
+              <View style={styles.actionIconWrapper}>
+                <Feather name="log-out" size={20} color={Colors.accentDark} />
+              </View>
+              <Text style={styles.actionLabel}>{ht.exit}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -462,9 +487,9 @@ export default function HomeScreen() {
         {/* This Week Section */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>This week</Text>
+            <Text style={styles.sectionTitle}>{ht.thisWeek}</Text>
             <TouchableOpacity onPress={() => router.push('/(tabs)/calendar')}>
-              <Text style={styles.viewCalendarText}>View calendar</Text>
+              <Text style={styles.viewCalendarText}>{ht.viewCalendar}</Text>
             </TouchableOpacity>
           </View>
 
@@ -716,11 +741,12 @@ const styles = StyleSheet.create({
   },
   actionsGrid: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     gap: 10,
   },
   actionCard: {
-    flex: 1,
+    width: '31%',
     backgroundColor: Colors.white,
     borderRadius: 16,
     paddingVertical: 14,
