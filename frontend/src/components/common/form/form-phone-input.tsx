@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { COUNTRIES } from "@/constants/countries"
 import {
   digitsOnly,
   splitPhone,
@@ -26,11 +27,15 @@ import {
   type PhoneDialCode,
 } from "@/util/phone"
 
-const FALLBACK_DIAL_CODES: PhoneDialCode[] = [
-  { phoneCode: "+95", isoCode: "MM", name: "Myanmar" },
-  { phoneCode: "+66", isoCode: "TH", name: "Thailand" },
-  { phoneCode: "+86", isoCode: "CN", name: "China" },
-]
+const DIAL_CODES: PhoneDialCode[] = COUNTRIES.filter(
+  (country, index) =>
+    COUNTRIES.findIndex((other) => other.phoneCode === country.phoneCode) ===
+    index
+).map((country) => ({
+  phoneCode: country.phoneCode,
+  isoCode: country.code,
+  name: country.name,
+}))
 
 interface FormPhoneInputProps<TFieldValues extends FieldValues>
   extends FormFieldControlProps<TFieldValues> {
@@ -66,7 +71,7 @@ function PhoneNumberControl({
   onBlur,
   onChange,
 }: PhoneNumberControlProps) {
-  const dialCodes = FALLBACK_DIAL_CODES
+  const dialCodes = DIAL_CODES
   const defaultPhoneCode = preferredPhoneCode(dialCodes)
   const phoneCodes = useMemo(
     () => dialCodes.map((code) => code.phoneCode),
@@ -209,7 +214,7 @@ export function FormPhoneInput<TFieldValues extends FieldValues>({
         <FormFieldShell
           label={label}
           htmlFor={inputId}
-          description={description}
+          description={description ?? t("form.phone_hint")}
           error={fieldState.error?.message}
           invalid={fieldState.invalid}
           required={required}

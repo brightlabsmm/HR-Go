@@ -18,10 +18,10 @@
     "confirm": "Deactivate"
   },
   "delete": {
-    "title": "Delete {{name}}?",
+    "title": "Deactivate {{name}}?",
     "description": "This will deactivate {{name}}.",
-    "confirm": "Delete",
-    "success": "Department deleted successfully."
+    "confirm": "Deactivate",
+    "success": "Department deactivated successfully."
   },
   "form": {
     "create_title": "Add department",

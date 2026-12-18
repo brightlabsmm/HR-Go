@@ -127,7 +127,7 @@ export function AccountPasswordForm({
           name="currentPassword"
           label={t("change_password.current_password")}
           placeholder={t("change_password.current_password_placeholder", "Enter current password")}
-          className="md:col-span-2"
+          className="lg:col-span-2"
           required
           autoComplete="current-password"
           disabled={changePasswordMutation.isPending}

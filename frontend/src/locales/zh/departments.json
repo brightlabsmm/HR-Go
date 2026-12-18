@@ -18,10 +18,10 @@
     "confirm": "停用"
   },
   "delete": {
-    "title": "删除 {{name}}？",
+    "title": "停用 {{name}}？",
     "description": "将停用 {{name}}。",
-    "confirm": "删除",
-    "success": "已删除该部门。"
+    "confirm": "停用",
+    "success": "已停用该部门。"
   },
   "form": {
     "create_title": "添加部门",
@@ -36,7 +36,8 @@
     "cancel": "取消",
     "errors": {
       "code": "请填写部门代码。",
-      "name": "请填写部门名称。"
+      "name": "请填写部门名称。",
+      "name_max": "部门名称不得超过 150 个字符。"
     }
   },
   "empty": {

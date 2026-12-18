@@ -18,10 +18,10 @@
     "confirm": "ปิดใช้งาน"
   },
   "delete": {
-    "title": "ลบ {{name}}?",
+    "title": "ปิดใช้งาน {{name}}?",
     "description": "จะปิดใช้งาน {{name}}",
-    "confirm": "ลบ",
-    "success": "ลบตำแหน่งเรียบร้อยแล้ว"
+    "confirm": "ปิดใช้งาน",
+    "success": "ปิดใช้งานตำแหน่งเรียบร้อยแล้ว"
   },
   "form": {
     "create_title": "เพิ่มตำแหน่ง",

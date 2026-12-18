@@ -25,10 +25,10 @@
     "confirm": "Deactivate"
   },
   "delete": {
-    "title": "Delete {{name}}?",
+    "title": "Deactivate {{name}}?",
     "description": "This will deactivate {{name}}. You can keep using other branches.",
-    "confirm": "Delete",
-    "success": "Branch deleted successfully."
+    "confirm": "Deactivate",
+    "success": "Branch deactivated successfully."
   },
   "form": {
     "title": "Add branch",

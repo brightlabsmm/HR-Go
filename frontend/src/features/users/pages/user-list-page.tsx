@@ -115,11 +115,20 @@ export function UserListPage() {
       id: "fullName",
       header: t("columns.name"),
       enableSorting: true,
-      cell: ({ row }) => <IdentityCell name={row.original.fullName} />,
+      meta: { cellClassName: "max-w-[12rem] sm:max-w-none" },
+      cell: ({ row }) => (
+        <div className="flex flex-col items-start gap-1">
+          <IdentityCell name={row.original.fullName} />
+          <span className="sm:hidden">
+            <StatusBadge status={row.original.status} />
+          </span>
+        </div>
+      ),
     }),
     column.accessor("email", {
       header: t("columns.email"),
       enableSorting: true,
+      meta: { hideBelow: "xl" },
       cell: ({ getValue }) => (
         <span className="text-small-1 text-foreground">{getValue() ?? "—"}</span>
       ),
@@ -127,11 +136,13 @@ export function UserListPage() {
     column.accessor("status", {
       header: t("columns.status"),
       enableSorting: true,
+      meta: { hideBelow: "sm" },
       cell: ({ getValue }) => <StatusBadge status={getValue()} />,
     }),
     column.accessor("roles", {
       header: t("columns.role"),
       enableSorting: false,
+      meta: { hideBelow: "2xl" },
       cell: ({ getValue }) => {
         const role = getValue()[0]
         return role ? <ToneBadge tone="brand">{role.roleName}</ToneBadge> : "—"
@@ -142,7 +153,12 @@ export function UserListPage() {
       header: t("columns.actions"),
       enableSorting: false,
       enableHiding: false,
-      meta: { align: "end" },
+      meta: {
+        align: "end",
+        headerClassName: "sticky right-0 z-[1] bg-surface",
+        cellClassName:
+          "sticky right-0 z-[1] bg-surface group-hover/table-row:bg-accent/40",
+      },
       cell: ({ row }) => (
         <DataTableActions
           onEdit={

@@ -125,6 +125,7 @@ export function BranchTable({
       cell: ({ row }) => (
         <DataTableActions
           onEdit={() => onEdit(row.original)}
+          deleteLabel={tCommon("actions.deactivate")}
           onDelete={
             row.original.status === "ACTIVE"
               ? () => onDelete(row.original)

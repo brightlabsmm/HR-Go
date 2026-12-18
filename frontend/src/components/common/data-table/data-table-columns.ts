@@ -29,7 +29,7 @@ export interface DataTableColumnMeta {
   align?: "start" | "end"
   headerClassName?: string
   cellClassName?: string
-  hideBelow?: "sm" | "md" | "lg"
+  hideBelow?: "sm" | "md" | "lg" | "xl" | "2xl"
   filter?: DataTableColumnFilterMeta
 }
 

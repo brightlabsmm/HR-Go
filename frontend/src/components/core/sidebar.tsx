@@ -87,11 +87,11 @@ function SidebarWorkspaceCard({ isCollapsed }: { isCollapsed: boolean }) {
       <div
         className={cn(
           "flex items-center pt-4",
-          isCollapsed ? "justify-center px-0 md:pt-3" : "gap-3 px-2"
+          isCollapsed ? "justify-center px-0 lg:pt-3" : "gap-3 px-2"
         )}
       >
         <Skeleton className="size-9 rounded-lg" />
-        <div className={cn("flex flex-1 flex-col gap-1.5", isCollapsed && "md:hidden")}>
+        <div className={cn("flex flex-1 flex-col gap-1.5", isCollapsed && "lg:hidden")}>
           <Skeleton className="h-3.5 w-24" />
           <Skeleton className="h-3 w-16" />
         </div>
@@ -110,7 +110,7 @@ function SidebarWorkspaceCard({ isCollapsed }: { isCollapsed: boolean }) {
     <div
       className={cn(
         "flex items-center pt-4",
-        isCollapsed ? "justify-center px-0 md:pt-3" : "gap-3 px-2"
+        isCollapsed ? "justify-center px-0 lg:pt-3" : "gap-3 px-2"
       )}
       title={isCollapsed ? title : undefined}
     >
@@ -120,7 +120,7 @@ function SidebarWorkspaceCard({ isCollapsed }: { isCollapsed: boolean }) {
       >
         <Icon className="size-4.5" />
       </span>
-      <div className={cn("flex min-w-0 flex-col", isCollapsed && "md:hidden")}>
+      <div className={cn("flex min-w-0 flex-col", isCollapsed && "lg:hidden")}>
         <span className="truncate text-small-1 font-semibold text-foreground">
           {title}
         </span>
@@ -144,22 +144,22 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   return (
     <aside
       className={cn(
-        "fixed inset-y-0 left-0 z-50 flex w-92 shrink-0 flex-col border-r border-sidebar-border bg-sidebar pt-5 pb-4 text-sidebar-foreground transition-[width,padding,transform] duration-200 ease-out md:static md:translate-x-0",
+        "fixed inset-y-0 left-0 z-50 flex w-92 shrink-0 flex-col border-r border-sidebar-border bg-sidebar pt-5 pb-4 text-sidebar-foreground transition-[width,padding,transform] duration-200 ease-out lg:static lg:translate-x-0",
         isOpen ? "translate-x-0" : "-translate-x-full",
-        isCollapsed ? "px-4 md:w-[4.5rem] md:px-2" : "px-4 md:w-72"
+        isCollapsed ? "px-4 lg:w-[4.5rem] lg:px-2" : "px-4 lg:w-72"
       )}
     >
       <div
         className={cn(
           "flex items-center gap-1",
-          isCollapsed ? "justify-between px-2 md:flex-col md:gap-2 md:px-0" : "justify-between px-2"
+          isCollapsed ? "justify-between px-2 lg:flex-col lg:gap-2 lg:px-0" : "justify-between px-2"
         )}
       >
         <Link
           to="/"
           className={cn(
             "flex min-w-0 items-center rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-            isCollapsed && "md:justify-center"
+            isCollapsed && "lg:justify-center"
           )}
           onClick={onClose}
           aria-label={t("app_name")}
@@ -167,7 +167,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           <span
             className={cn(
               "flex h-8 items-center overflow-hidden",
-              isCollapsed ? "w-auto md:w-8" : "w-auto"
+              isCollapsed ? "w-auto lg:w-8" : "w-auto"
             )}
           >
             <Logo className="h-8 w-auto max-w-none shrink-0" />
@@ -177,7 +177,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           type="button"
           variant="ghost"
           size="icon-sm"
-          className="text-muted-foreground md:hidden"
+          className="text-muted-foreground lg:hidden"
           aria-label={t("header.close_menu")}
           onClick={onClose}
         >
@@ -187,7 +187,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           type="button"
           variant="ghost"
           size="icon-sm"
-          className="hidden text-muted-foreground hover:text-foreground md:inline-flex"
+          className="hidden text-muted-foreground hover:text-foreground lg:inline-flex"
           aria-label={t(isCollapsed ? "sidebar.expand" : "sidebar.collapse")}
           onClick={toggleSidebarCollapsed}
         >
@@ -203,7 +203,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
         aria-label={t("sidebar.navigation")}
         className={cn(
           "mt-7 flex min-h-0 flex-1 flex-col overflow-y-auto",
-          isCollapsed ? "gap-6 md:gap-2" : "gap-6"
+          isCollapsed ? "gap-6 lg:gap-2" : "gap-6"
         )}
       >
         {groups.map((group) => (
@@ -211,7 +211,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
             <p
               className={cn(
                 "px-3 pb-2 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground/85 uppercase",
-                isCollapsed && "md:hidden"
+                isCollapsed && "lg:hidden"
               )}
             >
               {t(group.key)}
@@ -232,7 +232,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                   className={cn(
                     "group relative flex h-12 items-center rounded-lg text-small-1 font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                     isCollapsed
-                      ? "gap-3 px-3 md:mx-auto md:w-10 md:justify-center md:gap-0 md:px-0"
+                      ? "gap-3 px-3 lg:mx-auto lg:w-10 lg:justify-center lg:gap-0 lg:px-0"
                       : "gap-3 px-3",
                     isCurrent
                       ? "font-semibold text-primary-foreground"
@@ -248,7 +248,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                     />
                   ) : null}
                   <SidebarNavIcon icon={item.icon} isCurrent={isCurrent} />
-                  <span className={cn("relative truncate", isCollapsed && "md:sr-only")}>
+                  <span className={cn("relative truncate", isCollapsed && "lg:sr-only")}>
                     {label}
                   </span>
                 </NavLink>

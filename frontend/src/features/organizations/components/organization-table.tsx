@@ -52,12 +52,17 @@ export function OrganizationTable({
       id: "displayName",
       header: t("columns.name"),
       enableSorting: true,
-      meta: { cellClassName: "min-w-44 max-w-[14rem] md:max-w-none" },
+      meta: { cellClassName: "max-w-[12rem] sm:min-w-44 sm:max-w-[14rem] md:max-w-none" },
       cell: ({ row }) => (
-        <IdentityCell
-          name={row.original.displayName}
-          secondary={row.original.legalName}
-        />
+        <div className="flex flex-col items-start gap-1">
+          <IdentityCell
+            name={row.original.displayName}
+            secondary={row.original.legalName}
+          />
+          <span className="sm:hidden">
+            <StatusBadge status={row.original.status} />
+          </span>
+        </div>
       ),
     }),
     column.accessor("organizationCode", {
@@ -72,18 +77,19 @@ export function OrganizationTable({
     column.accessor("contactEmail", {
       header: t("columns.email"),
       enableSorting: false,
-      meta: { hideBelow: "md" },
+      meta: { hideBelow: "xl" },
       cell: ({ getValue }) => getValue() || "—",
     }),
     column.accessor("country", {
       header: t("columns.country"),
       enableSorting: false,
-      meta: { hideBelow: "md" },
+      meta: { hideBelow: "2xl" },
       cell: ({ getValue }) => getCountryLabel(getValue()),
     }),
     column.accessor("status", {
       header: t("columns.status"),
       enableSorting: true,
+      meta: { hideBelow: "sm" },
       cell: ({ row, getValue }) => (
         <div className="flex flex-col items-start gap-1">
           <StatusBadge status={getValue()} />
@@ -102,7 +108,7 @@ export function OrganizationTable({
     column.accessor("createdAt", {
       header: t("created_at"),
       enableSorting: true,
-      meta: { hideBelow: "md" },
+      meta: { hideBelow: "2xl" },
       cell: ({ getValue }) => (
         <span className="text-muted-foreground">{formatDate(getValue(), i18n.language)}</span>
       ),

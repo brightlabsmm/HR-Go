@@ -81,7 +81,9 @@
       "first_name_required": "必须填写名字。",
       "last_name_required": "必须填写姓氏。",
       "employee_code_required": "必须填写员工编号/标识。",
-      "password_required": "密码至少需要8个字符。"
+      "password_required": "密码至少需要8个字符。",
+      "password_common": "此密码过于常见或强度不足，请选择更安全的密码。",
+      "password_complexity": "密码至少 8 个字符，且必须包含 1 个大写字母、1 个小写字母和 1 个数字。"
     }
   },
   "actions": {

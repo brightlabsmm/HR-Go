@@ -167,6 +167,7 @@ export function DepartmentListPage() {
       cell: ({ row }) => (
         <DataTableActions
           onEdit={() => void navigate(`/departments/${row.original.id}/edit`)}
+          deleteLabel={tCommon("actions.deactivate")}
           onDelete={
             row.original.status === "ACTIVE"
               ? () => window.setTimeout(() => setTarget(row.original), 0)
