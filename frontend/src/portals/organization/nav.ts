@@ -101,7 +101,6 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
       "org.attendance.create",
       "org.attendance.correct",
       "org.attendance.approve",
-      "org.attendance.lock",
     ],
   },
   {

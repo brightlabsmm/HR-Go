@@ -199,7 +199,7 @@ export function OrganizationDetailPage() {
               <section className="border-t border-hair pt-6">
                 <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <h2 className="text-body-2 font-semibold text-foreground">
-                    {t("create_admin.title", "Organization Administrators")}
+                    {t("sections.administrators")}
                   </h2>
                   <Button
                     type="button"
@@ -217,7 +217,7 @@ export function OrganizationDetailPage() {
                 ) : adminAccounts.length === 0 ? (
                   <div className="rounded-lg border border-dashed border-hair p-6 text-center">
                     <p className="text-sm text-muted-foreground">
-                      {t("create_admin.no_admins", "No administrator accounts created yet.")}
+                      {t("sections.no_administrators")}
                     </p>
                     <Button
                       type="button"

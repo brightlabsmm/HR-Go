@@ -242,7 +242,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                   {isCurrent ? (
                     <motion.span
                       layoutId="sidebar-active-item"
-                      className="absolute inset-0 rounded-lg bg-foreground"
+                      className="absolute inset-0 rounded-lg bg-foreground dark:bg-sidebar-accent"
                       transition={{ type: "spring", stiffness: 420, damping: 34 }}
                       aria-hidden
                     />
