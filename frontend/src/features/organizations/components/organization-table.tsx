@@ -115,12 +115,12 @@ export function OrganizationTable({
     }),
     column.display({
       id: "actions",
-      header: () => <span className="sr-only">{t("columns.actions")}</span>,
+      header: t("columns.actions"),
       enableSorting: false,
       enableHiding: false,
       meta: {
         align: "end",
-        headerClassName: "sticky right-0 z-[1] bg-surface",
+        headerClassName: "sticky right-0 z-20",
         cellClassName:
           "sticky right-0 z-[1] bg-surface group-hover/table-row:bg-accent/40",
       },

@@ -179,7 +179,7 @@ export function AccountPage() {
                     "inline-flex cursor-pointer items-center gap-2 border-b-2 px-4 py-3 text-xl font-semibold transition-colors",
                     isActive
                       ? "border-primary text-primary"
-                      : "border-transparent text-dark-grey hover:text-foreground"
+                      : "border-transparent text-muted-foreground hover:text-foreground"
                   )}
                 >
                   <Icon className="size-4.5" aria-hidden />
@@ -308,10 +308,7 @@ export function AccountPage() {
 
               <div className="flex flex-col justify-center gap-5 md:pl-8">
                 <ProfileInfoRow label={t("name")} value={fullName} />
-                <ProfileInfoRow
-                  label={email ? t("email") : t("employee_code")}
-                  value={email || user?.employeeCode}
-                />
+                <ProfileInfoRow label={t("email")} value={email} />
                 <ProfileInfoRow
                   label={t("role", "Role")}
                   value={primaryRoleName}
@@ -330,12 +327,7 @@ export function AccountPage() {
                       value={user?.organizationName}
                     />
                   </>
-                ) : (
-                  <ProfileInfoRow
-                    label={t("email")}
-                    value={email}
-                  />
-                )}
+                ) : null}
                 <ProfileInfoRow
                   label={t("status")}
                   value={

@@ -155,7 +155,7 @@ export function UserListPage() {
       enableHiding: false,
       meta: {
         align: "end",
-        headerClassName: "sticky right-0 z-[1] bg-surface",
+        headerClassName: "sticky right-0 z-20",
         cellClassName:
           "sticky right-0 z-[1] bg-surface group-hover/table-row:bg-accent/40",
       },
