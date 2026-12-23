@@ -49,5 +49,9 @@
     "created": "审批流程已创建。",
     "updated": "审批流程已更新。",
     "deleted": "审批流程已删除。"
+  },
+  "delete_dialog": {
+    "title": "确认删除审批流程？",
+    "description": "确定要删除 {{name}} 吗？"
   }
 }

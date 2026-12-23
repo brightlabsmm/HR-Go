@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 import { motion } from "framer-motion"
 
 import { DetailList, type DetailListItem } from "@/components/common/detail-list"

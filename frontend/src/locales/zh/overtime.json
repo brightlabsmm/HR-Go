@@ -129,5 +129,9 @@
     "cat_updated": "加班类别已更新。",
     "cat_created": "加班类别已创建。",
     "rule_saved": "加班规则已保存。"
+  },
+  "delete_dialog": {
+    "title": "确认删除加班类别？",
+    "description": "确定要删除 {{name}} 吗？"
   }
 }

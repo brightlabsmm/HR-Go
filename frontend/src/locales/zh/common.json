@@ -69,7 +69,15 @@
     "active": "启用",
     "inactive": "停用",
     "suspended": "已暂停",
-    "pending": "待处理"
+    "pending": "待处理",
+    "approved": "已批准",
+    "rejected": "已拒绝",
+    "cancelled": "已取消",
+    "completed": "已完成",
+    "failed": "失败",
+    "probation": "试用期",
+    "resigned": "已离职",
+    "terminated": "已解聘"
   },
   "suspension_warning": {
     "title": "重要通知：已安排暂停该组织",

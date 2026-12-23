@@ -188,5 +188,13 @@
     "description": "确定要移除 {{name}} 吗？此操作将停用其账号并删除员工记录。",
     "confirm": "确认删除",
     "success": "员工已删除。"
+  },
+  "delete_contract_dialog": {
+    "title": "确认删除合同？",
+    "description": "确定要删除于 {{date}} 开始的合同吗？"
+  },
+  "delete_document_dialog": {
+    "title": "确认删除文件？",
+    "description": "确定要删除 {{name}} 吗？"
   }
 }

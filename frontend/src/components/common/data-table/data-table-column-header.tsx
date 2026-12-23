@@ -10,7 +10,7 @@ import {
   XIcon,
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 
 import type { DataTableColumnFilterMeta } from "@/components/common/data-table/data-table-columns"
 import { Button, buttonVariants } from "@/components/ui/button"

@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next"
 import { useSearchParams } from "react-router"
 
 import { notifyApiError } from "@/app/api/feedback"
+import { ConfirmDialog } from "@/components/common/confirm-dialog"
 import {
   createDataTableColumns,
   DataTable,
@@ -92,6 +93,11 @@ const CORE_REPORTS: { key: OrgReportSource; sourceType: string }[] = [
 
 const defCol = createDataTableColumns<ReportDefinition>()
 const runCol = createDataTableColumns<ReportRun>()
+
+interface DeleteTarget {
+  id: string
+  name: string
+}
 
 export function OrganizationReportsPage() {
   const { t, i18n } = useTranslation("reports")
@@ -178,6 +184,12 @@ export function OrganizationReportsPage() {
 
   // Forms manager dialog
   const [formsDefId, setFormsDefId] = useState("")
+  const [deleteDefTarget, setDeleteDefTarget] = useState<DeleteTarget | null>(
+    null
+  )
+  const [deleteFormTarget, setDeleteFormTarget] = useState<DeleteTarget | null>(
+    null
+  )
   const formsDetailQuery = useOrgReportDefinitionDetailQuery(formsDefId)
   const [formName, setFormName] = useState("")
   const [fields, setFields] = useState<ReportFormFieldInput[]>([
@@ -286,12 +298,7 @@ export function OrganizationReportsPage() {
               size="icon-sm"
               variant="outline"
               disabled={deleteDefMut.isPending}
-              onClick={() =>
-                deleteDefMut.mutate(row.original.id, {
-                  onSuccess: () => toast.success(t("toast.def_deleted")),
-                  onError: (err) => notifyApiError(err),
-                })
-              }
+              onClick={() => setDeleteDefTarget({ id: row.original.id, name: row.original.reportName })}
             >
               <Trash2Icon className="size-4 text-destructive" />
             </Button>
@@ -701,7 +708,7 @@ export function OrganizationReportsPage() {
         open={Boolean(formsDefId)}
         onOpenChange={(open) => !open && setFormsDefId("")}
       >
-        <DialogContent className="max-w-xl">
+        <DialogContent className="sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>{t("dialog.forms_title")}</DialogTitle>
             <DialogDescription>
@@ -732,12 +739,7 @@ export function OrganizationReportsPage() {
                       <Button
                         size="icon-sm"
                         variant="ghost"
-                        onClick={() =>
-                          deleteFormMut.mutate(f.id, {
-                            onSuccess: () => toast.success(t("toast.form_deleted")),
-                            onError: (err) => notifyApiError(err),
-                          })
-                        }
+                        onClick={() => setDeleteFormTarget({ id: f.id, name: f.formName })}
                       >
                         <Trash2Icon className="size-4 text-destructive" />
                       </Button>
@@ -849,8 +851,51 @@ export function OrganizationReportsPage() {
               {t("actions.close")}
             </Button>
           </DialogFooter>
+          <ConfirmDialog
+            open={Boolean(deleteFormTarget)}
+            title={t("delete_form_dialog.title")}
+            description={t("delete_form_dialog.description", {
+              name: deleteFormTarget?.name ?? "",
+            })}
+            isPending={deleteFormMut.isPending}
+            onOpenChange={(open) => {
+              if (!open) setDeleteFormTarget(null)
+            }}
+            onConfirm={() => {
+              if (!deleteFormTarget) return
+              deleteFormMut.mutate(deleteFormTarget.id, {
+                onSuccess: () => {
+                  setDeleteFormTarget(null)
+                  toast.success(t("toast.form_deleted"))
+                },
+                onError: (err) => notifyApiError(err),
+              })
+            }}
+          />
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteDefTarget)}
+        title={t("delete_def_dialog.title")}
+        description={t("delete_def_dialog.description", {
+          name: deleteDefTarget?.name ?? "",
+        })}
+        isPending={deleteDefMut.isPending}
+        onOpenChange={(open) => {
+          if (!open) setDeleteDefTarget(null)
+        }}
+        onConfirm={() => {
+          if (!deleteDefTarget) return
+          deleteDefMut.mutate(deleteDefTarget.id, {
+            onSuccess: () => {
+              setDeleteDefTarget(null)
+              toast.success(t("toast.def_deleted"))
+            },
+            onError: (err) => notifyApiError(err),
+          })
+        }}
+      />
     </MotionStack>
   )
 }

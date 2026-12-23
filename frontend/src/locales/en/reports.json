@@ -113,5 +113,13 @@
     "def_deleted": "Report definition deleted.",
     "form_saved": "Report form saved.",
     "form_deleted": "Form deleted."
+  },
+  "delete_def_dialog": {
+    "title": "Delete report definition?",
+    "description": "Are you sure you want to delete {{name}}?"
+  },
+  "delete_form_dialog": {
+    "title": "Delete form?",
+    "description": "Are you sure you want to delete {{name}}?"
   }
 }

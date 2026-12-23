@@ -49,5 +49,9 @@
     "created": "Approval workflow created.",
     "updated": "Approval workflow updated.",
     "deleted": "Approval workflow deleted."
+  },
+  "delete_dialog": {
+    "title": "Delete approval workflow?",
+    "description": "Are you sure you want to delete {{name}}?"
   }
 }

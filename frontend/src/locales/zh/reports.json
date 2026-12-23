@@ -113,5 +113,13 @@
     "def_deleted": "报表定义已删除。",
     "form_saved": "报表表单已保存。",
     "form_deleted": "表单已删除。"
+  },
+  "delete_def_dialog": {
+    "title": "确认删除报表定义？",
+    "description": "确定要删除 {{name}} 吗？"
+  },
+  "delete_form_dialog": {
+    "title": "确认删除表单？",
+    "description": "确定要删除 {{name}} 吗？"
   }
 }

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { cva, type VariantProps } from "class-variance-authority"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 
 const toneBadgeVariants = cva(
   "inline-flex w-fit shrink-0 items-center justify-center gap-1.5 rounded-md px-3 py-1 text-small-2 font-medium whitespace-nowrap",
