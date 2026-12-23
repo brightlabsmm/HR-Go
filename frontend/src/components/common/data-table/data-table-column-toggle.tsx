@@ -1,6 +1,6 @@
 import { SlidersHorizontalIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 
 import { useDataTableContext } from "@/components/common/data-table/data-table-columns"
 import { buttonVariants } from "@/components/ui/button"

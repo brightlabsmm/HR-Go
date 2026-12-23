@@ -129,5 +129,9 @@
     "cat_updated": "Overtime category updated.",
     "cat_created": "Overtime category created.",
     "rule_saved": "Overtime rule saved."
+  },
+  "delete_dialog": {
+    "title": "Delete overtime category?",
+    "description": "Are you sure you want to delete {{name}}?"
   }
 }

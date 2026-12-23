@@ -1,4 +1,4 @@
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 import { CircleCheckIcon, CircleIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 

@@ -1,6 +1,6 @@
 import { Select as SelectPrimitive } from "@base-ui/react/select"
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 
 const Select = SelectPrimitive.Root
 

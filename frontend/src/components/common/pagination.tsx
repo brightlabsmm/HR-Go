@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation } from "react-router"

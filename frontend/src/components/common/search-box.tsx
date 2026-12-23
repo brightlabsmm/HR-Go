@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react"
 import { XIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 
 import { SearchBoxIcon } from "@/assets/icons/search-box-icon"
 

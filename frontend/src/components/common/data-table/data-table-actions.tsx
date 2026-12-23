@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 import { EyeIcon, MoreHorizontalIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 

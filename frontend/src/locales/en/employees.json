@@ -188,5 +188,13 @@
     "description": "Are you sure you want to remove {{name}}? This will deactivate their account and delete their employee record.",
     "confirm": "Delete Employee",
     "success": "Employee deleted successfully."
+  },
+  "delete_contract_dialog": {
+    "title": "Delete contract?",
+    "description": "Are you sure you want to delete the contract starting {{date}}?"
+  },
+  "delete_document_dialog": {
+    "title": "Delete document?",
+    "description": "Are you sure you want to delete {{name}}?"
   }
 }

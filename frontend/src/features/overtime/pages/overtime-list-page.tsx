@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next"
 import { useSearchParams } from "react-router"
 
 import { notifyApiError } from "@/app/api/feedback"
+import { ConfirmDialog } from "@/components/common/confirm-dialog"
 import {
   createDataTableColumns,
   DataTable,
@@ -73,7 +74,7 @@ import type {
   OvertimeRequestItem,
 } from "@/shared/services/overtime.service"
 import { toast } from "@/shared/stores/toast.store"
-import { formatDate } from "@/util/format-date"
+import { formatDate, formatLocalDateInput } from "@/util/format-date"
 import { parsePageParam, parsePageSizeParam } from "@/util/pagination"
 
 type TabKey = "requests" | "entries" | "categories"
@@ -144,8 +145,8 @@ export function OvertimeListPage() {
   const [showCreateReq, setShowCreateReq] = useState(false)
   const [reqEmpId, setReqEmpId] = useState("")
   const [reqCatId, setReqCatId] = useState("")
-  const [reqWorkDate, setReqWorkDate] = useState(
-    new Date().toISOString().slice(0, 10)
+  const [reqWorkDate, setReqWorkDate] = useState(() =>
+    formatLocalDateInput(new Date())
   )
   const [reqStartTime, setReqStartTime] = useState("18:00")
   const [reqEndTime, setReqEndTime] = useState("20:00")
@@ -174,8 +175,8 @@ export function OvertimeListPage() {
   const [showManualEntry, setShowManualEntry] = useState(false)
   const [manEmpId, setManEmpId] = useState("")
   const [manCatId, setManCatId] = useState("")
-  const [manWorkDate, setManWorkDate] = useState(
-    new Date().toISOString().slice(0, 10)
+  const [manWorkDate, setManWorkDate] = useState(() =>
+    formatLocalDateInput(new Date())
   )
   const [manMinutes, setManMinutes] = useState("120")
   const [manMultiplier, setManMultiplier] = useState("")
@@ -184,6 +185,8 @@ export function OvertimeListPage() {
   // Category create/edit dialog
   const [showCatDialog, setShowCatDialog] = useState(false)
   const [editingCat, setEditingCat] = useState<OvertimeCategory | null>(null)
+  const [deleteCatTarget, setDeleteCatTarget] =
+    useState<OvertimeCategory | null>(null)
   const [catCode, setCatCode] = useState("")
   const [catName, setCatName] = useState("")
   const [catDesc, setCatDesc] = useState("")
@@ -527,12 +530,7 @@ export function OvertimeListPage() {
               variant="outline"
               title={t("actions.delete_category")}
               disabled={deleteCatMut.isPending}
-              onClick={() =>
-                deleteCatMut.mutate(row.original.id, {
-                  onSuccess: () => toast.success(t("toast.cat_deleted")),
-                  onError: (err) => notifyApiError(err),
-                })
-              }
+              onClick={() => setDeleteCatTarget(row.original)}
             >
               <Trash2Icon className="size-4 text-destructive" />
             </Button>
@@ -1048,7 +1046,7 @@ export function OvertimeListPage() {
         open={Boolean(detailId)}
         onOpenChange={(open) => !open && setDetailId("")}
       >
-        <DialogContent className="max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{t("dialog.detail_title")}</DialogTitle>
             <DialogDescription>
@@ -1503,6 +1501,28 @@ export function OvertimeListPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteCatTarget)}
+        title={t("delete_dialog.title")}
+        description={t("delete_dialog.description", {
+          name: deleteCatTarget?.name ?? "",
+        })}
+        isPending={deleteCatMut.isPending}
+        onOpenChange={(open) => {
+          if (!open) setDeleteCatTarget(null)
+        }}
+        onConfirm={() => {
+          if (!deleteCatTarget) return
+          deleteCatMut.mutate(deleteCatTarget.id, {
+            onSuccess: () => {
+              setDeleteCatTarget(null)
+              toast.success(t("toast.cat_deleted"))
+            },
+            onError: (err) => notifyApiError(err),
+          })
+        }}
+      />
     </MotionStack>
   )
 }
