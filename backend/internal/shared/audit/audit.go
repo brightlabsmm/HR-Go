@@ -188,6 +188,12 @@ func (w *responseCaptureWriter) WriteString(s string) (int, error) {
 	return w.ResponseWriter.WriteString(s)
 }
 
+// replayedBody reads already captured bytes followed by the rest of the original body.
+type replayedBody struct {
+	io.Reader
+	io.Closer
+}
+
 // WorkspaceMutationMiddleware records successful write operations under /api/v1/workspace
 // when a handler has not already emitted a richer domain audit entry.
 func WorkspaceMutationMiddleware(recorder Recorder) gin.HandlerFunc {
@@ -200,10 +206,17 @@ func WorkspaceMutationMiddleware(recorder Recorder) gin.HandlerFunc {
 		var capture *responseCaptureWriter
 		if recorder != nil && isMutation && strings.HasPrefix(c.Request.URL.Path, "/api/v1/workspace/") {
 			if c.Request.Body != nil {
-				raw, err := io.ReadAll(io.LimitReader(c.Request.Body, maxCapturedAuditBody))
+				// Capture only the start of the body for the audit entry, then put it back in
+				// front of the unread rest so the handler still sees the whole request. A read
+				// error, such as the body size limit, reaches the handler from the original body.
+				original := c.Request.Body
+				raw, err := io.ReadAll(io.LimitReader(original, maxCapturedAuditBody))
 				if err == nil {
 					reqBody = raw
-					c.Request.Body = io.NopCloser(bytes.NewReader(raw))
+				}
+				c.Request.Body = &replayedBody{
+					Reader: io.MultiReader(bytes.NewReader(raw), original),
+					Closer: original,
 				}
 			}
 			capture = &responseCaptureWriter{ResponseWriter: c.Writer}
