@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"math"
 	"regexp"
 	"strconv"
@@ -423,6 +424,9 @@ func (s *svc) EditRejectedRequest(ctx context.Context, orgID, id, restrictEmploy
 	ot.UpdatedAt = time.Now().UTC()
 
 	if err := s.repo.UpdateRequest(ctx, ot); err != nil {
+		if errors.Is(err, workflowcheck.ErrStateChanged) {
+			return nil, apperrors.Conflict("Only REJECTED overtime requests can be edited and resubmitted.")
+		}
 		return nil, apperrors.Internal()
 	}
 	updated, err := s.repo.FindRequestByID(ctx, orgID, ot.ID)
@@ -449,6 +453,9 @@ func (s *svc) CancelOwnRequest(ctx context.Context, orgID, id, employeeID string
 		return nil, apperrors.Conflict("Only PENDING overtime requests can be cancelled.")
 	}
 	if err := s.repo.CancelRequest(ctx, orgID, ot.ID); err != nil {
+		if errors.Is(err, workflowcheck.ErrStateChanged) {
+			return nil, apperrors.Conflict("Only PENDING overtime requests can be cancelled.")
+		}
 		return nil, apperrors.Internal()
 	}
 	ot.RequestStatus = "CANCELLED"
@@ -543,6 +550,9 @@ func (s *svc) ReviewRequest(ctx context.Context, orgID, id, actorAccountID strin
 	}
 
 	if err := s.repo.ReviewRequestTx(ctx, orgID, ot, approval, entry); err != nil {
+		if errors.Is(err, workflowcheck.ErrStateChanged) {
+			return nil, apperrors.Conflict("This overtime request was changed by someone else. Reload it and try again.")
+		}
 		return nil, apperrors.Internal()
 	}
 	res := toReqResp(*ot)
