@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"hrgo/backend/internal/modules/workspace/attendance/response"
 	shiftmodels "hrgo/backend/internal/modules/workspace/shift/models"
 	apperrors "hrgo/backend/internal/shared/errors"
+	"hrgo/backend/internal/shared/workflowcheck"
 )
 
 type Service interface {
@@ -371,6 +373,16 @@ func (s *service) Recalculate(ctx context.Context, orgID string, req request.Rec
 	}
 	if toDate.Sub(fromDate) > 93*24*time.Hour {
 		return nil, apperrors.BadRequest("Recalculation range cannot exceed 93 days at once.")
+	}
+
+	if req.EmployeeID != nil && *req.EmployeeID != "" {
+		ok, err := s.repo.ValidateEmployee(ctx, orgID, *req.EmployeeID)
+		if err != nil {
+			return nil, apperrors.Internal()
+		}
+		if !ok {
+			return nil, apperrors.NotFound("Employee not found in this organization.")
+		}
 	}
 
 	empIDs, err := s.repo.ListTargetEmployeesForRecalc(ctx, orgID, req.EmployeeID, req.BranchID, fromDate, toDate)
@@ -779,6 +791,21 @@ func (s *service) ReviewCorrection(ctx context.Context, orgID, actorAccountID, i
 		notes = req.RejectionReason
 	}
 
+	approvalReq, err := s.repo.FindApprovalRequestByCorrectionID(ctx, orgID, corr.ID)
+	if err != nil {
+		return nil, apperrors.Internal()
+	}
+	if approvalReq != nil && approvalReq.WorkflowID != nil {
+		step := approvalReq.CurrentStepOrder
+		allowed, requiredRole, stepErr := s.repo.CanActorApproveStep(ctx, orgID, *approvalReq.WorkflowID, actorAccountID, step)
+		if stepErr != nil {
+			return nil, apperrors.Internal()
+		}
+		if !allowed {
+			return nil, workflowcheck.ForbiddenStepError(step, requiredRole)
+		}
+	}
+
 	decision := strings.ToUpper(strings.TrimSpace(req.Decision))
 	now := time.Now().UTC()
 	if decision == "REJECTED" || decision == "REJECT" {
@@ -791,7 +818,7 @@ func (s *service) ReviewCorrection(ctx context.Context, orgID, actorAccountID, i
 		corr.ReviewNotes = notes
 		corr.UpdatedAt = now
 		if err := s.repo.RejectCorrection(ctx, corr); err != nil {
-			return nil, apperrors.Internal()
+			return nil, correctionReviewError(err)
 		}
 		loaded, _ := s.repo.FindCorrectionByID(ctx, orgID, corr.ID)
 		if loaded != nil {
@@ -803,10 +830,9 @@ func (s *service) ReviewCorrection(ctx context.Context, orgID, actorAccountID, i
 	}
 
 	// APPROVE / APPROVED path
-	approvalReq, _ := s.repo.FindApprovalRequestByCorrectionID(ctx, orgID, corr.ID)
 	if approvalReq != nil && approvalReq.CurrentStepOrder < approvalReq.TotalSteps {
 		if err := s.repo.AdvanceCorrectionStep(ctx, orgID, corr.ID, approvalReq.CurrentStepOrder+1, notes); err != nil {
-			return nil, apperrors.Internal()
+			return nil, correctionReviewError(err)
 		}
 		loaded, _ := s.repo.FindCorrectionByID(ctx, orgID, corr.ID)
 		if loaded != nil {
@@ -862,7 +888,7 @@ func (s *service) ReviewCorrection(ctx context.Context, orgID, actorAccountID, i
 	corr.UpdatedAt = now
 
 	if err := s.repo.ApproveCorrection(ctx, corr, day); err != nil {
-		return nil, apperrors.Internal()
+		return nil, correctionReviewError(err)
 	}
 
 	loaded, _ := s.repo.FindCorrectionByID(ctx, orgID, corr.ID)
@@ -872,6 +898,13 @@ func (s *service) ReviewCorrection(ctx context.Context, orgID, actorAccountID, i
 	}
 	res := mapper.ToCorrectionResponse(*corr)
 	return &res, nil
+}
+
+func correctionReviewError(err error) *apperrors.Error {
+	if errors.Is(err, workflowcheck.ErrStateChanged) {
+		return apperrors.Conflict("This attendance correction request was changed by someone else. Reload it and try again.")
+	}
+	return apperrors.Internal()
 }
 
 func (s *service) saveNonPunchDay(

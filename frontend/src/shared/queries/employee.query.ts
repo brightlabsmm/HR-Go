@@ -5,6 +5,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query"
 
+import { usePermissions } from "@/shared/hooks/use-permissions"
 import {
   changePosition,
   createEmployee,
@@ -45,12 +46,13 @@ export function useEmployeeSummaryQuery(branchId?: string, enabled = true) {
 }
 
 export function useEmployeesQuery(params?: EmployeeListParams) {
+  const { can } = usePermissions()
   const accessToken = useAuthStore((state) => state.accessToken)
 
   return useQuery({
     queryKey: employeeKeys.list(params),
     queryFn: () => listEmployees(params),
-    enabled: Boolean(accessToken),
+    enabled: Boolean(accessToken) && can("org.employee.read"),
     placeholderData: keepPreviousData,
   })
 }

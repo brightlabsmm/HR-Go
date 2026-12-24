@@ -1,5 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
+import { isPlatformPortal } from "@/app/portal"
+import { usePermissions } from "@/shared/hooks/use-permissions"
 import {
   listPermissions,
   listRoles,
@@ -9,6 +11,8 @@ import {
 } from "@/shared/services/role.service"
 import { useAuthStore } from "@/shared/stores/auth.store"
 
+const ROLE_READ = isPlatformPortal() ? "platform.role.read" : "org.role.read"
+
 export const roleKeys = {
   all: ["roles"] as const,
   list: (params?: RoleListParams) => [...roleKeys.all, "list", params ?? {}] as const,
@@ -17,12 +21,13 @@ export const roleKeys = {
 }
 
 export function useRolesQuery(params?: RoleListParams) {
+  const { can } = usePermissions()
   const accessToken = useAuthStore((state) => state.accessToken)
 
   return useQuery({
     queryKey: roleKeys.list(params),
     queryFn: () => listRoles(params),
-    enabled: Boolean(accessToken),
+    enabled: Boolean(accessToken) && can(ROLE_READ),
     placeholderData: keepPreviousData,
   })
 }

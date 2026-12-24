@@ -36,12 +36,11 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
     groupKey: "nav_groups.structure",
     icon: GitBranchIcon,
     matchPrefix: "/branches",
-    permissions: [
-      "org.branch.read",
-      "org.branch.create",
-      "org.branch.update",
-      "org.branch.deactivate",
-    ],
+    permissions: ["org.branch.read"],
+    actionPermissions: {
+      new: "org.branch.create",
+      edit: "org.branch.update",
+    },
   },
   {
     to: "/departments",
@@ -49,12 +48,11 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
     groupKey: "nav_groups.structure",
     icon: NetworkIcon,
     matchPrefix: "/departments",
-    permissions: [
-      "org.department.read",
-      "org.department.create",
-      "org.department.update",
-      "org.department.deactivate",
-    ],
+    permissions: ["org.department.read"],
+    actionPermissions: {
+      new: "org.department.create",
+      edit: "org.department.update",
+    },
   },
   {
     to: "/positions",
@@ -62,12 +60,11 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
     groupKey: "nav_groups.structure",
     icon: BriefcaseIcon,
     matchPrefix: "/positions",
-    permissions: [
-      "org.position.read",
-      "org.position.create",
-      "org.position.update",
-      "org.position.deactivate",
-    ],
+    permissions: ["org.position.read"],
+    actionPermissions: {
+      new: "org.position.create",
+      edit: "org.position.update",
+    },
   },
   {
     to: "/employees",
@@ -75,12 +72,11 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
     groupKey: "nav_groups.workforce",
     icon: ContactRoundIcon,
     matchPrefix: "/employees",
-    permissions: [
-      "org.employee.read",
-      "org.employee.create",
-      "org.employee.update",
-      "org.employee.delete",
-    ],
+    permissions: ["org.employee.read"],
+    actionPermissions: {
+      new: "org.employee.create",
+      edit: "org.employee.update",
+    },
   },
   {
     to: "/kpis",
@@ -88,7 +84,11 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
     groupKey: "nav_groups.workforce",
     icon: TargetIcon,
     matchPrefix: "/kpis",
-    permissions: ["org.kpi.read", "org.kpi.manage"],
+    permissions: ["org.kpi.read"],
+    actionPermissions: {
+      new: "org.kpi.manage",
+      edit: "org.kpi.manage",
+    },
   },
   {
     to: "/attendance",
@@ -96,12 +96,7 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
     groupKey: "nav_groups.attendance",
     icon: CalendarCheckIcon,
     matchPrefix: "/attendance",
-    permissions: [
-      "org.attendance.read",
-      "org.attendance.create",
-      "org.attendance.correct",
-      "org.attendance.approve",
-    ],
+    permissions: ["org.attendance.read"],
   },
   {
     to: "/attendance/imports",
@@ -109,7 +104,7 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
     groupKey: "nav_groups.attendance",
     icon: FileSpreadsheetIcon,
     matchPrefix: "/attendance/imports",
-    permissions: ["org.attendance.read", "org.attendance.create"],
+    permissions: ["org.attendance.read"],
   },
   {
     to: "/shifts",
@@ -117,13 +112,11 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
     groupKey: "nav_groups.attendance",
     icon: ClockIcon,
     matchPrefix: "/shifts",
-    permissions: [
-      "org.shift.read",
-      "org.shift.create",
-      "org.shift.update",
-      "org.shift.delete",
-      "org.shift.assign",
-    ],
+    permissions: ["org.shift.read"],
+    actionPermissions: {
+      new: "org.shift.create",
+      edit: "org.shift.update",
+    },
   },
   {
     to: "/holidays",
@@ -131,12 +124,11 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
     groupKey: "nav_groups.attendance",
     icon: CalendarDaysIcon,
     matchPrefix: "/holidays",
-    permissions: [
-      "org.holiday.read",
-      "org.holiday.create",
-      "org.holiday.update",
-      "org.holiday.delete",
-    ],
+    permissions: ["org.holiday.read"],
+    actionPermissions: {
+      new: "org.holiday.create",
+      edit: "org.holiday.update",
+    },
   },
   {
     to: "/leave",
@@ -144,7 +136,7 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
     groupKey: "nav_groups.attendance",
     icon: CalendarOffIcon,
     matchPrefix: "/leave",
-    permissions: ["org.leave.read", "org.leave.approve", "org.leave.manage"],
+    permissions: ["org.leave.read", "org.leave.approve"],
   },
   {
     to: "/leave-types",
@@ -152,7 +144,7 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
     groupKey: "nav_groups.attendance",
     icon: LayersIcon,
     matchPrefix: "/leave-types",
-    permissions: ["org.leave.read", "org.leave.manage"],
+    permissions: ["org.leave.read"],
   },
   {
     to: "/overtime",
@@ -160,7 +152,7 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
     groupKey: "nav_groups.attendance",
     icon: TimerIcon,
     matchPrefix: "/overtime",
-    permissions: ["org.overtime.read", "org.overtime.approve", "org.overtime.manage"],
+    permissions: ["org.overtime.read", "org.overtime.approve"],
   },
   {
     to: "/workflows",
@@ -168,7 +160,7 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
     groupKey: "nav_groups.attendance",
     icon: WorkflowIcon,
     matchPrefix: "/workflows",
-    permissions: ["org.workflow.read", "org.workflow.manage"],
+    permissions: ["org.workflow.read"],
   },
   {
     to: "/reports",
@@ -176,7 +168,7 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
     groupKey: "nav_groups.organization",
     icon: BarChart3Icon,
     matchPrefix: "/reports",
-    permissions: ["org.report.read", "org.report.manage", "org.report.export"],
+    permissions: ["org.report.read"],
   },
   {
     to: "/roles",
@@ -184,7 +176,7 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
     groupKey: "nav_groups.people",
     icon: ShieldIcon,
     matchPrefix: "/roles",
-    permissions: ["org.role.read", "org.role.assign"],
+    permissions: ["org.role.read"],
   },
   {
     to: "/audit-logs",
@@ -200,7 +192,7 @@ export const ORGANIZATION_NAV: PortalNavItem[] = [
     groupKey: "nav_groups.organization",
     icon: Building2Icon,
     matchPrefix: "/settings",
-    permissions: ["org.settings.read", "org.settings.update"],
+    permissions: ["org.settings.read"],
   },
   {
     to: "/account",

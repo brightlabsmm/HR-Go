@@ -15,6 +15,7 @@ import { TableSkeleton } from "@/components/common/table-skeleton"
 import { Button } from "@/components/ui/button"
 import { BranchTable } from "@/features/branches/components/branch-table"
 import { useBranchListParams } from "@/features/branches/hooks/use-branch-list-params"
+import { usePermissions } from "@/shared/hooks/use-permissions"
 import {
   useBranchesQuery,
   useDeactivateBranchMutation,
@@ -27,6 +28,9 @@ export function BranchListPage() {
   const { t } = useTranslation("branches")
   const { t: tCommon } = useTranslation("common")
   const navigate = useNavigate()
+  const { can } = usePermissions()
+  const canUpdate = can("org.branch.update")
+  const canDeactivate = can("org.branch.deactivate")
   const params = useBranchListParams()
   const branchesQuery = useBranchesQuery(params.listParams)
   const deactivateMutation = useDeactivateBranchMutation()
@@ -46,12 +50,12 @@ export function BranchListPage() {
     !params.hasFilters &&
     (branchesQuery.data?.meta.totalItems ?? 0) === 0
 
-  const addButton = (
+  const addButton = can("org.branch.create") ? (
     <Button type="button" onClick={() => void navigate("/branches/new")}>
       <PlusIcon className="size-4" />
       {t("add")}
     </Button>
-  )
+  ) : null
 
   function renderBody() {
     if (branchesQuery.isPending) {
@@ -95,15 +99,16 @@ export function BranchListPage() {
         onRowClick={(branch) => {
           void navigate(`/branches/${branch.id}`)
         }}
-        onEdit={(branch) => {
-          void navigate(`/branches/${branch.id}/edit`)
-        }}
-        onDelete={(branch) => {
-          if (branch.status !== "ACTIVE") {
-            return
-          }
-          window.setTimeout(() => setDeleteTarget(branch), 0)
-        }}
+        onEdit={
+          canUpdate
+            ? (branch) => void navigate(`/branches/${branch.id}/edit`)
+            : undefined
+        }
+        onDelete={
+          canDeactivate
+            ? (branch) => window.setTimeout(() => setDeleteTarget(branch), 0)
+            : undefined
+        }
       />
     )
   }

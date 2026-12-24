@@ -145,9 +145,15 @@ export function OrganizationReportsPage() {
   })
   const activeSourceType =
     CORE_REPORTS.find((r) => r.key === activeSource)?.sourceType ?? "EMPLOYEES"
-  const matchedDef = (defsQuery.data?.items ?? []).find(
-    (d) => d.sourceType === activeSourceType
-  )
+  const sourceDefsQuery = useOrgReportDefinitionsQuery({
+    page: 1,
+    pageSize: 100,
+    sourceType: activeSourceType,
+  })
+  const sourceDefs = sourceDefsQuery.data?.items ?? []
+  // Custom forms belong to the organization's own definitions.
+  const matchedDef =
+    sourceDefs.find((d) => !d.isSystemDefault) ?? sourceDefs[0]
   const matchedDefDetailQuery = useOrgReportDefinitionDetailQuery(
     matchedDef?.id ?? ""
   )
@@ -179,6 +185,8 @@ export function OrganizationReportsPage() {
   // Forms manager dialog
   const [formsDefId, setFormsDefId] = useState("")
   const formsDetailQuery = useOrgReportDefinitionDetailQuery(formsDefId)
+  const canManageForms =
+    canManage && formsDetailQuery.data?.isSystemDefault === false
   const [formName, setFormName] = useState("")
   const [fields, setFields] = useState<ReportFormFieldInput[]>([
     { fieldName: "employeeCode", fieldLabel: "Employee Code", dataType: "STRING" },
@@ -728,7 +736,7 @@ export function OrganizationReportsPage() {
                           t("dialog.no_fields")}
                       </div>
                     </div>
-                    {canManage && (
+                    {canManageForms && (
                       <Button
                         size="icon-sm"
                         variant="ghost"
@@ -747,7 +755,7 @@ export function OrganizationReportsPage() {
               </div>
             )}
 
-            {canManage && (
+            {canManageForms && (
               <div className="flex flex-col gap-3 rounded-lg border p-3">
                 <div className="text-sm font-medium">{t("dialog.add_form_version")}</div>
                 <div>

@@ -13,8 +13,10 @@ import {
   listServiceYears,
   recalculateServiceYear,
   recordEmployeeExit,
+  reviewEmployeeExit,
   type CreateContractInput,
   type CreateDocumentInput,
+  type ExitDecision,
   type RecordExitInput,
 } from "@/shared/services/lifecycle.service"
 import { useAuthStore } from "@/shared/stores/auth.store"
@@ -151,6 +153,25 @@ export function useEmployeeHistoriesQuery(employeeId: string) {
     queryKey: lifecycleKeys.histories(employeeId),
     queryFn: () => listEmployeeHistories(employeeId),
     enabled: Boolean(accessToken && employeeId),
+  })
+}
+
+export function useReviewExitMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      employeeId,
+      exitId,
+      decision,
+    }: {
+      employeeId: string
+      exitId: string
+      decision: ExitDecision
+    }) => reviewEmployeeExit(employeeId, exitId, decision),
+    // Also after an error: a conflict means someone else has decided already.
+    onSettled: (_data, _error, { employeeId }) => {
+      void qc.invalidateQueries({ queryKey: lifecycleKeys.exits(employeeId) })
+    },
   })
 }
 

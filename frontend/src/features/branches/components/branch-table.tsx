@@ -23,8 +23,8 @@ interface BranchTableProps {
   columnFilters: ColumnFilterValue[]
   onColumnDialogApply: (update: ColumnDialogApply) => void
   onRowClick?: (branch: Branch) => void
-  onEdit: (branch: Branch) => void
-  onDelete: (branch: Branch) => void
+  onEdit?: (branch: Branch) => void
+  onDelete?: (branch: Branch) => void
 }
 
 export function BranchTable({
@@ -124,10 +124,10 @@ export function BranchTable({
       meta: { align: "end" },
       cell: ({ row }) => (
         <DataTableActions
-          onEdit={() => onEdit(row.original)}
+          onEdit={onEdit ? () => onEdit(row.original) : undefined}
           deleteLabel={tCommon("actions.deactivate")}
           onDelete={
-            row.original.status === "ACTIVE"
+            onDelete && row.original.status === "ACTIVE"
               ? () => onDelete(row.original)
               : undefined
           }

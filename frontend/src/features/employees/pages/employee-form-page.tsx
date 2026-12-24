@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/dialog"
 import { RolePermissionReview } from "@/features/users/components/role-permission-review"
 import { RolePicker } from "@/features/users/components/role-picker"
+import { usePermissions } from "@/shared/hooks/use-permissions"
 import { useStayAfterCreate } from "@/shared/hooks/use-stay-after-create"
 import { useBranchesQuery } from "@/shared/queries/branch.query"
 import { useDepartmentsQuery } from "@/shared/queries/department.query"
@@ -66,6 +67,9 @@ export function EmployeeFormPage() {
   const departmentsQuery = useDepartmentsQuery({ status: "active", limit: 100 })
   const positionsQuery = usePositionsQuery({ status: "active", limit: 100 })
   const rolesQuery = useRolesQuery()
+  const { can } = usePermissions()
+  // Without access to the role list, an edit leaves the current role unchanged.
+  const showRole = !isEdit || can("org.role.read")
 
   const createMutation = useCreateEmployeeMutation()
   const updateMutation = useUpdateEmployeeMutation()
@@ -118,7 +122,7 @@ export function EmployeeFormPage() {
         roleId: z
           .string()
           .trim()
-          .min(1, t("form.errors.role")),
+          .min(showRole ? 1 : 0, t("form.errors.role")),
         dateOfJoining: z.string().optional(),
         employmentStatus: z.string(),
         dateOfBirth: z
@@ -140,7 +144,7 @@ export function EmployeeFormPage() {
           .trim()
           .min(1, t("form.errors.emergency_contact")),
       }),
-    [t]
+    [t, showRole]
   )
 
   type FormValues = z.infer<typeof schema>
@@ -344,7 +348,7 @@ export function EmployeeFormPage() {
                   branchId,
                   departmentId,
                   positionId,
-                  roleId: values.roleId || null,
+                  roleId: showRole ? values.roleId || null : null,
                   dateOfJoining,
                   employmentStatus: values.employmentStatus,
                   dateOfBirth,
@@ -521,28 +525,30 @@ export function EmployeeFormPage() {
           )}
         </FormSection>
 
-        <FormSection legend={t("sections.access")} icon={<ShieldCheckIcon />}>
-          {rolesQuery.isPending ? (
-            <FormSkeleton fields={1} />
-          ) : (
-            <div className="flex flex-col gap-6">
-              <RolePicker
-                control={control}
-                name="roleId"
-                required
-                label={t("form.role")}
-                options={roleOptions}
-                disabled={isPending}
-              />
-              <div className="flex flex-col gap-3">
-                <p className="text-small-1 font-medium text-foreground">
-                  {t("form.permissions")}
-                </p>
-                <RolePermissionReview role={selectedRole} />
+        {showRole ? (
+          <FormSection legend={t("sections.access")} icon={<ShieldCheckIcon />}>
+            {rolesQuery.isLoading ? (
+              <FormSkeleton fields={1} />
+            ) : (
+              <div className="flex flex-col gap-6">
+                <RolePicker
+                  control={control}
+                  name="roleId"
+                  required
+                  label={t("form.role")}
+                  options={roleOptions}
+                  disabled={isPending}
+                />
+                <div className="flex flex-col gap-3">
+                  <p className="text-small-1 font-medium text-foreground">
+                    {t("form.permissions")}
+                  </p>
+                  <RolePermissionReview role={selectedRole} />
+                </div>
               </div>
-            </div>
-          )}
-        </FormSection>
+            )}
+          </FormSection>
+        ) : null}
 
         <FormActions
           start={

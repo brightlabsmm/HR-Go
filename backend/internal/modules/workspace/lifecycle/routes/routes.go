@@ -25,6 +25,7 @@ func Register(rg *gin.RouterGroup, h *handler.Handler, sec *security.Middleware)
 
 		group.GET("/exits", sec.RequirePermission("org.employee.read"), h.ListExits)
 		group.POST("/exits", sec.RequirePermission("org.employee.delete"), h.RecordExit)
+		group.POST("/exits/:exitId/review", sec.RequirePermission("org.employee.delete"), h.ReviewExit)
 		group.GET("/histories", sec.RequirePermission("org.employee.read"), h.ListHistories)
 	}
 }

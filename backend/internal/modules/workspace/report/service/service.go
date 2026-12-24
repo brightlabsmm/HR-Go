@@ -165,6 +165,9 @@ func (s *svc) CreateForm(ctx context.Context, orgID, defID string, req request.C
 		}
 		return nil, apperrors.Internal()
 	}
+	if def.IsSystemDefault {
+		return nil, apperrors.Conflict("Forms of system default report definitions cannot be modified.")
+	}
 	now := time.Now().UTC()
 	form := &models.ReportForm{
 		ReportDefinitionID: def.ID,
@@ -182,12 +185,15 @@ func (s *svc) CreateForm(ctx context.Context, orgID, defID string, req request.C
 }
 
 func (s *svc) UpdateForm(ctx context.Context, orgID, formID string, req request.UpdateReportFormRequest) (*response.ReportFormResponse, *apperrors.Error) {
-	form, _, err := s.repo.FindFormByID(ctx, orgID, formID)
+	form, def, err := s.repo.FindFormByID(ctx, orgID, formID)
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return nil, apperrors.NotFound("Report form not found.")
 		}
 		return nil, apperrors.Internal()
+	}
+	if def.IsSystemDefault {
+		return nil, apperrors.Conflict("Forms of system default report definitions cannot be modified.")
 	}
 	now := time.Now().UTC()
 	if req.FormName != nil && strings.TrimSpace(*req.FormName) != "" {
@@ -214,11 +220,15 @@ func (s *svc) UpdateForm(ctx context.Context, orgID, formID string, req request.
 }
 
 func (s *svc) DeleteForm(ctx context.Context, orgID, formID string) *apperrors.Error {
-	if _, _, err := s.repo.FindFormByID(ctx, orgID, formID); err != nil {
+	_, def, err := s.repo.FindFormByID(ctx, orgID, formID)
+	if err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return apperrors.NotFound("Report form not found.")
 		}
 		return apperrors.Internal()
+	}
+	if def.IsSystemDefault {
+		return apperrors.Conflict("Forms of system default report definitions cannot be modified.")
 	}
 	if err := s.repo.SoftDeleteForm(ctx, formID); err != nil {
 		return apperrors.Internal()
@@ -434,7 +444,7 @@ func (s *svc) generateReport(ctx context.Context, orgID, actorID, sourceType str
 	}
 
 	if formID := strings.TrimSpace(f.FormID); formID != "" {
-		fields, fErr := s.repo.ListFieldsByForm(ctx, formID)
+		fields, fErr := s.repo.ListFieldsByVisibleForm(ctx, orgID, formID)
 		if fErr == nil && len(fields) > 0 {
 			rawCols := make([]reportutil.Column, 0, len(cols))
 			for _, c := range cols {

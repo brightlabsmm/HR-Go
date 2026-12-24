@@ -9,6 +9,7 @@ import {
 import { useTranslation } from "react-i18next"
 
 import { notifyApiError } from "@/app/api/feedback"
+import { ConfirmDialog } from "@/components/common/confirm-dialog"
 import { StatusBadge } from "@/components/common/status-badge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -42,10 +43,16 @@ import {
   useExitRecordsQuery,
   useRecalculateServiceYearMutation,
   useRecordExitMutation,
+  useReviewExitMutation,
   useServiceYearsQuery,
 } from "@/shared/queries/lifecycle.query"
 import { toast } from "@/shared/stores/toast.store"
 import { formatDate, splitServiceYears } from "@/util/format-date"
+
+import type {
+  EmployeeExitRecord,
+  ExitDecision,
+} from "@/shared/services/lifecycle.service"
 
 function todayLocalDate(): string {
   const now = new Date()
@@ -77,6 +84,7 @@ export function EmployeeLifecycleSections({
   const deleteDocMut = useDeleteDocumentMutation()
   const recalcMut = useRecalculateServiceYearMutation()
   const recordExitMut = useRecordExitMutation()
+  const reviewExitMut = useReviewExitMutation()
 
   const [showContractDialog, setShowContractDialog] = useState(false)
   const [contractType, setContractType] = useState("PERMANENT")
@@ -94,6 +102,10 @@ export function EmployeeLifecycleSections({
   const [exitType, setExitType] = useState("RESIGNATION")
   const [exitDate, setExitDate] = useState(() => todayLocalDate())
   const [exitReason, setExitReason] = useState("")
+  const [exitReview, setExitReview] = useState<{
+    exit: EmployeeExitRecord
+    decision: ExitDecision
+  } | null>(null)
 
   const contracts = contractsQuery.data ?? []
   const documents = documentsQuery.data ?? []
@@ -341,16 +353,53 @@ export function EmployeeLifecycleSections({
             ) : (
               <ul className="space-y-2 text-small-2">
                 {exits.map((ex) => (
-                  <li key={ex.id} className="flex items-center justify-between gap-2">
+                  <li
+                    key={ex.id}
+                    className="flex flex-wrap items-center justify-between gap-2"
+                  >
                     <div>
                       <Badge variant="secondary">{ex.exitType}</Badge>{" "}
                       <span className="text-muted-foreground">
                         {formatDate(ex.effectiveDate, i18n.language)}
-                      </span>
+                      </span>{" "}
+                      <Badge
+                        variant={
+                          ex.decisionStatus === "REJECTED"
+                            ? "destructive"
+                            : "outline"
+                        }
+                      >
+                        {t(`exit_review.status.${ex.decisionStatus}`, {
+                          defaultValue: ex.decisionStatus,
+                        })}
+                      </Badge>
                     </div>
                     <span className="truncate text-xs text-muted-foreground">
                       {ex.reason || "—"}
                     </span>
+                    {canDelete && ex.decisionStatus === "REQUESTED" ? (
+                      <div className="flex w-full justify-end gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            setExitReview({ exit: ex, decision: "REJECTED" })
+                          }
+                        >
+                          {t("exit_review.reject")}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() =>
+                            setExitReview({ exit: ex, decision: "APPROVED" })
+                          }
+                        >
+                          {t("exit_review.approve")}
+                        </Button>
+                      </div>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -358,6 +407,56 @@ export function EmployeeLifecycleSections({
           </div>
         </div>
       </section>
+
+      <ConfirmDialog
+        open={exitReview !== null}
+        title={t(
+          exitReview?.decision === "REJECTED"
+            ? "exit_review.reject_title"
+            : "exit_review.approve_title"
+        )}
+        description={t(
+          exitReview?.decision === "REJECTED"
+            ? "exit_review.reject_description"
+            : "exit_review.approve_description",
+          {
+            date: formatDate(exitReview?.exit.effectiveDate, i18n.language),
+          }
+        )}
+        confirmLabel={t(
+          exitReview?.decision === "REJECTED"
+            ? "exit_review.reject"
+            : "exit_review.approve"
+        )}
+        confirmVariant={
+          exitReview?.decision === "REJECTED" ? "destructive" : "default"
+        }
+        illustration={
+          exitReview?.decision === "REJECTED" ? "suspend" : "activate"
+        }
+        isPending={reviewExitMut.isPending}
+        onOpenChange={(open) => {
+          if (!open) setExitReview(null)
+        }}
+        onConfirm={() => {
+          if (!exitReview) return
+          const { exit, decision } = exitReview
+          reviewExitMut.mutate(
+            { employeeId, exitId: exit.id, decision },
+            {
+              onSuccess: () =>
+                toast.success(
+                  t(
+                    decision === "REJECTED"
+                      ? "exit_review.rejected"
+                      : "exit_review.approved"
+                  )
+                ),
+              onSettled: () => setExitReview(null),
+            }
+          )
+        }}
+      />
 
       {/* Contract Dialog */}
       <Dialog open={showContractDialog} onOpenChange={setShowContractDialog}>

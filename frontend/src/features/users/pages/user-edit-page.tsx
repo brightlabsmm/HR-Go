@@ -154,7 +154,7 @@ export function UserEditPage() {
           description={t("sections.access_description")}
           icon={<ShieldCheckIcon />}
         >
-          {isLoading || rolesQuery.isPending ? (
+          {isLoading || rolesQuery.isLoading ? (
             <FormSkeleton fields={1} />
           ) : (
             <div className="flex flex-col gap-6">
