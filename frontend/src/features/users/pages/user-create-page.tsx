@@ -139,7 +139,7 @@ export function UserCreatePage() {
           </FormFieldGrid>
         </FormSection>
         <FormSection legend={t("sections.access")} icon={<ShieldCheckIcon />}>
-          {rolesQuery.isPending ? (
+          {rolesQuery.isLoading ? (
             <FormSkeleton fields={1} />
           ) : (
             <div className="flex flex-col gap-6">

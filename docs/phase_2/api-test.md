@@ -64,9 +64,33 @@ Run against a throwaway local PostgreSQL 17 database with migrations `001`–`01
 | `ORG_ADMIN` | Role of another organization | `400` `The request contains invalid data.` |
 | No `org.employee.update` / no token | Any | `403` `Permission denied` / `401` `Valid workspace organization credentials required.` |
 
+## Live API Verification (2026-12-24)
+
+Run against a local PostgreSQL 17 database with migrations `001`–`016` and a local API server. Test rows existed only in that database. The same rules are covered by `backend/test/integration` (set `TEST_APP_DATABASE_URL` to a migrated test database to run it) and `backend/test/unit`.
+
+| Endpoint (under `/api/v1/workspace`) | Case | Result |
+|---|---|---|
+| `PUT /roles/{roleId}/permissions` | Shared system role | `409`, permissions unchanged |
+| `PUT /roles/{roleId}/permissions` | Own role / role of another organization | `200` / `404` |
+| `PUT /accounts/{accountId}/roles` | Role of another organization | `404` |
+| `GET /leave/balances` | Own employee / employee of another organization | `200` / `404` |
+| `POST /attendance/recalculate` | Employee of another organization | `404`, attendance day unchanged |
+| `POST /leave/requests/{id}/review` | 12 parallel approvals, repeated for 6 requests | One `200` per request, the rest `409`; balance deducted once |
+| `POST /leave/requests/{id}/review` | 8 different requests of one employee approved in parallel | Eight `200`; used days equal the sum |
+| `POST /leave/requests/{id}/review`, `POST /overtime/requests/{id}/review` | Two-step workflow attached to the leave type or overtime category | Wrong role `403`; 12 parallel approvals advance one step; balance or entry changes only after step 2 |
+| `POST /mobile/leave/requests/{id}/cancel` | 8 parallel cancellations | One `200`; pending days released once |
+| `POST /overtime/requests/{id}/review` | 12 parallel approvals | One `200`, the rest `409`; one overtime entry |
+| `POST /attendance/corrections/{id}/review` | Approve or reject without the current step's role | `403` |
+| `POST /attendance/corrections/{id}/review` | Step 1 then step 2 by the correct roles / review again | `200`, `200` / `409` |
+| `POST /attendance/corrections/{id}/review` | No active workflow, submitted from web and mobile | Approve and reject `200`; approval updates the attendance day |
+| `POST /employees/{id}/exits/{exitId}/review` | Approve a `REQUESTED` resignation | `200`; employee and account stay active; one audit entry |
+| `POST /employees/{id}/exits/{exitId}/review` | 6 parallel approvals | One `200`, five `409` |
+| `POST /employees/{id}/exits/{exitId}/review` | Invalid decision / no token / no permission / other employee or organization | `400` / `401` / `403` / `404` |
+
 ## Changed Logs
 
 | Date | Time | Author | Change |
 |---|---|---|---|
 | 2026-12-24 | 11:14 | thanthtooaung-coding | Recorded live results for requiring `org.role.assign` to change an employee's role. |
+| 2026-12-24 | 10:45 | thanthtooaung-coding | Recorded live API results for role, leave, overtime, attendance correction and resignation review fixes. |
 | 2026-11-26 | 00:55 | Win Naing Soe | Documented Phase 2 remediation PRs, unit verification coverage, and post-merge API verification checklist. |

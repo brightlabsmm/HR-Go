@@ -2353,6 +2353,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "404": { description: Role not found in this organization }
+        "409": { description: System roles are shared by all organizations and cannot be modified }
 
   /api/v1/workspace/permissions:
     get:
@@ -2786,6 +2788,35 @@ paths:
       responses:
         "201": { description: Exit record and immutable history snapshot recorded }
 
+  /api/v1/workspace/employees/{id}/exits/{exitId}/review:
+    post:
+      tags: [Workspace - Employee Lifecycle]
+      summary: Approve or reject a resignation submitted from the mobile app
+      description: >-
+        Requires `org.employee.delete`. Only records with decisionStatus REQUESTED can be reviewed.
+        Approval records the decision only; the employee keeps access until the exit is recorded
+        with POST /exits.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: exitId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [APPROVED, REJECTED] }
+      responses:
+        "200": { description: Exit record with the new decisionStatus }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Exit record not found for this employee }
+        "409": { $ref: "#/components/responses/Conflict" }
+
   /api/v1/workspace/employees/{id}/histories:
     get:
       tags: [Workspace - Employee Lifecycle]
@@ -2965,6 +2996,7 @@ paths:
       security: [{ BearerAuth: [] }]
       responses:
         "200": { description: Recalculated attendance day count }
+        "404": { description: employeeId does not belong to this organization }
 
   /api/v1/workspace/attendance/records:
     get:
@@ -3057,6 +3089,8 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         "200": { description: Reviewed correction request }
+        "403": { description: Missing permission or the actor does not hold the current workflow step's approver role }
+        "409": { description: Request was already decided or changed by someone else }
 
   /api/v1/workspace/attendance/imports:
     get:
@@ -3171,6 +3205,7 @@ paths:
       security: [{ BearerAuth: [] }]
       responses:
         "200": { description: Employee leave balances }
+        "404": { description: employeeId does not belong to this organization }
 
   /api/v1/workspace/leave/balances/allocate:
     post:
@@ -3233,6 +3268,7 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         "200": { description: Resubmitted leave request }
+        "409": { description: Only REJECTED requests can be edited and resubmitted }
 
   /api/v1/workspace/leave/requests/{id}/review:
     post:
@@ -3243,6 +3279,8 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         "200": { description: Updated leave request and finalized balance }
+        "403": { description: Missing permission or the actor does not hold the current workflow step's approver role }
+        "409": { description: Request was already decided or changed by someone else }
 
   /api/v1/workspace/overtime/categories:
     get:
@@ -3325,6 +3363,7 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         "200": { description: Resubmitted overtime request }
+        "409": { description: Only REJECTED requests can be edited and resubmitted }
 
   /api/v1/workspace/overtime/requests/{id}/review:
     post:
@@ -3335,6 +3374,8 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         "200": { description: Updated overtime request (and generated overtime entry when approved) }
+        "403": { description: Missing permission or the actor does not hold the current workflow step's approver role }
+        "409": { description: Request was already decided or changed by someone else }
 
   /api/v1/workspace/overtime/entries:
     get:
@@ -3493,6 +3534,7 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         "200": { description: Resubmitted leave request }
+        "409": { description: Only REJECTED requests can be edited and resubmitted }
 
   /api/v1/workspace/mobile/leave/requests/{id}/cancel:
     post:
@@ -3503,6 +3545,7 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         "200": { description: Cancelled leave request and restored balance }
+        "409": { description: Only PENDING requests can be cancelled }
 
   /api/v1/workspace/mobile/overtime/categories:
     get:
@@ -3543,6 +3586,7 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         "200": { description: Resubmitted overtime request }
+        "409": { description: Only REJECTED requests can be edited and resubmitted }
 
   /api/v1/workspace/mobile/overtime/requests/{id}/cancel:
     post:
@@ -3553,6 +3597,7 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         "200": { description: Cancelled overtime request }
+        "409": { description: Only PENDING requests can be cancelled }
 
   # =========================================================================
   # Phase 3: Control Settings, Audit Logs & Platform Reporting
@@ -3847,6 +3892,8 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         "201": { description: Created report form }
+        "404": { description: Report definition not found }
+        "409": { description: Forms of shared system report definitions cannot be changed }
 
   /api/v1/workspace/reports/forms/{formId}:
     put:
@@ -3857,6 +3904,8 @@ paths:
         - { name: formId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         "200": { description: Updated report form }
+        "404": { description: Report form not found }
+        "409": { description: Forms of shared system report definitions cannot be changed }
     delete:
       tags: [Workspace - Reports]
       summary: Delete organization report form
@@ -3865,6 +3914,8 @@ paths:
         - { name: formId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         "200": { description: Deleted report form }
+        "404": { description: Report form not found }
+        "409": { description: Forms of shared system report definitions cannot be changed }
 
   /api/v1/workspace/reports/employees:
     get:

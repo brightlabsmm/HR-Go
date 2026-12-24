@@ -153,6 +153,21 @@ export async function listExitRecords(employeeId: string) {
   return res.items ?? []
 }
 
+export type ExitDecision = "APPROVED" | "REJECTED"
+
+export function reviewEmployeeExit(
+  employeeId: string,
+  exitId: string,
+  decision: ExitDecision
+) {
+  return unwrap<EmployeeExitRecord>(
+    apiClient.post(
+      workspacePath(`/employees/${employeeId}/exits/${exitId}/review`),
+      { decision }
+    )
+  )
+}
+
 export function recordEmployeeExit(employeeId: string, input: RecordExitInput) {
   return unwrap<EmployeeExitRecord>(
     apiClient.post(workspacePath(`/employees/${employeeId}/exits`), input)

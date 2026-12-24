@@ -13,6 +13,7 @@ import (
 	"hrgo/backend/internal/modules/workspace/lifecycle/request"
 	"hrgo/backend/internal/shared/filtering"
 	"hrgo/backend/internal/shared/sorting"
+	"hrgo/backend/internal/shared/workflowcheck"
 )
 
 type EmployeeSnapshotSource struct {
@@ -43,6 +44,8 @@ type Repository interface {
 
 	ListExitRecords(ctx context.Context, orgID, employeeID string, q request.ListExitRecordsQuery) ([]models.EmployeeExitRecord, int64, error)
 	ListHistories(ctx context.Context, orgID, employeeID string, q request.ListHistoriesQuery) ([]models.EmployeeHistory, int64, error)
+	FindExitRecord(ctx context.Context, orgID, employeeID, exitID string) (*models.EmployeeExitRecord, error)
+	DecideExitRequest(ctx context.Context, orgID, exitID, decision string, decidedAt time.Time) error
 	RecordExitWithSnapshot(
 		ctx context.Context,
 		exit *models.EmployeeExitRecord,
@@ -381,6 +384,28 @@ func normalizePage(page, pageSize int) (int, int) {
 		pageSize = 20
 	}
 	return page, pageSize
+}
+
+func (r *repo) FindExitRecord(ctx context.Context, orgID, employeeID, exitID string) (*models.EmployeeExitRecord, error) {
+	var rec models.EmployeeExitRecord
+	err := r.db.WithContext(ctx).
+		Where("id = ? AND organization_id = ? AND employee_id = ?", exitID, orgID, employeeID).
+		Take(&rec).Error
+	if err != nil {
+		return nil, err
+	}
+	return &rec, nil
+}
+
+// DecideExitRequest returns workflowcheck.ErrStateChanged when the record is no longer REQUESTED.
+func (r *repo) DecideExitRequest(ctx context.Context, orgID, exitID, decision string, decidedAt time.Time) error {
+	return workflowcheck.RequireUpdated(r.db.WithContext(ctx).
+		Table("employee_exit_records").
+		Where("id = ? AND organization_id = ? AND decision_status = 'REQUESTED'", exitID, orgID).
+		Updates(map[string]any{
+			"decision_status": decision,
+			"updated_at":      decidedAt,
+		}))
 }
 
 func (r *repo) RecordExitWithSnapshot(

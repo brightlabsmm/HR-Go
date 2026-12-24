@@ -38,6 +38,10 @@ type RecordExitRequest struct {
 	Reason        *string `json:"reason"`
 }
 
+type ReviewExitRequest struct {
+	Decision string `json:"decision" binding:"required,oneof=APPROVED REJECTED"`
+}
+
 type ListContractsQuery struct {
 	Page         int    `form:"page,default=1" binding:"omitempty,min=1"`
 	PageSize     int    `form:"pageSize,default=20" binding:"omitempty,min=1,max=100"`
