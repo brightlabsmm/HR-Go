@@ -46,6 +46,16 @@ type Claims struct {
 	jwt.RegisteredClaims
 }
 
+// HasPermission reports whether the claims hold the permission or a wildcard.
+func (c *Claims) HasPermission(code string) bool {
+	for _, p := range c.Permissions {
+		if p == "platform.all" || p == "org.all" || p == code {
+			return true
+		}
+	}
+	return false
+}
+
 // TokenManager handles issuing and parsing tokens.
 type TokenManager struct {
 	secret []byte

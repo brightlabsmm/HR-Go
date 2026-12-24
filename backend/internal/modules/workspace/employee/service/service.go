@@ -22,7 +22,8 @@ type Service interface {
 	GetByID(ctx context.Context, orgID, id string) (*response.EmployeeResponse, *apperrors.Error)
 	List(ctx context.Context, orgID string, q request.ListEmployeesQuery) (*response.EmployeeListResponse, *apperrors.Error)
 	GetSummary(ctx context.Context, orgID, branchID string) (*response.EmployeeSummaryResponse, *apperrors.Error)
-	Update(ctx context.Context, orgID, id string, req request.UpdateEmployeeRequest) (*response.EmployeeResponse, *apperrors.Error)
+	// Update changes an employee. A different role is refused unless canAssignRole is true.
+	Update(ctx context.Context, orgID, id string, canAssignRole bool, req request.UpdateEmployeeRequest) (*response.EmployeeResponse, *apperrors.Error)
 	Delete(ctx context.Context, orgID, id string) *apperrors.Error
 	GetPositionHistory(ctx context.Context, orgID, id string, q request.ListPositionHistoryQuery) ([]response.PositionHistoryResponse, int, int, int64, *apperrors.Error)
 	ChangePosition(ctx context.Context, orgID, id string, req request.ChangePositionRequest) (*response.EmployeeResponse, *apperrors.Error)
@@ -321,13 +322,22 @@ func (s *service) List(ctx context.Context, orgID string, q request.ListEmployee
 	}, nil
 }
 
-func (s *service) Update(ctx context.Context, orgID, id string, req request.UpdateEmployeeRequest) (*response.EmployeeResponse, *apperrors.Error) {
+func (s *service) Update(ctx context.Context, orgID, id string, canAssignRole bool, req request.UpdateEmployeeRequest) (*response.EmployeeResponse, *apperrors.Error) {
 	emp, err := s.repo.FindByID(ctx, orgID, id)
 	if err != nil {
 		return nil, apperrors.Internal()
 	}
 	if emp == nil {
 		return nil, apperrors.NotFound("Employee not found.")
+	}
+
+	// Checked before anything is written: a position change below is recorded right away.
+	if !canAssignRole && req.RoleID != nil && *req.RoleID != "" {
+		if emp.RoleID == nil || *emp.RoleID != *req.RoleID {
+			return nil, apperrors.Forbidden("You do not have permission to change an employee's role.")
+		}
+		// The role is unchanged, so leave role assignments alone.
+		req.RoleID = nil
 	}
 
 	var validationIssues []apperrors.FieldIssue

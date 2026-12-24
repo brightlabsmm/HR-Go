@@ -48,6 +48,22 @@ Once PRs #72–#77 are merged into `dev` and PostgreSQL is running:
    - `POST /api/v1/workspace/overtime/categories` & `POST /api/v1/workspace/mobile/overtime/requests` & `POST /api/v1/workspace/overtime/requests/{id}/review`
    - `GET /api/v1/workspace/audit-logs` -> `200 OK`
 
+## Employee Role Change Verification (2026-12-24)
+
+Run against a throwaway local PostgreSQL 17 database with migrations `001`–`016` and a local API server. The rule is also covered by `backend/test/unit/modules/workspace/employee/handler`.
+
+`PUT /api/v1/workspace/employees/{id}`:
+
+| Caller | Case | Result |
+|---|---|---|
+| `BRANCH_MANAGER` | Another employee to `ORG_ADMIN`, with a new `positionId` | `403` `You do not have permission to change an employee's role.`; role and position unchanged |
+| `BRANCH_MANAGER` | Own role to `ORG_ADMIN` | `403` `You do not have permission to change an employee's role.`; role unchanged |
+| `BRANCH_MANAGER` | Any role for an employee without an account | `403` `You do not have permission to change an employee's role.`; no role assigned |
+| `BRANCH_MANAGER` | Current role, no `roleId`, or `roleId: null` | `200`; role unchanged |
+| `ORG_ADMIN` | Different role | `200`; role changed |
+| `ORG_ADMIN` | Role of another organization | `400` `The request contains invalid data.` |
+| No `org.employee.update` / no token | Any | `403` `Permission denied` / `401` `Valid workspace organization credentials required.` |
+
 ## Live API Verification (2026-12-24)
 
 Run against a local PostgreSQL 17 database with migrations `001`–`016` and a local API server. Test rows existed only in that database. The same rules are covered by `backend/test/integration` (set `TEST_APP_DATABASE_URL` to a migrated test database to run it) and `backend/test/unit`.
@@ -75,5 +91,6 @@ Run against a local PostgreSQL 17 database with migrations `001`–`016` and a l
 
 | Date | Time | Author | Change |
 |---|---|---|---|
+| 2026-12-24 | 11:14 | thanthtooaung-coding | Recorded live results for requiring `org.role.assign` to change an employee's role. |
 | 2026-12-24 | 10:45 | thanthtooaung-coding | Recorded live API results for role, leave, overtime, attendance correction and resignation review fixes. |
 | 2026-11-26 | 00:55 | Win Naing Soe | Documented Phase 2 remediation PRs, unit verification coverage, and post-merge API verification checklist. |
