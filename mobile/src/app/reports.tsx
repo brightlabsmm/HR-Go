@@ -50,8 +50,8 @@ export default function MobileReportsScreen() {
     setRefreshing(false);
   };
 
-  const workedHrs = Math.round(((summary?.attendance?.totalWorkedMinutes ?? 0) / 60) * 10) / 10;
-  const otHours = Math.round(((summary?.overtime?.totalApprovedMinutes ?? 0) / 60) * 10) / 10;
+  const workedHrs = Math.round(((summary?.attendance?.workedMinutes ?? 0) / 60) * 10) / 10;
+  const otHours = Math.round(((summary?.overtime?.approvedMinutes ?? 0) / 60) * 10) / 10;
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -127,7 +127,7 @@ export default function MobileReportsScreen() {
               </View>
               <View style={[styles.metaRow, { borderBottomWidth: 0 }]}>
                 <Text style={styles.metaLabel}>{t.lateMinutes}</Text>
-                <Text style={styles.metaValue}>{summary?.attendance?.totalLateMinutes ?? 0} min</Text>
+                <Text style={styles.metaValue}>{summary?.attendance?.lateMinutes ?? 0} min</Text>
               </View>
             </View>
 
@@ -135,16 +135,16 @@ export default function MobileReportsScreen() {
               <Text style={styles.cardHeading}>{t.overtimeHeading}</Text>
               <View style={styles.metaRow}>
                 <Text style={styles.metaLabel}>{t.otRequests}</Text>
-                <Text style={styles.metaValue}>{summary?.overtime?.requestCount ?? 0}</Text>
+                <Text style={styles.metaValue}>{summary?.overtime?.totalRequests ?? 0}</Text>
               </View>
               <View style={styles.metaRow}>
                 <Text style={styles.metaLabel}>{t.otApproved}</Text>
-                <Text style={styles.metaValue}>{summary?.overtime?.approvedRequests ?? 0}</Text>
+                <Text style={styles.metaValue}>{summary?.overtime?.approvedCount ?? 0}</Text>
               </View>
               <View style={[styles.metaRow, { borderBottomWidth: 0 }]}>
                 <Text style={styles.metaLabel}>{t.otMinutes}</Text>
                 <Text style={styles.metaValue}>
-                  {summary?.overtime?.totalApprovedMinutes ?? 0} min ({otHours} hrs)
+                  {summary?.overtime?.approvedMinutes ?? 0} min ({otHours} hrs)
                 </Text>
               </View>
             </View>
