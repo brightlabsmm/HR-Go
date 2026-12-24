@@ -109,7 +109,7 @@ func (h *Handler) Update(c *gin.Context) {
 		return
 	}
 
-	res, appErr := h.svc.Update(c.Request.Context(), claims.OrganizationID, id, req)
+	res, appErr := h.svc.Update(c.Request.Context(), claims.OrganizationID, id, claims.HasPermission("org.role.assign"), req)
 	if appErr != nil {
 		responses.Fail(c, appErr)
 		return

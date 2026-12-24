@@ -2626,6 +2626,7 @@ paths:
     put:
       tags: [Workspace - Employees]
       summary: Update employee profile and role
+      description: Update an employee. Requires `org.employee.update`. Changing the role with `roleId` also requires `org.role.assign`; omitting `roleId` or sending the current role does not.
       security:
         - BearerAuth: []
       parameters:
@@ -2636,6 +2637,8 @@ paths:
       responses:
         "200":
           description: Updated employee record
+        "403":
+          $ref: "#/components/responses/Forbidden"
     delete:
       tags: [Workspace - Employees]
       summary: Soft-delete employee and deactivate account
