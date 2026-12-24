@@ -19,13 +19,12 @@ export const PLATFORM_NAV: PortalNavItem[] = [
     groupKey: "nav_groups.tenants",
     icon: Building2Icon,
     matchPrefix: "/organizations",
-    permissions: [
-      "platform.organization.read",
-      "platform.organization.create",
-      "platform.organization.update",
-      "platform.organization.status.update",
-      "platform.organization.delete",
-    ],
+    permissions: ["platform.organization.read"],
+    actionPermissions: {
+      new: "platform.organization.create",
+      edit: "platform.organization.update",
+      "create-admin": "platform.organization.update",
+    },
   },
   {
     to: "/users",
@@ -33,12 +32,11 @@ export const PLATFORM_NAV: PortalNavItem[] = [
     groupKey: "nav_groups.access",
     icon: UsersIcon,
     matchPrefix: "/users",
-    permissions: [
-      "platform.user.read",
-      "platform.user.create",
-      "platform.user.update",
-      "platform.user.deactivate",
-    ],
+    permissions: ["platform.user.read"],
+    actionPermissions: {
+      new: "platform.user.create",
+      edit: "platform.user.update",
+    },
   },
   {
     to: "/roles",
@@ -46,7 +44,7 @@ export const PLATFORM_NAV: PortalNavItem[] = [
     groupKey: "nav_groups.access",
     icon: ShieldIcon,
     matchPrefix: "/roles",
-    permissions: ["platform.role.read", "platform.role.assign"],
+    permissions: ["platform.role.read"],
   },
   {
     to: "/permissions",
@@ -62,11 +60,7 @@ export const PLATFORM_NAV: PortalNavItem[] = [
     groupKey: "nav_groups.compliance",
     icon: BarChart3Icon,
     matchPrefix: "/reports",
-    permissions: [
-      "platform.report.read",
-      "platform.report.manage",
-      "platform.report.export",
-    ],
+    permissions: ["platform.report.read"],
   },
   {
     to: "/audit-logs",
@@ -82,7 +76,7 @@ export const PLATFORM_NAV: PortalNavItem[] = [
     groupKey: "nav_groups.compliance",
     icon: SettingsIcon,
     matchPrefix: "/settings",
-    permissions: ["platform.setting.read", "platform.setting.update"],
+    permissions: ["platform.setting.read"],
   },
   {
     to: "/account",
