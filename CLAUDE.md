@@ -61,6 +61,8 @@ Layered monolith. Dependencies are wired by hand in `internal/bootstrap/app.go` 
 - Leave and overtime approvals go through the organization's configurable approval workflows. `internal/shared/workflowcheck` checks that the actor holds the current step's role; with no active step it falls back to the route's permission check.
 - `bootstrap.StartSchedulers` runs a background loop in the server process that applies scheduled organization suspensions (`ORG_SUSPEND_CHECK_INTERVAL`, default 30s).
 - Paginated lists accept `pageSize` 1–100, reset anything outside that to the default (usually 20), and whitelist sort columns.
+- Branch and department codes are generated server-side: the repository `Create` runs in a transaction, reads `branch_code_format` / `department_code_format` from `organization_settings` (defaults `BR-{0000}`, `DEPT-{0000}`, from `internal/shared/codeformat`), and takes the next free sequence number. The create requests carry no code. Positions still take `positionCode` from the client. Organization creation seeds the default settings.
+- Migrations are `backend/migrations/NNN_*.sql`, applied in order by `cmd/migrate`. `organization_settings` is defined in both `001` (fresh installs) and `002` (existing databases), so both must stay idempotent and agree.
 - The API contract is `docs/api/openapi.yaml`, and `backend/internal/apidocs/openapi.yaml` is an identical copy served by the app. Update both together.
 - Tests live under `test/unit/`, mirroring the `internal/` path (`internal/modules/workspace/leave/service` -> `test/unit/modules/workspace/leave/service`), as external `_test` packages that need no database. Do not add new `*_test.go` files under `internal/` or `cmd/`.
 
