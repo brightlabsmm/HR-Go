@@ -1,0 +1,38 @@
+{
+  "title": "ပလက်ဖောင်း ဆက်တင်များ",
+  "description": "Platform တစ်ခုလုံးဆိုင်ရာ key/value ဆက်တင်များ စီမံခန့်ခွဲရန် (ပြင်ဆင်မှုတိုင်းကို audit မှတ်တမ်းတင်သည်)",
+  "actions": {
+    "add": "ဆက်တင် ထည့်ရန်",
+    "edit": "ဆက်တင် ပြင်ဆင်ရန်",
+    "save": "သိမ်းရန်",
+    "cancel": "ပယ်ဖျက်ရန်"
+  },
+  "filters": {
+    "search_placeholder": "ဆက်တင် key သို့မဟုတ် ဖော်ပြချက် ရှာရန်..."
+  },
+  "columns": {
+    "key": "ဆက်တင် Key",
+    "value": "တန်ဖိုး",
+    "description": "ဖော်ပြချက်",
+    "updated_at": "နောက်ဆုံးပြင်ဆင်ချိန်",
+    "actions": "လုပ်ဆောင်ချက်များ"
+  },
+  "empty": {
+    "title": "Platform ဆက်တင် မရှိသေးပါ",
+    "description": "Platform ဆက်တင် key တစ်ခု ထည့်သွင်းပါ။"
+  },
+  "dialog": {
+    "edit_title": "Platform ဆက်တင် ပြင်ဆင်ရန်",
+    "add_title": "Platform ဆက်တင် ထည့်ရန်",
+    "description": "ပြင်ဆင်ချက်များကို ချက်ချင်းသိမ်းဆည်းပြီး audit log တွင် မှတ်တမ်းတင်ပါမည်။",
+    "key": "Key",
+    "key_placeholder": "default_session_ttl_hours",
+    "value": "တန်ဖိုး",
+    "value_placeholder": "24",
+    "desc_label": "ဖော်ပြချက်",
+    "desc_placeholder": "ဤဆက်တင်၏ လုပ်ဆောင်ချက်ကို ဖော်ပြပါ..."
+  },
+  "toast": {
+    "saved": "Platform ဆက်တင် သိမ်းဆည်းပြီးပါပြီ။"
+  }
+}

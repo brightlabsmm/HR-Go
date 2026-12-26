@@ -1,0 +1,117 @@
+{
+  "org": {
+    "title": "Organization Reports",
+    "description": "Generate, filter, and export Employee, Branch, Department, Attendance, Overtime, Leave, Shift, Holiday, Exit, and KPI reports",
+    "tabs": {
+      "core": "Core Reports",
+      "definitions": "Definitions & Custom Forms",
+      "runs": "Run History"
+    }
+  },
+  "platform": {
+    "title": "Platform Reports",
+    "description": "View tenant lifecycle and employee analytics, export reports, and manage custom report forms",
+    "tabs": {
+      "overview": "Organization Overview",
+      "employees": "Employees Directory",
+      "definitions": "Report Definitions & Forms",
+      "runs": "Run History"
+    },
+    "def_dialog_title": "Create Platform Report Definition",
+    "def_dialog_desc": "Create a custom platform-level report definition.",
+    "forms_dialog_title": "Platform Report Forms",
+    "source_organizations": "Organizations",
+    "source_employees": "Employees"
+  },
+  "sources": {
+    "employees": "Employees",
+    "branches": "Branches",
+    "departments": "Departments",
+    "attendance": "Attendance",
+    "overtime": "Overtime",
+    "leave": "Leave",
+    "shifts": "Shifts",
+    "holidays": "Holidays",
+    "exits": "Exits",
+    "kpis": "KPIs"
+  },
+  "actions": {
+    "export_csv": "Export CSV",
+    "export_excel": "Export Excel",
+    "new_definition": "New Report Definition",
+    "new_def_short": "New Definition",
+    "forms": "Forms",
+    "csv": "CSV",
+    "excel": "Excel",
+    "add_field": "Add Field",
+    "remove": "Remove",
+    "save_form": "Save Form Version",
+    "save_form_short": "Save Form",
+    "create_definition": "Create Definition",
+    "cancel": "Cancel",
+    "close": "Close"
+  },
+  "filters": {
+    "search_rows": "Search report rows...",
+    "search_defs": "Search report definitions...",
+    "search_org": "Search organization...",
+    "search_emp_org": "Search employee or org...",
+    "all_branches": "All branches",
+    "all_departments": "All departments",
+    "all_status": "All status",
+    "default_columns": "Default columns",
+    "status_active": "Active",
+    "status_pending": "Pending",
+    "status_suspended": "Suspended",
+    "status_inactive": "Inactive",
+    "status_resigned": "Resigned",
+    "status_terminated": "Terminated"
+  },
+  "columns": {
+    "code": "Code",
+    "report_name": "Report Name",
+    "data_source": "Data Source",
+    "source": "Source",
+    "status": "Status",
+    "actions": "Actions",
+    "report": "Report",
+    "rows": "Rows",
+    "generated_at": "Generated At",
+    "export": "Export",
+    "system_default": "System Default"
+  },
+  "footer": {
+    "records_showing": "Showing {{count}} record(s) · {{name}}",
+    "records_included": "{{count}} record(s) included",
+    "generated": "Generated {{date}}"
+  },
+  "empty": {
+    "defs_title": "No report definitions",
+    "defs_desc": "Create a custom report definition to configure tailored report forms.",
+    "runs_title": "No report runs yet",
+    "runs_desc": "Generated reports will be tracked here for auditing and re-export."
+  },
+  "dialog": {
+    "org_def_title": "Create Custom Report Definition",
+    "org_def_desc": "Define a custom organization report template linked to an HR data source.",
+    "report_code": "Report Code",
+    "report_name": "Report Name",
+    "source_type": "Source Type",
+    "forms_title": "Report Forms & Field Layouts",
+    "forms_desc": "Manage versioned form layouts for this report definition.",
+    "existing_forms": "Existing Forms",
+    "no_fields": "No custom fields",
+    "add_form_version": "Add New Form Version",
+    "form_name": "Form Name",
+    "fields": "Fields",
+    "field_key": "fieldKey",
+    "field_label": "Display Label"
+  },
+  "toast": {
+    "exported": "Report exported as {{format}}.",
+    "def_created": "Report definition created.",
+    "def_deleted": "Report definition deleted.",
+    "form_saved": "Report form saved.",
+    "form_deleted": "Form deleted."
+  }
+}

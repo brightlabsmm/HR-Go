@@ -1,5 +1,10 @@
 package request
 
+import (
+	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/sorting"
+)
+
 type CreatePlatformUserRequest struct {
 	FullName string   `json:"fullName" binding:"required"`
 	Email    string   `json:"email" binding:"required,email"`
@@ -18,6 +23,9 @@ type ReplaceRolesRequest struct {
 
 type ListUsersQuery struct {
 	Q        string `form:"q"`
+	Status   string `form:"status"`
 	Page     int    `form:"page,default=1"`
 	PageSize int    `form:"pageSize,default=20"`
+	sorting.Query
+	filtering.Params
 }

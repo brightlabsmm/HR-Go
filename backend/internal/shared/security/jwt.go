@@ -36,6 +36,7 @@ type Claims struct {
 	UserID         string      `json:"sub"`
 	AuthContext    AuthContext `json:"ctx"`
 	Email          string      `json:"email,omitempty"`
+	SessionID      string      `json:"sid,omitempty"`
 	OrganizationID string      `json:"org_id,omitempty"`
 	EmployeeID     string      `json:"emp_id,omitempty"`
 	EmployeeCode   string      `json:"emp_code,omitempty"`
@@ -43,6 +44,16 @@ type Claims struct {
 	DepartmentID   string      `json:"dept_id,omitempty"`
 	Permissions    []string    `json:"perms,omitempty"`
 	jwt.RegisteredClaims
+}
+
+// HasPermission reports whether the claims hold the permission or a wildcard.
+func (c *Claims) HasPermission(code string) bool {
+	for _, p := range c.Permissions {
+		if p == "platform.all" || p == "org.all" || p == code {
+			return true
+		}
+	}
+	return false
 }
 
 // TokenManager handles issuing and parsing tokens.
@@ -82,12 +93,27 @@ func (m *TokenManager) GeneratePlatformToken(userID, email string, perms []strin
 	return signed, int64(m.expiry.Seconds()), nil
 }
 
-// GenerateWorkspaceToken creates a JWT for an organization account.
+// GenerateWorkspaceToken creates a JWT for an organization account without an explicit session ID.
 func (m *TokenManager) GenerateWorkspaceToken(accountID, orgID, empID, empCode, branchID, deptID string, perms []string) (string, int64, error) {
-	exp := time.Now().Add(m.expiry)
+	return m.GenerateWorkspaceTokenWithSession("", accountID, orgID, empID, empCode, branchID, deptID, perms)
+}
+
+// GenerateWorkspaceTokenWithSession creates a JWT for an organization account with a session ID.
+func (m *TokenManager) GenerateWorkspaceTokenWithSession(sessionID, accountID, orgID, empID, empCode, branchID, deptID string, perms []string) (string, int64, error) {
+	return m.GenerateWorkspaceTokenWithExpiry(sessionID, accountID, orgID, empID, empCode, branchID, deptID, perms, m.expiry)
+}
+
+// GenerateWorkspaceTokenWithExpiry creates a JWT for an organization account with a custom expiry duration.
+func (m *TokenManager) GenerateWorkspaceTokenWithExpiry(sessionID, accountID, orgID, empID, empCode, branchID, deptID string, perms []string, expiry time.Duration) (string, int64, error) {
+	if expiry <= 0 {
+		expiry = m.expiry
+	}
+	now := time.Now()
+	exp := now.Add(expiry)
 	claims := Claims{
 		UserID:         accountID,
 		AuthContext:    ContextWorkspace,
+		SessionID:      sessionID,
 		OrganizationID: orgID,
 		EmployeeID:     empID,
 		EmployeeCode:   empCode,
@@ -95,9 +121,10 @@ func (m *TokenManager) GenerateWorkspaceToken(accountID, orgID, empID, empCode, 
 		DepartmentID:   deptID,
 		Permissions:    perms,
 		RegisteredClaims: jwt.RegisteredClaims{
+			ID:        sessionID,
 			Subject:   accountID,
 			ExpiresAt: jwt.NewNumericDate(exp),
-			IssuedAt:  jwt.NewNumericDate(time.Now()),
+			IssuedAt:  jwt.NewNumericDate(now),
 		},
 	}
 
@@ -106,7 +133,7 @@ func (m *TokenManager) GenerateWorkspaceToken(accountID, orgID, empID, empCode, 
 	if err != nil {
 		return "", 0, fmt.Errorf("sign workspace token: %w", err)
 	}
-	return signed, int64(m.expiry.Seconds()), nil
+	return signed, int64(expiry.Seconds()), nil
 }
 
 // ValidateToken parses and validates a JWT token.

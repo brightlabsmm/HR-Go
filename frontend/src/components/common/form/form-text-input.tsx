@@ -13,10 +13,11 @@ import { Input } from "@/components/ui/input"
 
 interface FormTextInputProps<TFieldValues extends FieldValues>
   extends FormFieldControlProps<TFieldValues> {
-  type?: "text" | "email" | "tel" | "url" | "search"
+  type?: "text" | "email" | "tel" | "url" | "search" | "date" | "time" | "datetime-local" | "number"
   placeholder?: string
   autoComplete?: string
   autoFocus?: boolean
+  maxLength?: number
 }
 
 export function FormTextInput<TFieldValues extends FieldValues>({
@@ -27,10 +28,12 @@ export function FormTextInput<TFieldValues extends FieldValues>({
   disabled = false,
   required = false,
   className,
+  reserveErrorSpace = false,
   type = "text",
   placeholder = label,
   autoComplete,
   autoFocus = false,
+  maxLength,
 }: FormTextInputProps<TFieldValues>) {
   const inputId = useId()
 
@@ -46,6 +49,7 @@ export function FormTextInput<TFieldValues extends FieldValues>({
           error={fieldState.error?.message}
           invalid={fieldState.invalid}
           required={required}
+          reserveErrorSpace={reserveErrorSpace}
           className={className}
         >
           <Input
@@ -54,6 +58,7 @@ export function FormTextInput<TFieldValues extends FieldValues>({
             placeholder={placeholder}
             autoComplete={autoComplete}
             autoFocus={autoFocus}
+            maxLength={maxLength}
             disabled={disabled}
             aria-invalid={fieldState.invalid}
             {...field}

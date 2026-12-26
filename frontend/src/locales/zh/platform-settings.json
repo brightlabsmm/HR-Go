@@ -1,0 +1,38 @@
+{
+  "title": "平台设置",
+  "description": "管理全局平台级配置项（所有更改均会记录审计日志）",
+  "actions": {
+    "add": "添加设置",
+    "edit": "编辑设置",
+    "save": "保存设置",
+    "cancel": "取消"
+  },
+  "filters": {
+    "search_placeholder": "搜索配置键或说明..."
+  },
+  "columns": {
+    "key": "配置键",
+    "value": "配置值",
+    "description": "说明",
+    "updated_at": "最后更新时间",
+    "actions": "操作"
+  },
+  "empty": {
+    "title": "暂无平台设置",
+    "description": "添加平台配置项以控制全局行为。"
+  },
+  "dialog": {
+    "edit_title": "编辑平台设置",
+    "add_title": "添加平台设置",
+    "description": "更改将立即生效并记录到平台审计日志中。",
+    "key": "配置键",
+    "key_placeholder": "default_session_ttl_hours",
+    "value": "配置值",
+    "value_placeholder": "24",
+    "desc_label": "说明",
+    "desc_placeholder": "描述此平台设置的作用..."
+  },
+  "toast": {
+    "saved": "平台设置已保存。"
+  }
+}

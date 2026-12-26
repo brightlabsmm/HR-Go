@@ -1,0 +1,53 @@
+{
+  "title": "审批流程",
+  "description": "配置请假、加班与考勤修正的多级审批链",
+  "actions": {
+    "new": "新建流程",
+    "edit": "编辑流程",
+    "delete": "删除流程",
+    "add_step": "添加步骤",
+    "save_changes": "保存更改",
+    "create": "创建流程",
+    "cancel": "取消"
+  },
+  "filters": {
+    "search_placeholder": "搜索流程名称...",
+    "all_modules": "所有模块"
+  },
+  "modules": {
+    "LEAVE": "请假管理",
+    "OVERTIME": "加班管理",
+    "ATTENDANCE_CORRECTION": "考勤修正"
+  },
+  "columns": {
+    "name": "流程名称",
+    "module": "模块",
+    "chain": "审批链",
+    "status": "状态",
+    "actions": "操作",
+    "no_steps": "暂无步骤",
+    "role_fallback": "角色"
+  },
+  "empty": {
+    "title": "尚未配置审批流程",
+    "description": "创建审批流程以设置请假和加班申请的多级角色审批。"
+  },
+  "dialog": {
+    "edit_title": "编辑审批流程",
+    "create_title": "创建审批流程",
+    "description": "为该模块定义按顺序排列的审批角色。",
+    "workflow_name": "流程名称",
+    "workflow_name_placeholder": "标准两级请假审批",
+    "module": "模块",
+    "workflow_active": "启用流程",
+    "approval_steps": "审批步骤",
+    "select_approver_role": "选择审批角色",
+    "approval_type_any": "任一",
+    "approval_type_all": "全部"
+  },
+  "toast": {
+    "created": "审批流程已创建。",
+    "updated": "审批流程已更新。",
+    "deleted": "审批流程已删除。"
+  }
+}

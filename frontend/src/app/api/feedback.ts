@@ -46,6 +46,10 @@ export function getApiErrorMessage(
     return networkErrorMessage()
   }
 
+  if (error.code === API_ERROR_CODES.FORBIDDEN || error.status === 403) {
+    return i18n.t("errors.forbidden", { ns: "common" })
+  }
+
   if (
     (error.code === API_ERROR_CODES.VALIDATION_ERROR || error.status === 422) &&
     error.details.length > 0
@@ -109,7 +113,15 @@ export function applyApiFieldErrors<TFieldValues extends FieldValues>(
       continue
     }
 
-    setError(issue.field as FieldPath<TFieldValues>, { message: issue.message })
+    const field =
+      issue.field === "general" ||
+      issue.field === "root" ||
+      issue.field === "organization" ||
+      issue.field === "adminAccount"
+        ? "root"
+        : issue.field
+
+    setError(field as FieldPath<TFieldValues>, { message: issue.message })
     applied = true
   }
 

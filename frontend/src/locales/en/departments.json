@@ -1,7 +1,9 @@
 {
   "title": "Departments",
+  "not_found": "Department not found.",
   "subtitle": "Organize departments, optionally by branch.",
   "add": "Add department",
+  "search_placeholder": "Search by code or department name",
   "all_status": "All status",
   "all_branches": "All branches",
   "columns": {
@@ -14,6 +16,12 @@
     "title": "Deactivate department?",
     "description": "This will deactivate {{name}}.",
     "confirm": "Deactivate"
+  },
+  "delete": {
+    "title": "Deactivate {{name}}?",
+    "description": "This will deactivate {{name}}.",
+    "confirm": "Deactivate",
+    "success": "Department deactivated successfully."
   },
   "form": {
     "create_title": "Add department",
@@ -28,7 +36,8 @@
     "cancel": "Cancel",
     "errors": {
       "code": "Department code is required.",
-      "name": "Department name is required."
+      "name": "Department name is required.",
+      "name_max": "Department name cannot exceed 150 characters."
     }
   },
   "empty": {
@@ -36,6 +45,12 @@
     "description": "Add departments to organize people by team."
   },
   "sections": {
-    "details": "Department details"
+    "details": "Department details",
+    "positions": "Positions",
+    "empty_positions": "No positions defined in this department.",
+    "employees": "Employees",
+    "empty_employees": "No employees assigned to this department.",
+    "position": "Position",
+    "view_all": "View all"
   }
 }

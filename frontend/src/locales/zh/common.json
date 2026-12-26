@@ -2,13 +2,29 @@
   "app_name": "HR Go",
   "nav": {
     "home": "首页",
+    "dashboard": "概览看板",
     "login": "登录",
     "branches": "分支机构",
     "organizations": "组织",
     "departments": "部门",
     "users": "用户",
     "roles": "角色",
+    "permissions": "权限",
     "positions": "职位",
+    "employees": "员工",
+    "shifts": "班次",
+    "holidays": "节假日",
+    "attendance": "考勤",
+    "attendance_imports": "考勤导入与导出",
+    "leave": "请假管理",
+    "leave_types": "请假类型",
+    "overtime": "加班管理",
+    "workflows": "审批流程",
+    "kpis": "KPI 考核",
+    "reports": "报表中心",
+    "audit_logs": "审计日志",
+    "organization_settings": "组织设置",
+    "platform_settings": "平台设置",
     "account": "我的账户"
   },
   "header": {
@@ -20,7 +36,8 @@
     "back": "返回"
   },
   "footer": {
-    "copyright": "© {{year}} HR Go"
+    "copyright": "© {{year}} HR Go",
+    "patch_version": "补丁版本 {{version}}"
   },
   "actions": {
     "submit": "提交",
@@ -28,8 +45,10 @@
     "close": "关闭",
     "edit": "编辑",
     "delete": "删除",
+    "deactivate": "停用",
     "view": "查看详情",
     "back": "返回",
+    "apply": "应用",
     "reset_filters": "重置筛选",
     "back_home": "返回首页"
   },
@@ -42,17 +61,55 @@
     "clear_search": "清除搜索",
     "no_results": "未找到结果",
     "phone_code": "国家区号",
-    "phone_placeholder": "912345678"
+    "phone_placeholder": "912345678",
+    "phone_hint": "请输入不含国家区号的号码，例如 912345678。",
+    "stay_after_create": "保存后留在此页以继续新增"
   },
   "status": {
     "active": "启用",
     "inactive": "停用",
     "suspended": "已暂停",
-    "pending": "待处理",
-    "archived": "已归档"
+    "pending": "待处理"
+  },
+  "suspension_warning": {
+    "title": "重要通知：已安排暂停该组织",
+    "message": "定于 {{date}} 暂停使用。",
+    "reason_prefix": "原因："
   },
   "table": {
-    "empty": "暂无数据"
+    "empty": "暂无数据",
+    "columns": "列",
+    "toggle_columns": "显示或隐藏列",
+    "sort": "排序",
+    "sort_asc": "升序排列",
+    "sort_desc": "降序排列",
+    "sort_none": "不排序",
+    "clear_sort": "清除排序",
+    "clear_filter": "清除 {{column}} 筛选",
+    "clear_column": "清除此列",
+    "column_menu": "筛选并排序 {{column}}",
+    "column_dialog_title": "{{column}}",
+    "column_dialog_description": "为此列设置排序和筛选。可同时对多列排序和筛选。",
+    "filter_hint": "点击列名以筛选或排序",
+    "filter_operator": "运算符",
+    "filter_value": "值",
+    "filter_value_placeholder": "选择值",
+    "filter_search_placeholder": "在此列中搜索",
+    "filter_value_required": "请输入或选择值以应用此筛选",
+    "filter_ops": {
+      "eq": "等于",
+      "ne": "不等于",
+      "gt": "大于",
+      "gte": "大于或等于",
+      "lt": "小于",
+      "lte": "小于或等于",
+      "like": "包含（区分大小写）",
+      "ilike": "包含",
+      "in": "在列表中",
+      "isnull": "为空",
+      "notnull": "不为空"
+    },
+    "row_actions": "行操作"
   },
   "language": "语言",
   "locale": {
@@ -77,13 +134,17 @@
   },
   "errors": {
     "generic": "出错了。",
+    "forbidden": "你没有执行此操作的权限。",
     "network": "无法连接服务器。",
     "page_title": "出错了",
     "page_description": "无法加载此页面。请刷新重试，或返回首页。",
     "reload": "刷新页面"
   },
   "nav_groups": {
+    "overview": "总览",
     "structure": "组织架构",
+    "workforce": "员工管理",
+    "attendance": "时间与考勤",
     "people": "人员与权限",
     "organization": "组织",
     "compliance": "合规",
@@ -113,15 +174,23 @@
   "states": {
     "not_found_title": "未找到相关内容",
     "not_found_description": "内容可能已被删除，或链接不正确。",
+    "page_not_found_code": "404",
+    "page_not_found_title": "找不到页面",
+    "page_not_found_description": "该页面不存在。请检查链接，或返回首页。",
     "no_results_title": "没有匹配的结果",
     "no_results_description": "请尝试调整或清除筛选条件。",
-    "loading": "加载中…"
+    "loading": "加载中…",
+    "forbidden_title": "没有访问权限",
+    "forbidden_description": "你的角色不允许执行此操作。",
+    "forbidden_action": "前往{{page}}"
   },
   "brand": {
     "headline_organization": "在一个地方管理所有人事工作",
     "headline_platform": "在一个控制台中管理所有 HR Go 租户",
     "feature_structure": "分支、部门与汇报关系",
     "feature_access": "为每位成员提供基于角色的权限",
-    "feature_audit": "完整记录每一次变更"
+    "feature_audit": "完整记录每一次变更",
+    "banner_login": "HR Go 登录横幅",
+    "banner_change_password": "HR Go 修改密码横幅"
   }
 }

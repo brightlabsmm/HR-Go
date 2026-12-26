@@ -3,12 +3,12 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
 const toneBadgeVariants = cva(
-  "inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-small-2 font-medium whitespace-nowrap",
+  "inline-flex w-fit shrink-0 items-center justify-center gap-1.5 rounded-md px-3 py-1 text-small-2 font-medium whitespace-nowrap",
   {
     variants: {
       tone: {
         success: "bg-success-muted text-success",
-        warning: "bg-warning-muted text-foreground",
+        warning: "bg-warning-muted text-amber-500 dark:text-warning",
         destructive: "bg-destructive-muted text-destructive",
         info: "bg-info-muted text-info",
         neutral: "bg-muted text-muted-foreground",

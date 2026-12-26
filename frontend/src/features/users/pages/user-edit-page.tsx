@@ -1,12 +1,15 @@
 import { useMemo, useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { ShieldCheckIcon, UserIcon } from "lucide-react"
 import { useForm, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { useNavigate, useParams } from "react-router"
 import { z } from "zod"
 
+import { isPlatformPortal } from "@/app/portal"
 import { applyApiFieldErrors } from "@/app/api/feedback"
 import { ConfirmDialog } from "@/components/common/confirm-dialog"
+import { ForbiddenState } from "@/components/common/forbidden-state"
 import { FormActions } from "@/components/common/form-actions"
 import { FormFieldGrid } from "@/components/common/form-field-grid"
 import { FormSection, formStackClassName } from "@/components/common/form-section"
@@ -17,6 +20,7 @@ import { Button } from "@/components/ui/button"
 import { RolePermissionReview } from "@/features/users/components/role-permission-review"
 import { RolePicker } from "@/features/users/components/role-picker"
 import { UserDetailHeader } from "@/features/users/components/user-detail-header"
+import { usePermissions } from "@/shared/hooks/use-permissions"
 import { useCurrentUserQuery } from "@/shared/queries/auth.query"
 import { useRolesQuery } from "@/shared/queries/role.query"
 import {
@@ -33,6 +37,7 @@ export function UserEditPage() {
   const { id = "" } = useParams()
   const userQuery = useUserQuery(id)
   const meQuery = useCurrentUserQuery()
+  const { can, isPending: isPermissionsPending } = usePermissions()
   const rolesQuery = useRolesQuery()
   const updateMutation = useUpdateUserMutation()
   const rolesMutation = useReplaceUserRolesMutation()
@@ -82,8 +87,17 @@ export function UserEditPage() {
     )
   }
 
+  const isPlatform = isPlatformPortal()
+  const canUpdateUser = isPlatform
+    ? can("platform.user.update")
+    : can("org.user.update") || can("org.role.assign")
+
+  if (!isPermissionsPending && !canUpdateUser) {
+    return <ForbiddenState backTo="/users" backLabel={t("title")} />
+  }
+
   return (
-    <section className="flex flex-col pb-6">
+    <section className="flex min-h-full flex-1 flex-col gap-6">
       <form
         className={formStackClassName}
         onSubmit={handleSubmit(async (values) => {
@@ -113,6 +127,7 @@ export function UserEditPage() {
         <FormSection
           legend={t("sections.profile")}
           description={t("sections.profile_description")}
+          icon={<UserIcon />}
         >
           {isLoading ? (
             <FormSkeleton fields={2} columns={2} />
@@ -137,8 +152,9 @@ export function UserEditPage() {
         <FormSection
           legend={t("sections.access")}
           description={t("sections.access_description")}
+          icon={<ShieldCheckIcon />}
         >
-          {isLoading || rolesQuery.isPending ? (
+          {isLoading || rolesQuery.isLoading ? (
             <FormSkeleton fields={1} />
           ) : (
             <div className="flex flex-col gap-6">

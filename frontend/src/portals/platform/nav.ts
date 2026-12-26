@@ -1,4 +1,13 @@
-import { Building2Icon, ShieldIcon, UserRoundIcon, UsersIcon } from "lucide-react"
+import {
+  BarChart3Icon,
+  Building2Icon,
+  HistoryIcon,
+  KeyRoundIcon,
+  SettingsIcon,
+  ShieldIcon,
+  UserRoundIcon,
+  UsersIcon,
+} from "lucide-react"
 
 import type { PortalNavItem } from "@/portals/types"
 
@@ -10,7 +19,12 @@ export const PLATFORM_NAV: PortalNavItem[] = [
     groupKey: "nav_groups.tenants",
     icon: Building2Icon,
     matchPrefix: "/organizations",
-    permission: "platform.organization.read",
+    permissions: ["platform.organization.read"],
+    actionPermissions: {
+      new: "platform.organization.create",
+      edit: "platform.organization.update",
+      "create-admin": "platform.organization.update",
+    },
   },
   {
     to: "/users",
@@ -18,7 +32,11 @@ export const PLATFORM_NAV: PortalNavItem[] = [
     groupKey: "nav_groups.access",
     icon: UsersIcon,
     matchPrefix: "/users",
-    permission: "platform.user.read",
+    permissions: ["platform.user.read"],
+    actionPermissions: {
+      new: "platform.user.create",
+      edit: "platform.user.update",
+    },
   },
   {
     to: "/roles",
@@ -26,7 +44,39 @@ export const PLATFORM_NAV: PortalNavItem[] = [
     groupKey: "nav_groups.access",
     icon: ShieldIcon,
     matchPrefix: "/roles",
-    permission: "platform.role.read",
+    permissions: ["platform.role.read"],
+  },
+  {
+    to: "/permissions",
+    labelKey: "nav.permissions",
+    groupKey: "nav_groups.access",
+    icon: KeyRoundIcon,
+    matchPrefix: "/permissions",
+    permissions: ["platform.permission.read"],
+  },
+  {
+    to: "/reports",
+    labelKey: "nav.reports",
+    groupKey: "nav_groups.compliance",
+    icon: BarChart3Icon,
+    matchPrefix: "/reports",
+    permissions: ["platform.report.read"],
+  },
+  {
+    to: "/audit-logs",
+    labelKey: "nav.audit_logs",
+    groupKey: "nav_groups.compliance",
+    icon: HistoryIcon,
+    matchPrefix: "/audit-logs",
+    permissions: ["platform.audit.read"],
+  },
+  {
+    to: "/settings",
+    labelKey: "nav.platform_settings",
+    groupKey: "nav_groups.compliance",
+    icon: SettingsIcon,
+    matchPrefix: "/settings",
+    permissions: ["platform.setting.read"],
   },
   {
     to: "/account",

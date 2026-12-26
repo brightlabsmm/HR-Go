@@ -16,7 +16,7 @@ export function RouteErrorBoundary() {
       <span className="flex size-16 items-center justify-center rounded-full bg-destructive-muted text-destructive">
         <TriangleAlertIcon className="size-7" aria-hidden />
       </span>
-      <h1 className="text-title-2 font-semibold text-secondary">{title}</h1>
+      <h1 className="text-title-2 font-semibold text-foreground">{title}</h1>
       <p className="max-w-md text-small-1 text-muted-foreground">
         {t("errors.page_description")}
       </p>

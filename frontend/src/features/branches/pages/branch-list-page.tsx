@@ -5,7 +5,6 @@ import { useNavigate } from "react-router"
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog"
 import { FilterBar } from "@/components/common/filter-bar"
-import { FilterSelect } from "@/components/common/filter-select"
 import { ListCard } from "@/components/common/list-card"
 import { MotionStack } from "@/components/common/motion-stack"
 import { PageEmptyState } from "@/components/common/page-empty-state"
@@ -16,10 +15,12 @@ import { TableSkeleton } from "@/components/common/table-skeleton"
 import { Button } from "@/components/ui/button"
 import { BranchTable } from "@/features/branches/components/branch-table"
 import { useBranchListParams } from "@/features/branches/hooks/use-branch-list-params"
+import { usePermissions } from "@/shared/hooks/use-permissions"
 import {
   useBranchesQuery,
   useDeactivateBranchMutation,
 } from "@/shared/queries/branch.query"
+import { toast } from "@/shared/stores/toast.store"
 
 import type { Branch } from "@/shared/services/branch.service"
 
@@ -27,31 +28,34 @@ export function BranchListPage() {
   const { t } = useTranslation("branches")
   const { t: tCommon } = useTranslation("common")
   const navigate = useNavigate()
+  const { can } = usePermissions()
+  const canUpdate = can("org.branch.update")
+  const canDeactivate = can("org.branch.deactivate")
   const params = useBranchListParams()
   const branchesQuery = useBranchesQuery(params.listParams)
   const deactivateMutation = useDeactivateBranchMutation()
-  const [branchToDeactivate, setBranchToDeactivate] = useState<Branch | null>(
-    null
-  )
+  const [deleteTarget, setDeleteTarget] = useState<Branch | null>(null)
+  const allBranchesQuery = useBranchesQuery({ limit: 100 })
   const items = branchesQuery.data?.items ?? []
-  const parentNames = new Map(items.map((branch) => [branch.id, branch.branchName]))
+  const optionItems = allBranchesQuery.data?.items ?? items
+  const parentNames = new Map(
+    optionItems.map((branch) => [branch.id, branch.branchName])
+  )
+  const parentOptions = optionItems.map((branch) => ({
+    value: branch.id,
+    label: branch.branchName,
+  }))
   const isUnfilteredEmpty =
     branchesQuery.isSuccess &&
     !params.hasFilters &&
     (branchesQuery.data?.meta.totalItems ?? 0) === 0
 
-  const addButton = (
+  const addButton = can("org.branch.create") ? (
     <Button type="button" onClick={() => void navigate("/branches/new")}>
       <PlusIcon className="size-4" />
       {t("add")}
     </Button>
-  )
-
-  const statusItems = [
-    { value: "all", label: t("all_status") },
-    { value: "active", label: tCommon("status.active") },
-    { value: "inactive", label: tCommon("status.inactive") },
-  ]
+  ) : null
 
   function renderBody() {
     if (branchesQuery.isPending) {
@@ -87,10 +91,24 @@ export function BranchListPage() {
       <BranchTable
         data={items}
         parentNames={parentNames}
-        onEdit={(branch) => {
-          void navigate(`/branches/${branch.id}/edit`)
+        parentOptions={parentOptions}
+        sorting={params.sorting}
+        onSortingChange={params.setSorting}
+        columnFilters={params.filters}
+        onColumnDialogApply={params.applyColumnDialog}
+        onRowClick={(branch) => {
+          void navigate(`/branches/${branch.id}`)
         }}
-        onDelete={setBranchToDeactivate}
+        onEdit={
+          canUpdate
+            ? (branch) => void navigate(`/branches/${branch.id}/edit`)
+            : undefined
+        }
+        onDelete={
+          canDeactivate
+            ? (branch) => window.setTimeout(() => setDeleteTarget(branch), 0)
+            : undefined
+        }
       />
     )
   }
@@ -107,12 +125,6 @@ export function BranchListPage() {
               placeholder={t("search_placeholder")}
               className="w-[22rem] max-w-full shrink-0"
             />
-            <FilterSelect
-              items={statusItems}
-              value={params.status ?? "all"}
-              label={t("all_status")}
-              onValueChange={params.setStatus}
-            />
           </FilterBar>
         }
         footer={
@@ -127,26 +139,31 @@ export function BranchListPage() {
         {renderBody()}
       </ListCard>
       <ConfirmDialog
-        open={branchToDeactivate !== null}
-        title={t("deactivate.title")}
-        description={t("deactivate.description", {
-          name: branchToDeactivate?.branchName ?? "",
+        open={deleteTarget !== null}
+        title={t("delete.title", { name: deleteTarget?.branchName ?? "" })}
+        description={t("delete.description", {
+          name: deleteTarget?.branchName ?? "",
         })}
-        confirmLabel={t("deactivate.confirm")}
+        confirmLabel={t("delete.confirm")}
+        confirmVariant="destructive"
         isPending={deactivateMutation.isPending}
         onOpenChange={(open) => {
           if (!open) {
-            setBranchToDeactivate(null)
+            setDeleteTarget(null)
           }
         }}
         onConfirm={() => {
-          if (!branchToDeactivate) {
+          if (!deleteTarget) {
             return
           }
 
-          deactivateMutation.mutate(branchToDeactivate.id, {
+          deactivateMutation.mutate(deleteTarget.id, {
             onSuccess: () => {
-              setBranchToDeactivate(null)
+              setDeleteTarget(null)
+              toast.success(t("delete.success"))
+            },
+            onError: () => {
+              setDeleteTarget(null)
             },
           })
         }}

@@ -7,5 +7,7 @@ export interface PortalNavItem {
   groupKey: string
   icon: LucideIcon
   matchPrefix?: string
-  permission?: string
+  permissions?: string[]
+  /** Extra permission per page, keyed by the last path segment (`new`, `edit`). */
+  actionPermissions?: Record<string, string>
 }

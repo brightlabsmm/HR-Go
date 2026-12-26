@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
-  title: HRGo API — Phase 0 & Phase 1
-  version: 1.2.0
+  title: HRGo API — Phase 0, Phase 1 & Phase 2
+  version: 2.0.0
   description: |
-    Complete OpenAPI 3.0 specification for **HRGo Phase 0 & Phase 1** (Platform Administration & Organization Workspace Foundation).
+    Complete OpenAPI 3.0 specification for **HRGo Phase 0, Phase 1 & Phase 2** (Platform Administration, Organization Workspace Foundation, Workforce & Employee Lifecycle, Shift/Holiday/Attendance, CSV Import/Export, Leave & Overtime, Audit Logs, and Mobile Self-Service).
 
     ### Quick Start / Testing Credentials (Dev DB)
     1. **Platform Admin (`/api/v1/control/...`)**:
@@ -39,6 +39,12 @@ tags:
     description: Platform user administration and role assignment
   - name: Control - Organizations
     description: Customer organization CRUD and lifecycle status transitions
+  - name: Control - Platform Settings
+    description: Global platform configuration key-value settings (`/api/v1/control/settings`)
+  - name: Control - Audit Logs
+    description: Platform-level audit history (`/api/v1/control/audit-logs`)
+  - name: Control - Platform Reports
+    description: Platform report definitions, forms, runs, and organization overview analytics (`/api/v1/control/reports`)
   - name: Workspace - Auth
     description: Organization / employee workspace authentication (`/api/v1/workspace/auth`)
   - name: Workspace - Branches
@@ -49,6 +55,34 @@ tags:
     description: Organization-scoped position management
   - name: Workspace - Roles
     description: Organization role catalogue and account role assignment
+  - name: Workspace - Branch Operating Hours
+    description: Weekly branch opening and closing hours configuration
+  - name: Workspace - Employees
+    description: Workforce directory, personal profiles, and position history
+  - name: Workspace - Employee Lifecycle
+    description: Employment contracts, documents, service years, exit records, and history snapshots
+  - name: Workspace - Shifts
+    description: Shift schedules and employee shift assignments
+  - name: Workspace - Holidays
+    description: Public and company holidays and calendar endpoints
+  - name: Workspace - Attendance
+    description: Daily check-in/out, manual attendance logs, summaries, and correction approvals
+  - name: Workspace - Attendance Import & Export
+    description: CSV and Excel (.xlsx) bulk attendance import batches and exports
+  - name: Workspace - Leave Management
+    description: Leave types, rules, balances, adjustments, requests, and approvals
+  - name: Workspace - Overtime Management
+    description: Overtime categories, rules, requests, approvals, and generated entries
+  - name: Workspace - Audit Logs
+    description: Organization-scoped audit trail events
+  - name: Workspace - Approval Workflows
+    description: Multi-step role-based approval chains for leave, overtime, and attendance corrections
+  - name: Workspace - KPIs
+    description: Employee performance KPI evaluation records
+  - name: Workspace - Reports
+    description: Organization report definitions, custom forms, core analytics, and CSV/Excel exports
+  - name: Workspace - Mobile Self-Service
+    description: Employee mobile app authentication, punches, offline sync, calendar, leave, overtime, dashboard, exits, and summary reports
 
 components:
   securitySchemes:
@@ -93,17 +127,71 @@ components:
       in: query
       required: false
       schema:
-        type: string
-      description: Field to sort by
+        type: array
+        items:
+          type: string
+      style: form
+      explode: true
+      description: |
+        One or more fields to sort by (multi-column). Repeat the parameter
+        (`sortBy=status&sortBy=code`) or pass a comma-separated list
+        (`sortBy=status,code`). Unknown fields are ignored. When empty, the
+        endpoint default sort applies. A single value remains valid for
+        callers that previously sent one field.
+    SortOrderParam:
+      name: sortOrder
+      in: query
+      required: false
+      schema:
+        type: array
+        items:
+          type: string
+          enum: [asc, desc]
+      style: form
+      explode: true
+      description: |
+        Sort direction per `sortBy` entry (`asc` or `desc`), index-aligned.
+        Repeat the parameter or pass a comma-separated list. If a single value
+        is provided, it applies to every `sortBy` column. When omitted, the
+        endpoint default direction is used. Legacy alias `sortDirection` is
+        still accepted with the same array/single semantics.
     SortDirectionParam:
       name: sortDirection
       in: query
       required: false
+      deprecated: true
       schema:
-        type: string
-        enum: [asc, desc]
-        default: desc
-      description: Sort direction (`asc` or `desc`)
+        type: array
+        items:
+          type: string
+          enum: [asc, desc]
+      style: form
+      explode: true
+      description: |
+        Deprecated alias for `sortOrder`. Prefer `sortOrder`. Still accepted
+        for backward compatibility when `sortOrder` is not provided.
+    FilterParam:
+      name: filter
+      in: query
+      required: false
+      schema:
+        type: array
+        items:
+          type: string
+          example: status:eq:ACTIVE
+      style: form
+      explode: true
+      description: |
+        One or more column filters, AND-combined. Repeat the parameter
+        (`filter=status:eq:ACTIVE&filter=code:like:ACME`).
+
+        Each entry uses `field:op:value`. Value may contain `:` and `,`.
+        Supported ops: `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `like`, `ilike`,
+        `in` (comma-separated values), `isnull`, `notnull` (value optional).
+        `like` / `ilike` wrap the value with `%…%`. Unknown fields and ops are
+        ignored. Allowed fields are endpoint-specific (same listable columns
+        as that endpoint's whitelist). Dedicated legacy params such as
+        `status` / `q` remain and combine with `filter` via AND.
 
   schemas:
     ErrorDetail:
@@ -138,6 +226,25 @@ components:
             traceId:
               type: string
               example: 550e8400-e29b-41d4-a716-446655440000
+
+    PatchVersion:
+      type: object
+      required: [patchVersion, patchDateTime, current]
+      properties:
+        patchVersion:
+          type: string
+          description: Application patch version, exactly two digits per segment.
+          pattern: "^[0-9]{2}\\.[0-9]{2}\\.[0-9]{2}$"
+          example: "01.00.01"
+        patchDateTime:
+          type: string
+          format: date-time
+          description: When this patch version became current. Seeded value is 2026-11-19 15:14 Asia/Bangkok.
+          example: "2026-11-19T15:14:00+07:00"
+        current:
+          type: boolean
+          description: True for the single current row.
+          example: true
 
     PlatformRoleSummary:
       type: object
@@ -183,6 +290,9 @@ components:
           type: string
           enum: [PLATFORM, ORG]
           example: PLATFORM
+        grouping:
+          type: string
+          example: branch
         permissionCode:
           type: string
           example: platform.organization.read
@@ -322,8 +432,25 @@ components:
           example: Yangon, Myanmar
         status:
           type: string
-          enum: [PENDING, ACTIVE, SUSPENDED, ARCHIVED]
+          enum: [PENDING, ACTIVE, SUSPENDED]
           example: ACTIVE
+        suspendNotifyFrom:
+          type: string
+          format: date-time
+        suspendNotifyTo:
+          type: string
+          format: date-time
+        scheduledSuspendAt:
+          type: string
+          format: date-time
+        suspendReason:
+          type: string
+        suspendedAt:
+          type: string
+          format: date-time
+        sessionsRevokedAt:
+          type: string
+          format: date-time
         createdAt:
           type: string
           format: date-time
@@ -333,7 +460,7 @@ components:
 
     CreateOrganizationRequest:
       type: object
-      required: [organizationCode, legalName, displayName]
+      required: [organizationCode, legalName, displayName, contactEmail, contactPhone, country, address]
       properties:
         organizationCode:
           type: string
@@ -361,6 +488,9 @@ components:
     UpdateOrganizationRequest:
       type: object
       properties:
+        organizationCode:
+          type: string
+          example: ORG-002
         legalName:
           type: string
           example: Golden Myanmar Enterprise Co., Ltd.
@@ -387,7 +517,7 @@ components:
       properties:
         status:
           type: string
-          enum: [PENDING, ACTIVE, SUSPENDED, ARCHIVED]
+          enum: [PENDING, ACTIVE, SUSPENDED]
           example: ACTIVE
         reason:
           type: string
@@ -395,6 +525,87 @@ components:
         confirmation:
           type: boolean
           example: true
+        immediate:
+          type: boolean
+          example: true
+        notifyFrom:
+          type: string
+          format: date-time
+        notifyTo:
+          type: string
+          format: date-time
+        suspendAt:
+          type: string
+          format: date-time
+
+    CreateAdminAccountRequest:
+      type: object
+      required: [firstName, lastName, employeeCode, password]
+      properties:
+        firstName:
+          type: string
+          example: John
+        lastName:
+          type: string
+          example: Doe
+        email:
+          type: string
+          format: email
+          example: admin@acme.com
+        employeeCode:
+          type: string
+          description: Single field used for both employee record and login ID
+          example: EMP-001
+        password:
+          type: string
+          example: Password@123
+
+    AdminAccountResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 7a6b5c4d-3e2f-1a0b-9c8d-7e6f5a4b3c2d
+        organizationId:
+          type: string
+          example: 9c1b2a3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d
+        employeeId:
+          type: string
+          example: 6f5e4d3c-2b1a-0f9e-8d7c-6b5a4f3e2d1c
+        identifier:
+          type: string
+          example: EMP-001
+        employeeCode:
+          type: string
+          example: EMP-001
+        firstName:
+          type: string
+          example: John
+        lastName:
+          type: string
+          example: Doe
+        fullName:
+          type: string
+          example: John Doe
+        email:
+          type: string
+          example: admin@acme.com
+        roleCode:
+          type: string
+          example: ORG_ADMIN
+        roleName:
+          type: string
+          example: Org Admin
+        status:
+          type: string
+          example: ACTIVE
+        lastLoginAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
 
     WorkspaceRoleAssignment:
       type: object
@@ -420,9 +631,9 @@ components:
         organizationId:
           type: string
           example: 9c1b2a3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d
-        organizationCode:
+        organizationName:
           type: string
-          example: ORG-001
+          example: Acme Corporation
         accountId:
           type: string
           example: 7a6b5c4d-3e2f-1a0b-9c8d-7e6f5a4b3c2d
@@ -439,6 +650,9 @@ components:
           type: string
           enum: [ACTIVE, INACTIVE]
           example: ACTIVE
+        mustChangePassword:
+          type: boolean
+          example: false
         roles:
           type: array
           items:
@@ -452,6 +666,14 @@ components:
             - org.branch.create
             - org.department.read
             - org.position.read
+        suspensionNotice:
+          type: object
+          properties:
+            scheduledSuspendAt:
+              type: string
+              format: date-time
+            reason:
+              type: string
 
     WorkspaceLoginRequest:
       type: object
@@ -464,6 +686,21 @@ components:
         password:
           type: string
           example: Password@123
+
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword, confirmPassword]
+      properties:
+        currentPassword:
+          type: string
+          example: Password@123
+        newPassword:
+          type: string
+          minLength: 8
+          example: NewSecret@123
+        confirmPassword:
+          type: string
+          example: NewSecret@123
 
     WorkspaceLoginResponse:
       type: object
@@ -519,6 +756,7 @@ components:
       properties:
         branchName:
           type: string
+          maxLength: 150
           example: Mandalay Branch
         parentId:
           type: string
@@ -533,6 +771,7 @@ components:
       properties:
         branchName:
           type: string
+          maxLength: 150
           example: Mandalay Regional Office
         parentId:
           type: string
@@ -631,9 +870,11 @@ components:
       properties:
         positionCode:
           type: string
+          maxLength: 50
           example: SWE-SR
         positionName:
           type: string
+          maxLength: 150
           example: Senior Software Engineer
         departmentId:
           type: string
@@ -645,6 +886,7 @@ components:
       properties:
         positionName:
           type: string
+          maxLength: 150
           example: Lead Software Engineer
         departmentId:
           type: string
@@ -777,6 +1019,24 @@ paths:
         "503":
           description: Database or dependency unavailable
 
+  /api/v1/patch-version:
+    get:
+      tags: [Operational]
+      summary: Current application patch version
+      description: |
+        Public. No authentication. Returns the single current row from `application_patch_versions`.
+        Both the platform console and the organization portal show `patchVersion` on the login screen.
+      security: []
+      responses:
+        "200":
+          description: Current patch version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PatchVersion"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   # ===========================================================================
   # CONTROL API — PLATFORM ADMINISTRATION
   # ===========================================================================
@@ -845,6 +1105,11 @@ paths:
       description: List platform roles and their permission summaries. Requires `platform.role.read`.
       security:
         - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/FilterParam"
+        - $ref: "#/components/parameters/SortByParam"
+        - $ref: "#/components/parameters/SortOrderParam"
+        - $ref: "#/components/parameters/SortDirectionParam"
       responses:
         "200":
           description: List of platform roles
@@ -879,6 +1144,10 @@ paths:
           description: Filter by permission scope (`PLATFORM` or `ORG`)
         - $ref: "#/components/parameters/PageParam"
         - $ref: "#/components/parameters/PageSizeParam"
+        - $ref: "#/components/parameters/FilterParam"
+        - $ref: "#/components/parameters/SortByParam"
+        - $ref: "#/components/parameters/SortOrderParam"
+        - $ref: "#/components/parameters/SortDirectionParam"
       responses:
         "200":
           description: Paginated list of permissions
@@ -925,7 +1194,9 @@ paths:
             enum: [ACTIVE, INACTIVE]
         - $ref: "#/components/parameters/PageParam"
         - $ref: "#/components/parameters/PageSizeParam"
+        - $ref: "#/components/parameters/FilterParam"
         - $ref: "#/components/parameters/SortByParam"
+        - $ref: "#/components/parameters/SortOrderParam"
         - $ref: "#/components/parameters/SortDirectionParam"
       responses:
         "200":
@@ -1178,7 +1449,7 @@ paths:
           required: false
           schema:
             type: string
-            enum: [PENDING, ACTIVE, SUSPENDED, ARCHIVED]
+            enum: [PENDING, ACTIVE, SUSPENDED]
         - name: createdFrom
           in: query
           required: false
@@ -1193,7 +1464,9 @@ paths:
             format: date
         - $ref: "#/components/parameters/PageParam"
         - $ref: "#/components/parameters/PageSizeParam"
+        - $ref: "#/components/parameters/FilterParam"
         - $ref: "#/components/parameters/SortByParam"
+        - $ref: "#/components/parameters/SortOrderParam"
         - $ref: "#/components/parameters/SortDirectionParam"
       responses:
         "200":
@@ -1279,11 +1552,27 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+    delete:
+      tags: [Control - Organizations]
+      summary: Soft delete organization
+      description: Soft delete a customer organization by setting deleted_at. Requires `platform.organization.delete`.
+      security:
+        - BearerAuth: []
+      responses:
+        "204":
+          description: Organization soft deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/v1/control/organizations/{organizationId}/status:
     post:
       tags: [Control - Organizations]
       summary: Transition organization lifecycle status
-      description: Execute an approved organization lifecycle status transition (`PENDING`, `ACTIVE`, `SUSPENDED`, `ARCHIVED`). Requires `platform.organization.status.update`.
+      description: Execute an approved organization lifecycle status transition (`PENDING` -> `ACTIVE`; `ACTIVE` -> `SUSPENDED`; `SUSPENDED` -> `ACTIVE`). Requires `platform.organization.status.update`.
       security:
         - BearerAuth: []
       parameters:
@@ -1315,6 +1604,103 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+
+  /api/v1/control/organizations/{organizationId}/suspend-schedule:
+    delete:
+      tags: [Control - Organizations]
+      summary: Cancel scheduled organization suspension
+      description: Cancels an upcoming scheduled suspension for an organization, clearing notification and suspension dates. Requires `platform.organization.status.update`.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: organizationId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Scheduled suspension cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Organization"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/control/organizations/{organizationId}/admin-account:
+    post:
+      tags: [Control - Organizations]
+      summary: Create organization admin account and employee identity
+      description: Creates an employee identity and organization login account with the `ORG_ADMIN` role. Requires `platform.organization.update`.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: organizationId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAdminAccountRequest"
+      responses:
+        "201":
+          description: Admin account and employee identity created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAccountResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/control/organizations/{organizationId}/admin-accounts:
+    get:
+      tags: [Control - Organizations]
+      summary: List organization admin accounts
+      description: Returns the list of administrator accounts for this organization. Requires `platform.organization.read`.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: organizationId
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/FilterParam"
+        - $ref: "#/components/parameters/SortByParam"
+        - $ref: "#/components/parameters/SortOrderParam"
+        - $ref: "#/components/parameters/SortDirectionParam"
+      responses:
+        "200":
+          description: List of administrator accounts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminAccountResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   # ===========================================================================
   # WORKSPACE API — ORGANIZATION & EMPLOYEE ACCESS
@@ -1377,6 +1763,27 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
+  /api/v1/workspace/auth/change-password:
+    post:
+      tags: [Workspace - Auth]
+      summary: Change password
+      description: Change current workspace account password and clear must_change_password flag.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+      responses:
+        "200":
+          description: Password changed successfully
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /api/v1/workspace/branches:
     post:
       tags: [Workspace - Branches]
@@ -1424,7 +1831,9 @@ paths:
             enum: [ACTIVE, INACTIVE]
         - $ref: "#/components/parameters/PageParam"
         - $ref: "#/components/parameters/PageSizeParam"
+        - $ref: "#/components/parameters/FilterParam"
         - $ref: "#/components/parameters/SortByParam"
+        - $ref: "#/components/parameters/SortOrderParam"
         - $ref: "#/components/parameters/SortDirectionParam"
       responses:
         "200":
@@ -1593,7 +2002,9 @@ paths:
             enum: [ACTIVE, INACTIVE]
         - $ref: "#/components/parameters/PageParam"
         - $ref: "#/components/parameters/PageSizeParam"
+        - $ref: "#/components/parameters/FilterParam"
         - $ref: "#/components/parameters/SortByParam"
+        - $ref: "#/components/parameters/SortOrderParam"
         - $ref: "#/components/parameters/SortDirectionParam"
       responses:
         "200":
@@ -1762,7 +2173,9 @@ paths:
             enum: [ACTIVE, INACTIVE]
         - $ref: "#/components/parameters/PageParam"
         - $ref: "#/components/parameters/PageSizeParam"
+        - $ref: "#/components/parameters/FilterParam"
         - $ref: "#/components/parameters/SortByParam"
+        - $ref: "#/components/parameters/SortOrderParam"
         - $ref: "#/components/parameters/SortDirectionParam"
       responses:
         "200":
@@ -1886,6 +2299,11 @@ paths:
       description: List organization roles available to the authenticated organization. Requires `org.role.read`.
       security:
         - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/FilterParam"
+        - $ref: "#/components/parameters/SortByParam"
+        - $ref: "#/components/parameters/SortOrderParam"
+        - $ref: "#/components/parameters/SortDirectionParam"
       responses:
         "200":
           description: Organization role catalogue
@@ -1902,6 +2320,82 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+
+  /api/v1/workspace/roles/{roleId}/permissions:
+    put:
+      tags: [Workspace - Roles]
+      summary: Update organization role permissions
+      description: Replace permissions assigned to an organization role. Requires `org.role.assign`.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: roleId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [permissionIds]
+              properties:
+                permissionIds:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        "200":
+          description: Role updated successfully
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404": { description: Role not found in this organization }
+        "409": { description: System roles are shared by all organizations and cannot be modified }
+
+  /api/v1/workspace/permissions:
+    get:
+      tags: [Workspace - Roles]
+      summary: List workspace permissions
+      description: List permission catalogue for the organization. Requires `org.role.read`.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: List of organization permissions
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/workspace/users:
+    get:
+      tags: [Workspace - Users]
+      summary: List organization users
+      description: List users/accounts in the organization. Requires `org.user.read` or `org.role.read`.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Paginated organization users
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Workspace - Users]
+      summary: Create organization user
+      description: Create a new organization user and assign an organization role. Requires `org.user.create` or `org.role.assign`.
+      security:
+        - BearerAuth: []
+      responses:
+        "201":
+          description: Organization user created
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 
   /api/v1/workspace/accounts/{accountId}/roles:
     put:
@@ -1946,3 +2440,1656 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/ValidationError"
+
+  /api/v1/workspace/organization:
+    get:
+      tags:
+        - Workspace Organization
+      summary: Get current organization profile and settings
+      description: Returns the authenticated workspace user's organization profile, contact info, and settings.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Organization details and settings
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    patch:
+      tags:
+        - Workspace Organization
+      summary: Update organization profile and settings
+      description: Updates display name, contact information, and code format settings.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                displayName:
+                  type: string
+                contactEmail:
+                  type: string
+                contactPhone:
+                  type: string
+                country:
+                  type: string
+                address:
+                  type: string
+                branchCodeFormat:
+                  type: string
+                departmentCodeFormat:
+                  type: string
+      responses:
+        "200":
+          description: Updated organization profile and settings
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  # =========================================================================
+  # PHASE 2: BRANCH OPERATING HOURS
+  # =========================================================================
+  /api/v1/workspace/branches/{branchId}/operating-hours:
+    get:
+      tags: [Workspace - Branch Operating Hours]
+      summary: List branch operating hours
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: branchId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Operating hours schedule by day of week
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Workspace - Branch Operating Hours]
+      summary: Replace branch operating hours
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: branchId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hours]
+              properties:
+                hours:
+                  type: array
+                  items:
+                    type: object
+                    required: [dayOfWeek, isClosed]
+                    properties:
+                      dayOfWeek:
+                        type: string
+                        enum: [MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY]
+                      openingTime:
+                        type: string
+                        nullable: true
+                        example: "09:00"
+                      closingTime:
+                        type: string
+                        nullable: true
+                        example: "18:00"
+                      isClosed:
+                        type: boolean
+      responses:
+        "200":
+          description: Updated weekly operating hours
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # =========================================================================
+  # PHASE 2: EMPLOYEES & LIFECYCLE
+  # =========================================================================
+  /api/v1/workspace/employees:
+    get:
+      tags: [Workspace - Employees]
+      summary: List employees
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+        - name: branchId
+          in: query
+          schema: { type: string }
+        - name: departmentId
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { type: string }
+        - $ref: "#/components/parameters/QuerySearchParam"
+      responses:
+        "200":
+          description: Paginated employee directory
+    post:
+      tags: [Workspace - Employees]
+      summary: Create employee and organization account
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [firstName, lastName, branchId, departmentId, positionId, roleId, email, dateOfBirth, gender, nationality, emergencyContact]
+      responses:
+        "201":
+          description: Created employee with one-time generated temporary password
+        "400":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/workspace/employees/{id}:
+    get:
+      tags: [Workspace - Employees]
+      summary: Get employee details
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Employee profile record
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Workspace - Employees]
+      summary: Update employee profile and role
+      description: Update an employee. Requires `org.employee.update`. Changing the role with `roleId` also requires `org.role.assign`; omitting `roleId` or sending the current role does not.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Updated employee record
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    delete:
+      tags: [Workspace - Employees]
+      summary: Soft-delete employee and deactivate account
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Employee soft-deleted and linked workspace sessions revoked
+
+  /api/v1/workspace/employees/{id}/position-history:
+    get:
+      tags: [Workspace - Employees]
+      summary: List employee position history
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Chronological position changes
+    post:
+      tags: [Workspace - Employees]
+      summary: Promote or change employee position
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201":
+          description: Recorded position change
+
+  /api/v1/workspace/employees/{id}/contracts:
+    get:
+      tags: [Workspace - Employee Lifecycle]
+      summary: List employment contracts
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Employment contracts list }
+    post:
+      tags: [Workspace - Employee Lifecycle]
+      summary: Create employment contract
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201": { description: Created employment contract }
+
+  /api/v1/workspace/employees/{id}/contracts/{contractId}:
+    put:
+      tags: [Workspace - Employee Lifecycle]
+      summary: Update employment contract
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Updated employment contract }
+    delete:
+      tags: [Workspace - Employee Lifecycle]
+      summary: Soft-delete employment contract
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Deleted contract }
+
+  /api/v1/workspace/employees/{id}/documents:
+    get:
+      tags: [Workspace - Employee Lifecycle]
+      summary: List employee documents
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Employee documents list }
+    post:
+      tags: [Workspace - Employee Lifecycle]
+      summary: Add employee document metadata
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201": { description: Document metadata created }
+
+  /api/v1/workspace/employees/{id}/documents/{documentId}:
+    delete:
+      tags: [Workspace - Employee Lifecycle]
+      summary: Soft-delete employee document
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: documentId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Document removed }
+
+  /api/v1/workspace/employees/{id}/service-years:
+    get:
+      tags: [Workspace - Employee Lifecycle]
+      summary: List calculated service year snapshots
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Service year records }
+
+  /api/v1/workspace/employees/{id}/service-years/recalculate:
+    post:
+      tags: [Workspace - Employee Lifecycle]
+      summary: Recalculate employee service years from dateOfJoining
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Recalculated service year snapshot }
+
+  /api/v1/workspace/employees/{id}/exits:
+    get:
+      tags: [Workspace - Employee Lifecycle]
+      summary: List employee exit records
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Exit records list }
+    post:
+      tags: [Workspace - Employee Lifecycle]
+      summary: Record employee exit with snapshot and session revocation
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201": { description: Exit record and immutable history snapshot recorded }
+
+  /api/v1/workspace/employees/{id}/exits/{exitId}/review:
+    post:
+      tags: [Workspace - Employee Lifecycle]
+      summary: Approve or reject a resignation submitted from the mobile app
+      description: >-
+        Requires `org.employee.delete`. Only records with decisionStatus REQUESTED can be reviewed.
+        Approval records the decision only; the employee keeps access until the exit is recorded
+        with POST /exits.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: exitId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [APPROVED, REJECTED] }
+      responses:
+        "200": { description: Exit record with the new decisionStatus }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: Exit record not found for this employee }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/v1/workspace/employees/{id}/histories:
+    get:
+      tags: [Workspace - Employee Lifecycle]
+      summary: List immutable employee history snapshots
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Employee history snapshots }
+
+  # =========================================================================
+  # PHASE 2: SHIFTS & HOLIDAYS
+  # =========================================================================
+  /api/v1/workspace/shifts:
+    get:
+      tags: [Workspace - Shifts]
+      summary: List shifts
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated shifts }
+    post:
+      tags: [Workspace - Shifts]
+      summary: Create shift
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Created shift }
+
+  /api/v1/workspace/shifts/{id}:
+    get:
+      tags: [Workspace - Shifts]
+      summary: Get shift by ID
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Shift details }
+    put:
+      tags: [Workspace - Shifts]
+      summary: Update shift
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Updated shift }
+    delete:
+      tags: [Workspace - Shifts]
+      summary: Delete shift
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Deleted shift }
+
+  /api/v1/workspace/shift-assignments:
+    get:
+      tags: [Workspace - Shifts]
+      summary: List shift assignments
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Shift assignments }
+    post:
+      tags: [Workspace - Shifts]
+      summary: Assign shift to employee
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Shift assigned }
+
+  /api/v1/workspace/shift-assignments/{id}:
+    get:
+      tags: [Workspace - Shifts]
+      summary: Get shift assignment by ID
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Shift assignment details }
+
+  /api/v1/workspace/employees/{id}/shift-assignments:
+    get:
+      tags: [Workspace - Shifts]
+      summary: List employee shift assignments
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Employee shift assignments }
+
+  /api/v1/workspace/employees/{id}/shift-assignments/history:
+    get:
+      tags: [Workspace - Shifts]
+      summary: List employee shift assignment history
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Shift assignment change history }
+
+  /api/v1/workspace/holidays:
+    get:
+      tags: [Workspace - Holidays]
+      summary: List holidays
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated holidays }
+    post:
+      tags: [Workspace - Holidays]
+      summary: Create holiday
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Created holiday }
+
+  /api/v1/workspace/holidays/calendar:
+    get:
+      tags: [Workspace - Holidays]
+      summary: Get holiday calendar view
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Holidays within requested year/month }
+
+  /api/v1/workspace/holidays/{id}:
+    get:
+      tags: [Workspace - Holidays]
+      summary: Get holiday by ID
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Holiday details }
+    put:
+      tags: [Workspace - Holidays]
+      summary: Update holiday
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Updated holiday }
+    delete:
+      tags: [Workspace - Holidays]
+      summary: Delete holiday
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Deleted holiday }
+
+  # =========================================================================
+  # PHASE 2: ATTENDANCE, CSV IMPORT/EXPORT & AUDIT LOGS
+  # =========================================================================
+  /api/v1/workspace/attendance/check-in:
+    post:
+      tags: [Workspace - Attendance]
+      summary: Record employee check-in
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Check-in recorded }
+
+  /api/v1/workspace/attendance/check-out:
+    post:
+      tags: [Workspace - Attendance]
+      summary: Record employee check-out
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Check-out recorded }
+
+  /api/v1/workspace/attendance/manual:
+    post:
+      tags: [Workspace - Attendance]
+      summary: Manual attendance log entry
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Manual attendance recorded }
+
+  /api/v1/workspace/attendance/recalculate:
+    post:
+      tags: [Workspace - Attendance]
+      summary: Recalculate derived attendance day summaries over unlocked date range
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Recalculated attendance day count }
+        "404": { description: employeeId does not belong to this organization }
+
+  /api/v1/workspace/attendance/records:
+    get:
+      tags: [Workspace - Attendance]
+      summary: List attendance records
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated attendance records }
+
+  /api/v1/workspace/attendance/records/{id}:
+    get:
+      tags: [Workspace - Attendance]
+      summary: Get attendance record by ID
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Attendance record details }
+
+  /api/v1/workspace/attendance/punches:
+    get:
+      tags: [Workspace - Attendance]
+      summary: List raw attendance check-in/check-out punch logs
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated attendance punches }
+
+  /api/v1/workspace/attendance/summary:
+    get:
+      tags: [Workspace - Attendance]
+      summary: Get attendance summary aggregates
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Aggregated present/late/absent/worked metrics }
+
+  /api/v1/workspace/attendance/locks:
+    get:
+      tags: [Workspace - Attendance]
+      summary: List organization or branch attendance lock periods
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated attendance locks }
+    post:
+      tags: [Workspace - Attendance]
+      summary: Lock an attendance date range against punches, corrections, and recalculations
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Created attendance lock }
+
+  /api/v1/workspace/attendance/locks/{id}/release:
+    post:
+      tags: [Workspace - Attendance]
+      summary: Release an active attendance lock period
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Released attendance lock }
+
+  /api/v1/workspace/attendance/corrections:
+    get:
+      tags: [Workspace - Attendance]
+      summary: List attendance correction requests
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated correction requests }
+    post:
+      tags: [Workspace - Attendance]
+      summary: Submit attendance correction request
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Correction request submitted }
+
+  /api/v1/workspace/attendance/corrections/{id}:
+    get:
+      tags: [Workspace - Attendance]
+      summary: Get correction request by ID
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Correction request details }
+
+  /api/v1/workspace/attendance/corrections/{id}/review:
+    post:
+      tags: [Workspace - Attendance]
+      summary: Approve or reject attendance correction request
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Reviewed correction request }
+        "403": { description: Missing permission or the actor does not hold the current workflow step's approver role }
+        "409": { description: Request was already decided or changed by someone else }
+
+  /api/v1/workspace/attendance/imports:
+    get:
+      tags: [Workspace - Attendance Import & Export]
+      summary: List CSV/XLSX attendance import batches
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated import batches }
+    post:
+      tags: [Workspace - Attendance Import & Export]
+      summary: Import attendance records from CSV (`csvContent`) or Excel (`xlsxBase64`)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Import batch summary with row counts and error report }
+
+  /api/v1/workspace/attendance/export:
+    get:
+      tags: [Workspace - Attendance Import & Export]
+      summary: Export attendance records as CSV or Excel (.xlsx)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: branchId, in: query, schema: { type: string, format: uuid } }
+        - { name: status, in: query, schema: { type: string } }
+        - { name: format, in: query, schema: { type: string, enum: [csv, xlsx], default: csv } }
+      responses:
+        "200":
+          description: CSV or XLSX export stream
+          content:
+            text/csv:
+              schema:
+                type: string
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+
+  /api/v1/workspace/audit-logs:
+    get:
+      tags: [Workspace - Audit Logs]
+      summary: List workspace audit trail logs
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated audit log entries }
+
+  # =========================================================================
+  # PHASE 2: LEAVE & OVERTIME MANAGEMENT
+  # =========================================================================
+  /api/v1/workspace/leave/types:
+    get:
+      tags: [Workspace - Leave Management]
+      summary: List leave types
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Leave types list }
+    post:
+      tags: [Workspace - Leave Management]
+      summary: Create leave type with rule
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Created leave type }
+
+  /api/v1/workspace/leave/types/seed-defaults:
+    post:
+      tags: [Workspace - Leave Management]
+      summary: Idempotently seed starter leave types and rules for the organization
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Seeded starter leave types summary }
+
+  /api/v1/workspace/leave/types/{id}:
+    put:
+      tags: [Workspace - Leave Management]
+      summary: Update leave type
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Updated leave type }
+    delete:
+      tags: [Workspace - Leave Management]
+      summary: Delete leave type
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Deleted leave type }
+
+  /api/v1/workspace/leave/types/{id}/rule:
+    put:
+      tags: [Workspace - Leave Management]
+      summary: Update leave type rule and approval workflow binding
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Updated leave rule }
+
+  /api/v1/workspace/leave/rules:
+    get:
+      tags: [Workspace - Leave Management]
+      summary: List configured leave rules
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Configured leave rules }
+
+  /api/v1/workspace/leave/balances:
+    get:
+      tags: [Workspace - Leave Management]
+      summary: List leave balances
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Employee leave balances }
+        "404": { description: employeeId does not belong to this organization }
+
+  /api/v1/workspace/leave/balances/allocate:
+    post:
+      tags: [Workspace - Leave Management]
+      summary: Allocate annual leave balances to employees
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Allocated leave balances }
+
+  /api/v1/workspace/leave/adjustments:
+    get:
+      tags: [Workspace - Leave Management]
+      summary: List leave balance adjustments
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated leave balance adjustments }
+    post:
+      tags: [Workspace - Leave Management]
+      summary: Adjust employee leave balance
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Updated leave balance }
+
+  /api/v1/workspace/leave/requests:
+    get:
+      tags: [Workspace - Leave Management]
+      summary: List leave requests
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated leave requests }
+    post:
+      tags: [Workspace - Leave Management]
+      summary: Submit leave request
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Leave request created }
+
+  /api/v1/workspace/leave/requests/manual:
+    post:
+      tags: [Workspace - Leave Management]
+      summary: Record HR manual leave request
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Manual leave request recorded }
+
+  /api/v1/workspace/leave/requests/{id}:
+    get:
+      tags: [Workspace - Leave Management]
+      summary: Get leave request details with approval timeline
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Leave request detail }
+    put:
+      tags: [Workspace - Leave Management]
+      summary: Edit and resubmit rejected leave request
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Resubmitted leave request }
+        "409": { description: Only REJECTED requests can be edited and resubmitted }
+
+  /api/v1/workspace/leave/requests/{id}/review:
+    post:
+      tags: [Workspace - Leave Management]
+      summary: Approve or reject leave request
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Updated leave request and finalized balance }
+        "403": { description: Missing permission or the actor does not hold the current workflow step's approver role }
+        "409": { description: Request was already decided or changed by someone else }
+
+  /api/v1/workspace/overtime/categories:
+    get:
+      tags: [Workspace - Overtime Management]
+      summary: List overtime categories
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Overtime categories }
+    post:
+      tags: [Workspace - Overtime Management]
+      summary: Create overtime category and rule
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Created overtime category }
+
+  /api/v1/workspace/overtime/categories/{id}:
+    put:
+      tags: [Workspace - Overtime Management]
+      summary: Update overtime category
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Updated overtime category }
+    delete:
+      tags: [Workspace - Overtime Management]
+      summary: Delete overtime category
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Deleted overtime category }
+
+  /api/v1/workspace/overtime/categories/{id}/rule:
+    put:
+      tags: [Workspace - Overtime Management]
+      summary: Update overtime rule and approval workflow binding
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Updated overtime rule }
+
+  /api/v1/workspace/overtime/rules:
+    get:
+      tags: [Workspace - Overtime Management]
+      summary: List configured overtime rules
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Configured overtime rules }
+
+  /api/v1/workspace/overtime/requests:
+    get:
+      tags: [Workspace - Overtime Management]
+      summary: List overtime requests
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated overtime requests }
+    post:
+      tags: [Workspace - Overtime Management]
+      summary: Submit overtime request
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Overtime request created }
+
+  /api/v1/workspace/overtime/requests/{id}:
+    get:
+      tags: [Workspace - Overtime Management]
+      summary: Get overtime request details with approval timeline
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Overtime request detail }
+    put:
+      tags: [Workspace - Overtime Management]
+      summary: Edit and resubmit rejected overtime request
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Resubmitted overtime request }
+        "409": { description: Only REJECTED requests can be edited and resubmitted }
+
+  /api/v1/workspace/overtime/requests/{id}/review:
+    post:
+      tags: [Workspace - Overtime Management]
+      summary: Approve or reject overtime request
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Updated overtime request (and generated overtime entry when approved) }
+        "403": { description: Missing permission or the actor does not hold the current workflow step's approver role }
+        "409": { description: Request was already decided or changed by someone else }
+
+  /api/v1/workspace/overtime/entries:
+    get:
+      tags: [Workspace - Overtime Management]
+      summary: List approved overtime entries
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Approved overtime entries }
+    post:
+      tags: [Workspace - Overtime Management]
+      summary: Record HR manual approved overtime entry
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Created manual overtime entry }
+
+  # =========================================================================
+  # PHASE 2: MOBILE SELF-SERVICE
+  # =========================================================================
+  /api/v1/workspace/mobile/auth/login:
+    post:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Employee mobile login and device registration
+      responses:
+        "200": { description: 30-day workspace JWT, user profile, and device registration }
+
+  /api/v1/workspace/mobile/change-password:
+    post:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Change mobile user password
+      security: [{ BearerAuth: [] }]
+      responses:
+        "204": { description: Password updated }
+
+  /api/v1/workspace/mobile/profile:
+    get:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Get mobile user profile, personal profile, and position history
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Full mobile employee profile }
+
+  /api/v1/workspace/mobile/shift:
+    get:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Get active assigned shift
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Assigned or default workspace shift }
+
+  /api/v1/workspace/mobile/attendance/today:
+    get:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Get today's attendance state
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Today's punch summary and holiday status }
+
+  /api/v1/workspace/mobile/attendance/check-in:
+    post:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Mobile check-in
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Check-in recorded }
+
+  /api/v1/workspace/mobile/attendance/check-out:
+    post:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Mobile check-out
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Check-out recorded }
+
+  /api/v1/workspace/mobile/attendance/history:
+    get:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Get mobile attendance history
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Flat paginated mobile attendance records }
+
+  /api/v1/workspace/mobile/attendance/corrections:
+    get:
+      tags: [Workspace - Mobile Self-Service]
+      summary: List mobile employee correction requests
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Flat paginated correction requests }
+    post:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Submit mobile attendance correction request
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Submitted correction request }
+
+  /api/v1/workspace/mobile/attendance/sync:
+    post:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Batch sync offline attendance punches
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Per-event sync results (ACCEPTED, CONFLICT, REJECTED) }
+
+  /api/v1/workspace/mobile/calendar:
+    get:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Get mobile monthly attendance and holiday calendar
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Daily attendance/holiday statuses for requested year/month }
+
+  /api/v1/workspace/mobile/leave/types:
+    get:
+      tags: [Workspace - Mobile Self-Service]
+      summary: List active organization leave types
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Active leave types }
+
+  /api/v1/workspace/mobile/leave/balances:
+    get:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Get self leave balances
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Current year leave balances }
+
+  /api/v1/workspace/mobile/leave/requests:
+    get:
+      tags: [Workspace - Mobile Self-Service]
+      summary: List self leave requests
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Employee leave requests }
+    post:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Submit self leave request
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Created leave request }
+
+  /api/v1/workspace/mobile/leave/requests/{id}:
+    get:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Get self leave request detail
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Leave request detail }
+    put:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Edit and resubmit rejected self leave request
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Resubmitted leave request }
+        "409": { description: Only REJECTED requests can be edited and resubmitted }
+
+  /api/v1/workspace/mobile/leave/requests/{id}/cancel:
+    post:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Cancel pending self leave request
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Cancelled leave request and restored balance }
+        "409": { description: Only PENDING requests can be cancelled }
+
+  /api/v1/workspace/mobile/overtime/categories:
+    get:
+      tags: [Workspace - Mobile Self-Service]
+      summary: List active overtime categories
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Active overtime categories }
+
+  /api/v1/workspace/mobile/overtime/requests:
+    get:
+      tags: [Workspace - Mobile Self-Service]
+      summary: List self overtime requests
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Employee overtime requests }
+    post:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Submit self overtime request
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Created overtime request }
+
+  /api/v1/workspace/mobile/overtime/requests/{id}:
+    get:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Get self overtime request detail
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Overtime request detail }
+    put:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Edit and resubmit rejected self overtime request
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Resubmitted overtime request }
+        "409": { description: Only REJECTED requests can be edited and resubmitted }
+
+  /api/v1/workspace/mobile/overtime/requests/{id}/cancel:
+    post:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Cancel pending self overtime request
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Cancelled overtime request }
+        "409": { description: Only PENDING requests can be cancelled }
+
+  # =========================================================================
+  # Phase 3: Control Settings, Audit Logs & Platform Reporting
+  # =========================================================================
+
+  /api/v1/control/settings:
+    get:
+      tags: [Control - Platform Settings]
+      summary: List global platform settings
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Platform settings list }
+    put:
+      tags: [Control - Platform Settings]
+      summary: Upsert platform setting
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Updated platform setting }
+
+  /api/v1/control/audit-logs:
+    get:
+      tags: [Control - Audit Logs]
+      summary: List platform audit logs
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated platform audit logs }
+
+  /api/v1/control/reports/definitions:
+    get:
+      tags: [Control - Platform Reports]
+      summary: List platform report definitions
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated platform report definitions }
+    post:
+      tags: [Control - Platform Reports]
+      summary: Create platform report definition
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Created platform report definition }
+
+  /api/v1/control/reports/definitions/{id}:
+    get:
+      tags: [Control - Platform Reports]
+      summary: Get platform report definition by ID
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Platform report definition detail }
+    put:
+      tags: [Control - Platform Reports]
+      summary: Update platform report definition
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Updated platform report definition }
+    delete:
+      tags: [Control - Platform Reports]
+      summary: Delete platform report definition
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Deleted platform report definition }
+
+  /api/v1/control/reports/definitions/{id}/forms:
+    post:
+      tags: [Control - Platform Reports]
+      summary: Create report form under platform report definition
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201": { description: Created report form }
+
+  /api/v1/control/reports/forms/{formId}:
+    put:
+      tags: [Control - Platform Reports]
+      summary: Update platform report form
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: formId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Updated platform report form }
+    delete:
+      tags: [Control - Platform Reports]
+      summary: Delete platform report form
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: formId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Deleted platform report form }
+
+  /api/v1/control/reports/organizations/overview:
+    get:
+      tags: [Control - Platform Reports]
+      summary: Generate or export platform organization overview report
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: formId, in: query, schema: { type: string, format: uuid } }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
+      responses:
+        "200": { description: Overview JSON or CSV/XLSX download }
+
+  /api/v1/control/reports/employees:
+    get:
+      tags: [Control - Platform Reports]
+      summary: Generate or export platform cross-tenant employee directory report
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: organizationId, in: query, schema: { type: string, format: uuid } }
+        - { name: status, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: formId, in: query, schema: { type: string, format: uuid } }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
+      responses:
+        "200": { description: Platform employee directory JSON or CSV/XLSX download }
+
+  /api/v1/control/reports/runs:
+    get:
+      tags: [Control - Platform Reports]
+      summary: List platform report runs
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated platform report runs }
+    post:
+      tags: [Control - Platform Reports]
+      summary: Execute platform report run
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Executed report run }
+
+  /api/v1/control/reports/runs/{id}/export:
+    get:
+      tags: [Control - Platform Reports]
+      summary: Export platform report run as CSV or XLSX
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: format, in: query, schema: { type: string, enum: [csv, xlsx], default: csv } }
+      responses:
+        "200": { description: CSV or XLSX export stream }
+
+  # =========================================================================
+  # Phase 3: Workspace Workflows, KPIs, Reports & Mobile Hub
+  # =========================================================================
+
+  /api/v1/workspace/approval-workflows:
+    get:
+      tags: [Workspace - Approval Workflows]
+      summary: List organization approval workflows
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated approval workflows }
+    post:
+      tags: [Workspace - Approval Workflows]
+      summary: Create multi-step approval workflow
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Created approval workflow }
+
+  /api/v1/workspace/approval-workflows/{id}:
+    get:
+      tags: [Workspace - Approval Workflows]
+      summary: Get approval workflow detail
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Approval workflow detail }
+    put:
+      tags: [Workspace - Approval Workflows]
+      summary: Update approval workflow and steps
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Updated approval workflow }
+    delete:
+      tags: [Workspace - Approval Workflows]
+      summary: Delete approval workflow
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Deleted approval workflow }
+
+  /api/v1/workspace/kpis:
+    get:
+      tags: [Workspace - KPIs]
+      summary: List employee KPI records
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated KPI records }
+    post:
+      tags: [Workspace - KPIs]
+      summary: Create employee KPI record
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Created KPI record }
+
+  /api/v1/workspace/kpis/{id}:
+    get:
+      tags: [Workspace - KPIs]
+      summary: Get KPI record detail
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: KPI record detail }
+    put:
+      tags: [Workspace - KPIs]
+      summary: Update KPI record
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Updated KPI record }
+    delete:
+      tags: [Workspace - KPIs]
+      summary: Delete KPI record
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Deleted KPI record }
+
+  /api/v1/workspace/employees/{id}/kpis:
+    get:
+      tags: [Workspace - KPIs]
+      summary: List KPI records for a specific employee
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Employee KPI records }
+
+  /api/v1/workspace/reports/definitions:
+    get:
+      tags: [Workspace - Reports]
+      summary: List organization report definitions
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated organization report definitions }
+    post:
+      tags: [Workspace - Reports]
+      summary: Create organization report definition
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Created organization report definition }
+
+  /api/v1/workspace/reports/definitions/{id}:
+    get:
+      tags: [Workspace - Reports]
+      summary: Get organization report definition
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Report definition detail }
+    put:
+      tags: [Workspace - Reports]
+      summary: Update organization report definition
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Updated report definition }
+    delete:
+      tags: [Workspace - Reports]
+      summary: Delete organization report definition
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Deleted report definition }
+
+  /api/v1/workspace/reports/definitions/{id}/forms:
+    post:
+      tags: [Workspace - Reports]
+      summary: Create report form under organization report definition
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201": { description: Created report form }
+        "404": { description: Report definition not found }
+        "409": { description: Forms of shared system report definitions cannot be changed }
+
+  /api/v1/workspace/reports/forms/{formId}:
+    put:
+      tags: [Workspace - Reports]
+      summary: Update organization report form
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: formId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Updated report form }
+        "404": { description: Report form not found }
+        "409": { description: Forms of shared system report definitions cannot be changed }
+    delete:
+      tags: [Workspace - Reports]
+      summary: Delete organization report form
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: formId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Deleted report form }
+        "404": { description: Report form not found }
+        "409": { description: Forms of shared system report definitions cannot be changed }
+
+  /api/v1/workspace/reports/employees:
+    get:
+      tags: [Workspace - Reports]
+      summary: Employee report (JSON, CSV, or XLSX)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: formId, in: query, schema: { type: string, format: uuid } }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
+      responses:
+        "200": { description: Generated report }
+
+  /api/v1/workspace/reports/branches:
+    get:
+      tags: [Workspace - Reports]
+      summary: Branch report (JSON, CSV, or XLSX)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: formId, in: query, schema: { type: string, format: uuid } }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
+      responses:
+        "200": { description: Generated report }
+
+  /api/v1/workspace/reports/departments:
+    get:
+      tags: [Workspace - Reports]
+      summary: Department report (JSON, CSV, or XLSX)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: formId, in: query, schema: { type: string, format: uuid } }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
+      responses:
+        "200": { description: Generated report }
+
+  /api/v1/workspace/reports/attendance:
+    get:
+      tags: [Workspace - Reports]
+      summary: Attendance report (JSON, CSV, or XLSX)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: formId, in: query, schema: { type: string, format: uuid } }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
+      responses:
+        "200": { description: Generated report }
+
+  /api/v1/workspace/reports/overtime:
+    get:
+      tags: [Workspace - Reports]
+      summary: Overtime report (JSON, CSV, or XLSX)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: formId, in: query, schema: { type: string, format: uuid } }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
+      responses:
+        "200": { description: Generated report }
+
+  /api/v1/workspace/reports/leave:
+    get:
+      tags: [Workspace - Reports]
+      summary: Leave report (JSON, CSV, or XLSX)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: formId, in: query, schema: { type: string, format: uuid } }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
+      responses:
+        "200": { description: Generated report }
+
+  /api/v1/workspace/reports/shifts:
+    get:
+      tags: [Workspace - Reports]
+      summary: Shift report (JSON, CSV, or XLSX)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: formId, in: query, schema: { type: string, format: uuid } }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
+      responses:
+        "200": { description: Generated report }
+
+  /api/v1/workspace/reports/holidays:
+    get:
+      tags: [Workspace - Reports]
+      summary: Holiday report (JSON, CSV, or XLSX)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: formId, in: query, schema: { type: string, format: uuid } }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
+      responses:
+        "200": { description: Generated report }
+
+  /api/v1/workspace/reports/exits:
+    get:
+      tags: [Workspace - Reports]
+      summary: Employee exit and resignation report (JSON, CSV, or XLSX)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: formId, in: query, schema: { type: string, format: uuid } }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
+      responses:
+        "200": { description: Generated report }
+
+  /api/v1/workspace/reports/kpis:
+    get:
+      tags: [Workspace - Reports]
+      summary: KPI appraisal report (JSON, CSV, or XLSX)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: formId, in: query, schema: { type: string, format: uuid } }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv, xlsx] } }
+      responses:
+        "200": { description: Generated report }
+
+  /api/v1/workspace/reports/runs:
+    get:
+      tags: [Workspace - Reports]
+      summary: List organization report runs
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated report runs }
+    post:
+      tags: [Workspace - Reports]
+      summary: Execute organization report run
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Executed report run }
+
+  /api/v1/workspace/reports/runs/{id}/export:
+    get:
+      tags: [Workspace - Reports]
+      summary: Export organization report run as CSV or XLSX
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: format, in: query, schema: { type: string, enum: [csv, xlsx], default: csv } }
+      responses:
+        "200": { description: CSV or XLSX export stream }
+
+  /api/v1/workspace/mobile/dashboard:
+    get:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Employee mobile home dashboard summary
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Mobile dashboard summary }
+
+  /api/v1/workspace/mobile/requests:
+    get:
+      tags: [Workspace - Mobile Self-Service]
+      summary: List unified mobile requests (leave, overtime, attendance corrections)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Paginated unified requests }
+
+  /api/v1/workspace/mobile/exits:
+    get:
+      tags: [Workspace - Mobile Self-Service]
+      summary: List employee exit / resignation records
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Employee exit records }
+
+  /api/v1/workspace/mobile/exits/resignation:
+    post:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Submit resignation request from mobile app
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201": { description: Recorded resignation request }
+
+  /api/v1/workspace/mobile/reports/summary:
+    get:
+      tags: [Workspace - Mobile Self-Service]
+      summary: Employee personal attendance, overtime, and leave summary report
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: year, in: query, schema: { type: integer } }
+      responses:
+        "200": { description: Mobile summary report }

@@ -9,6 +9,8 @@ import (
 
 	"hrgo/backend/internal/modules/control/user/models"
 	"hrgo/backend/internal/modules/control/user/request"
+	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/sorting"
 )
 
 type Repository interface {
@@ -94,6 +96,21 @@ func (r *repository) List(ctx context.Context, q request.ListUsersQuery) ([]mode
 		like := "%" + strings.ToLower(term) + "%"
 		db = db.Where("LOWER(full_name) LIKE ? OR LOWER(email) LIKE ?", like, like)
 	}
+	if status := strings.TrimSpace(q.Status); status != "" {
+		db = db.Where("status = ?", strings.ToUpper(status))
+	}
+
+	userFilterCols := map[string]string{
+		"fullname":   "full_name",
+		"full_name":  "full_name",
+		"email":      "email",
+		"status":     "status",
+		"createdat":  "created_at",
+		"created_at": "created_at",
+		"updatedat":  "updated_at",
+		"updated_at": "updated_at",
+	}
+	db = filtering.Apply(db, q.Filter, filtering.Options{Allowed: userFilterCols})
 
 	var total int64
 	if err := db.Count(&total).Error; err != nil {
@@ -111,8 +128,18 @@ func (r *repository) List(ctx context.Context, q request.ListUsersQuery) ([]mode
 	offset := (page - 1) * pageSize
 
 	var list []models.PlatformUser
-	err := db.Preload("Roles").
-		Order("created_at DESC").
+	err := sorting.Apply(db.Preload("Roles"), q.SortBy, q.Orders(), sorting.Options{
+		Allowed: map[string]string{
+			"fullname":   "full_name",
+			"full_name":  "full_name",
+			"email":      "email",
+			"status":     "status",
+			"createdat":  "created_at",
+			"created_at": "created_at",
+		},
+		Default:      "created_at DESC",
+		DefaultOrder: "DESC",
+	}).
 		Limit(pageSize).
 		Offset(offset).
 		Find(&list).Error

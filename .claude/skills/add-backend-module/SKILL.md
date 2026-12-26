@@ -60,7 +60,7 @@ Do not invent business rules, DB fields or API contracts. If the spec is missing
 
 13. **OpenAPI.** Run the `api-contract-sync` skill: add paths and schemas to both OpenAPI copies, then add the frontend types.
 
-14. **Tests** go under `backend/test/unit/modules/<area>/<name>/<layer>/` (never `*_test.go` beside production code), using external packages (`package service_test`). Cover service error paths and the tenant filter. Existing tests only cover shared packages (`responses`, `codeformat`, config, logging, middleware, bootstrap), so copy the style of `backend/test/unit/shared/codeformat/codeformat_test.go` (table-driven) or `responses_test.go`.
+14. **Tests** go under `backend/test/unit/modules/<area>/<name>/<layer>/` (never `*_test.go` beside production code), using external packages (`package service_test`). Cover service error paths and the tenant filter. Copy the style of an existing test, for example `backend/test/unit/modules/control/organization/service/service_test.go` or the table-driven `backend/test/unit/shared/codeformat/codeformat_test.go`.
 
 ## Done checklist
 

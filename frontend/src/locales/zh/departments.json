@@ -1,7 +1,9 @@
 {
   "title": "部门",
+  "not_found": "未找到部门。",
   "subtitle": "管理部门，可选关联分支。",
   "add": "添加部门",
+  "search_placeholder": "按代码或部门名称搜索",
   "all_status": "全部状态",
   "all_branches": "全部分支",
   "columns": {
@@ -14,6 +16,12 @@
     "title": "停用该部门？",
     "description": "将停用 {{name}}。",
     "confirm": "停用"
+  },
+  "delete": {
+    "title": "停用 {{name}}？",
+    "description": "将停用 {{name}}。",
+    "confirm": "停用",
+    "success": "已停用该部门。"
   },
   "form": {
     "create_title": "添加部门",
@@ -28,7 +36,8 @@
     "cancel": "取消",
     "errors": {
       "code": "请填写部门代码。",
-      "name": "请填写部门名称。"
+      "name": "请填写部门名称。",
+      "name_max": "部门名称不得超过 150 个字符。"
     }
   },
   "empty": {
@@ -36,6 +45,12 @@
     "description": "添加部门以便按团队组织人员。"
   },
   "sections": {
-    "details": "部门详情"
+    "details": "部门详情",
+    "positions": "职位列表",
+    "empty_positions": "该部门暂无职位。",
+    "employees": "部门员工",
+    "empty_employees": "该部门暂无员工。",
+    "position": "职位",
+    "view_all": "查看全部"
   }
 }

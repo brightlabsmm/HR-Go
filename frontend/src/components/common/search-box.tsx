@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react"
-import { SearchIcon, XIcon } from "lucide-react"
+import { XIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { cn } from "cn"
+
+import { SearchBoxIcon } from "@/assets/icons/search-box-icon"
 
 import {
   InputGroup,
@@ -92,7 +94,7 @@ export function SearchBox({
       )}
     >
       <InputGroupAddon>
-        <SearchIcon className="text-primary" />
+        <SearchBoxIcon className="size-6" />
       </InputGroupAddon>
       <InputGroupInput
         id={inputId}
@@ -101,7 +103,7 @@ export function SearchBox({
         placeholder={resolvedPlaceholder}
         disabled={disabled}
         aria-label={ariaLabel ?? resolvedPlaceholder}
-        className="outline-none [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
+        className="outline-none pl-3! [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
         onChange={(event) => {
           const next = event.target.value
           setDraft(next)

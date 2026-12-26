@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 
 	"gorm.io/gorm"
@@ -11,6 +10,8 @@ import (
 	"hrgo/backend/internal/modules/workspace/branch/models"
 	"hrgo/backend/internal/modules/workspace/branch/request"
 	"hrgo/backend/internal/shared/codeformat"
+	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/sorting"
 )
 
 type Repository interface {
@@ -19,6 +20,7 @@ type Repository interface {
 	FindByCode(ctx context.Context, orgID, code string) (*models.Branch, error)
 	Update(ctx context.Context, b *models.Branch) error
 	List(ctx context.Context, orgID string, q request.ListBranchesQuery) ([]models.Branch, int64, error)
+	CountActiveDepartments(ctx context.Context, orgID, branchID string) (int64, error)
 }
 
 type repository struct {
@@ -98,7 +100,15 @@ func (r *repository) FindByCode(ctx context.Context, orgID, code string) (*model
 }
 
 func (r *repository) Update(ctx context.Context, b *models.Branch) error {
-	return r.db.WithContext(ctx).Save(b).Error
+	return r.db.WithContext(ctx).Select("name", "address", "parent_id", "status").Updates(b).Error
+}
+
+func (r *repository) CountActiveDepartments(ctx context.Context, orgID, branchID string) (int64, error) {
+	var count int64
+	err := r.db.WithContext(ctx).Table("departments").
+		Where("organization_id = ? AND branch_id = ? AND status = ?", orgID, branchID, "ACTIVE").
+		Count(&count).Error
+	return count, err
 }
 
 func (r *repository) List(ctx context.Context, orgID string, q request.ListBranchesQuery) ([]models.Branch, int64, error) {
@@ -111,6 +121,20 @@ func (r *repository) List(ctx context.Context, orgID string, q request.ListBranc
 	if status := strings.TrimSpace(q.Status); status != "" {
 		db = db.Where("status = ?", status)
 	}
+
+	branchFilterCols := map[string]string{
+		"name":       "name",
+		"code":       "code",
+		"address":    "address",
+		"status":     "status",
+		"parentid":   "parent_id",
+		"parent_id":  "parent_id",
+		"createdat":  "created_at",
+		"created_at": "created_at",
+		"updatedat":  "updated_at",
+		"updated_at": "updated_at",
+	}
+	db = filtering.Apply(db, q.Filter, filtering.Options{Allowed: branchFilterCols})
 
 	var total int64
 	if err := db.Count(&total).Error; err != nil {
@@ -127,20 +151,20 @@ func (r *repository) List(ctx context.Context, orgID string, q request.ListBranc
 	}
 	offset := (page - 1) * pageSize
 
-	sortBy := "created_at"
-	if strings.EqualFold(q.SortBy, "name") {
-		sortBy = "name"
-	} else if strings.EqualFold(q.SortBy, "code") {
-		sortBy = "code"
-	}
-
-	orderDir := "DESC"
-	if strings.EqualFold(q.SortDirection, "ASC") {
-		orderDir = "ASC"
-	}
-
 	var list []models.Branch
-	err := db.Order(fmt.Sprintf("%s %s", sortBy, orderDir)).
+	err := sorting.Apply(db, q.SortBy, q.Orders(), sorting.Options{
+		Allowed: map[string]string{
+			"name":       "name",
+			"code":       "code",
+			"status":     "status",
+			"createdat":  "created_at",
+			"created_at": "created_at",
+			"updatedat":  "updated_at",
+			"updated_at": "updated_at",
+		},
+		Default:      "created_at DESC",
+		DefaultOrder: "DESC",
+	}).
 		Limit(pageSize).
 		Offset(offset).
 		Find(&list).Error

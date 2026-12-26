@@ -20,9 +20,7 @@ func New(svc service.Service) *Handler {
 func (h *Handler) Create(c *gin.Context) {
 	var req request.CreateOrganizationRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		responses.Fail(c, apperrors.ValidationFailed([]apperrors.FieldIssue{
-			{Field: "organization", Message: "Missing required organization fields."},
-		}))
+		responses.Fail(c, apperrors.BindError(err))
 		return
 	}
 
@@ -60,7 +58,7 @@ func (h *Handler) Update(c *gin.Context) {
 	id := c.Param("organizationId")
 	var req request.UpdateOrganizationRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		responses.Fail(c, apperrors.BadRequest("Invalid update payload."))
+		responses.Fail(c, apperrors.BindError(err))
 		return
 	}
 
@@ -76,11 +74,59 @@ func (h *Handler) UpdateStatus(c *gin.Context) {
 	id := c.Param("organizationId")
 	var req request.UpdateStatusRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		responses.Fail(c, apperrors.BadRequest("Invalid status payload."))
+		responses.Fail(c, apperrors.BindError(err))
 		return
 	}
 
 	res, appErr := h.svc.UpdateStatus(c.Request.Context(), id, req)
+	if appErr != nil {
+		responses.Fail(c, appErr)
+		return
+	}
+	responses.OK(c, res)
+}
+
+func (h *Handler) CancelSuspendSchedule(c *gin.Context) {
+	id := c.Param("organizationId")
+	res, appErr := h.svc.CancelSuspendSchedule(c.Request.Context(), id)
+	if appErr != nil {
+		responses.Fail(c, appErr)
+		return
+	}
+	responses.OK(c, res)
+}
+
+func (h *Handler) Delete(c *gin.Context) {
+	id := c.Param("organizationId")
+	if appErr := h.svc.Delete(c.Request.Context(), id); appErr != nil {
+		responses.Fail(c, appErr)
+		return
+	}
+	responses.NoContent(c)
+}
+
+func (h *Handler) CreateAdminAccount(c *gin.Context) {
+	orgID := c.Param("organizationId")
+	var req request.CreateAdminAccountRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		responses.Fail(c, apperrors.BindError(err))
+		return
+	}
+
+	res, appErr := h.svc.CreateAdminAccount(c.Request.Context(), orgID, req)
+	if appErr != nil {
+		responses.Fail(c, appErr)
+		return
+	}
+	responses.Created(c, res)
+}
+
+func (h *Handler) ListAdminAccounts(c *gin.Context) {
+	orgID := c.Param("organizationId")
+	var q request.ListAdminAccountsQuery
+	_ = c.ShouldBindQuery(&q)
+
+	res, appErr := h.svc.ListAdminAccounts(c.Request.Context(), orgID, q)
 	if appErr != nil {
 		responses.Fail(c, appErr)
 		return

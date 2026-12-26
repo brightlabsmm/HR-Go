@@ -1,5 +1,6 @@
 import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { BriefcaseIcon } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { useNavigate, useParams } from "react-router"
@@ -15,15 +16,17 @@ import { FormFieldGrid } from "@/components/common/form-field-grid"
 import { FormPageHeader } from "@/components/common/form-page-header"
 import { FormSection, formStackClassName } from "@/components/common/form-section"
 import { NotFoundState } from "@/components/common/not-found-state"
+import { StayAfterCreateCheckbox } from "@/components/common/stay-after-create-checkbox"
 import { Button } from "@/components/ui/button"
 import { POSITION_CODE_PREFIX } from "@/constants/codes"
-import { joinCodePrefix, stripCodePrefix } from "@/util/code-prefix"
+import { useStayAfterCreate } from "@/shared/hooks/use-stay-after-create"
 import { useDepartmentsQuery } from "@/shared/queries/department.query"
 import {
   useCreatePositionMutation,
   usePositionQuery,
   useUpdatePositionMutation,
 } from "@/shared/queries/position.query"
+import { joinCodePrefix, stripCodePrefix } from "@/util/code-prefix"
 
 export function PositionFormPage() {
   const { t } = useTranslation("positions")
@@ -34,20 +37,33 @@ export function PositionFormPage() {
   const departmentsQuery = useDepartmentsQuery({ status: "active", limit: 100 })
   const createMutation = useCreatePositionMutation()
   const updateMutation = useUpdatePositionMutation()
+  const { stayAfterCreate, setStayAfterCreate, finishCreate } =
+    useStayAfterCreate("/positions")
   const isPending = createMutation.isPending || updateMutation.isPending
   const isLoading = isEdit && positionQuery.isPending
   const schema = useMemo(
     () =>
       z.object({
-        positionCode: z.string().trim().min(1, t("form.errors.code")),
-        positionName: z.string().trim().min(1, t("form.errors.name")),
+        positionCode: z
+          .string()
+          .trim()
+          .min(1, t("form.errors.code"))
+          .refine(
+            (value) => joinCodePrefix(POSITION_CODE_PREFIX, value).length <= 50,
+            t("form.errors.code_max")
+          ),
+        positionName: z
+          .string()
+          .trim()
+          .min(1, t("form.errors.name"))
+          .max(150, t("form.errors.name_max")),
         departmentId: z.string(),
       }),
     [t]
   )
   type FormValues = z.infer<typeof schema>
   const position = positionQuery.data
-  const { control, handleSubmit, setError } = useForm<FormValues>({
+  const { control, handleSubmit, setError, reset } = useForm<FormValues>({
     resolver: zodResolver(schema),
     values: {
       positionCode: stripCodePrefix(
@@ -71,7 +87,7 @@ export function PositionFormPage() {
   }
 
   return (
-    <section className="flex flex-col gap-8 pb-6">
+    <section className="flex min-h-full flex-1 flex-col gap-6">
       <FormPageHeader
         title={isEdit ? t("form.edit_title") : t("form.create_title")}
         subtitle={isEdit ? position?.positionName : t("subtitle")}
@@ -96,6 +112,14 @@ export function PositionFormPage() {
                 positionName: values.positionName.trim(),
                 departmentId,
               })
+              finishCreate(() =>
+                reset({
+                  positionCode: "",
+                  positionName: "",
+                  departmentId: "none",
+                })
+              )
+              return
             }
             void navigate("/positions")
           } catch (error) {
@@ -103,7 +127,7 @@ export function PositionFormPage() {
           }
         })}
       >
-        <FormSection legend={t("sections.details")}>
+        <FormSection legend={t("sections.details")} icon={<BriefcaseIcon />}>
           {isLoading ? (
             <FormSkeleton fields={2} columns={2} />
           ) : (
@@ -120,6 +144,7 @@ export function PositionFormPage() {
               <FormTextInput
                 control={control}
                 name="positionName"
+                maxLength={150}
                 required
                 label={t("form.name")}
                 disabled={isPending}
@@ -128,14 +153,24 @@ export function PositionFormPage() {
                 control={control}
                 name="departmentId"
                 label={t("form.department")}
-                className="md:col-span-2"
+                className="lg:col-span-2"
                 options={departmentOptions}
                 disabled={isPending}
               />
             </FormFieldGrid>
           )}
         </FormSection>
-        <FormActions>
+        <FormActions
+          start={
+            isEdit ? undefined : (
+              <StayAfterCreateCheckbox
+                checked={stayAfterCreate}
+                onCheckedChange={setStayAfterCreate}
+                disabled={isPending}
+              />
+            )
+          }
+        >
           <Button
             type="button"
             variant="outline"

@@ -191,10 +191,12 @@ List endpoints use the following query convention:
 |---|---|---|
 | `page` | integer | 1-based page number; default `1`. |
 | `pageSize` | integer | Requested page size; server applies a configured maximum. |
-| `sortBy` | string | Approved sortable field. |
-| `sortDirection` | `asc` / `desc` | Sort direction. |
+| `sortBy` | string or string[] | One or more approved sortable fields (multi-column). Query form: repeat (`sortBy=status&sortBy=code`) or comma-separated (`sortBy=status,code`). A single value remains valid. |
+| `sortOrder` | `asc` / `desc` or array of those | Direction per `sortBy` entry (index-aligned). A single value applies to every column. Defaults when omitted follow each endpoint. |
+| `sortDirection` | `asc` / `desc` or array | Deprecated alias for `sortOrder`; still accepted when `sortOrder` is absent. |
+| `filter` | string[] | One or more column filters, AND-combined. Repeat the parameter. Each entry is `field:op:value`. Ops: `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `like`, `ilike`, `in` (comma-separated values), `isnull`, `notnull`. Unknown fields/ops are ignored. Allowed fields are endpoint-specific. |
 | `q` | string | Optional text search where supported. |
-| `status` | string | Optional status filter where supported. |
+| `status` | string | Optional status filter where supported (combines with `filter` via AND). |
 
 The SRS requires organization list search/filter by name, organization code, status, and creation date, plus pagination and sorting. The exact maximum page size and supported sort fields are implementation configuration.
 
@@ -704,7 +706,8 @@ Supported query parameters:
 | `createdFrom` | Inclusive creation date lower bound. |
 | `createdTo` | Inclusive creation date upper bound. |
 | `page`, `pageSize` | Pagination. |
-| `sortBy`, `sortDirection` | Sorting. |
+| `sortBy`, `sortOrder` (legacy `sortDirection`) | Multi-column sorting. |
+| `filter` | Array of `field:op:value` conditions (AND). Prefer for column filters such as `createdAt:gte:…`; `status` / `organizationCode` remain as dedicated params. |
 
 Success: `200 OK` with the standard paginated response.
 
@@ -775,13 +778,15 @@ Success: `200 OK` with the updated organization.
 
 Rules:
 
-- Validate the requested transition against the approved lifecycle transition matrix.
-- Require explicit confirmation for high-impact transitions.
+- Validate the requested transition against the approved lifecycle transition matrix:
+  - `PENDING` -> `ACTIVE` (Activate)
+  - `ACTIVE` -> `SUSPENDED` (Suspend), `ARCHIVED` (Archive)
+  - `SUSPENDED` -> `ACTIVE` (Reactivate), `ARCHIVED` (Archive)
+  - `ARCHIVED` -> `ACTIVE` (Reactivate)
+- Require explicit confirmation (`confirmation: true`) for high-impact transitions (`SUSPENDED`, `ARCHIVED`).
 - Do not assume all transitions are allowed.
 - Record actor, previous status, new status, reason (if collected), and timestamp.
 - Return `409` for an invalid transition and `403` if the user lacks permission.
-
-**Decision required:** The SRS says transitions require approval but does not define the transition matrix, approval workflow, or whether approval is performed inside or outside this API. Those details must be approved before the endpoint is finalized.
 
 ### 7.6 Organization settings
 
@@ -842,7 +847,7 @@ Rules:
 
 Permission: `org.branch.read`
 
-Query parameters: `q`, `status`, `page`, `pageSize`, `sortBy`, `sortDirection`.
+Query parameters: `q`, `status`, `page`, `pageSize`, `filter`, `sortBy`, `sortOrder` (legacy `sortDirection`).
 
 Returns only branches belonging to the authenticated organization.
 
@@ -918,7 +923,7 @@ Rules:
 
 Permission: `org.department.read`.
 
-Query parameters: `q`, `branchId`, `status`, `page`, `pageSize`, `sortBy`, `sortDirection`.
+Query parameters: `q`, `branchId`, `status`, `page`, `pageSize`, `filter`, `sortBy`, `sortOrder` (legacy `sortDirection`).
 
 Returns only departments belonging to the authenticated organization.
 
@@ -991,7 +996,7 @@ Rules:
 
 Permission: `org.position.read`.
 
-Query parameters: `q`, `departmentId`, `status`, `page`, `pageSize`, `sortBy`, `sortDirection`.
+Query parameters: `q`, `departmentId`, `status`, `page`, `pageSize`, `filter`, `sortBy`, `sortOrder` (legacy `sortDirection`).
 
 #### `GET /api/v1/workspace/positions/{positionId}`
 
@@ -1157,6 +1162,26 @@ If the database or another required dependency is unavailable, return an appropr
 
 The exact health-check paths may be adapted to the deployment platform, but liveness and readiness must remain distinguishable.
 
+### `GET /api/v1/patch-version`
+
+Public. No authentication. Returns the single current row from `application_patch_versions` for the platform console and organization login screens.
+
+`patchVersion` is exactly `00.00.00` (two digits per segment). `patchDateTime` is the PatchDateTime. `current` is true for that single current row.
+
+Example:
+
+```json
+{
+  "patchVersion": "01.00.01",
+  "patchDateTime": "2026-11-19T15:14:00+07:00",
+  "current": true
+}
+```
+
+The seeded current row is `01.00.01` at `2026-11-19 15:14` Asia/Bangkok. Later rows are inserted by the git pre-push hook, which bumps the version and marks the new row current.
+
+If no current row exists, return `404 NOT_FOUND` with message `Current patch version not found`.
+
 ---
 
 ## 14. Validation and conflict rules
@@ -1265,6 +1290,9 @@ The following items are not fully specified by the SRS or selected ERD area and 
 
 | Date | Author | Change |
 |---|---|---|
+| 2026-11-19 | thanthtooaung-coding | Documented public `GET /api/v1/patch-version` and the `application_patch_versions` current row. |
+| 2026-11-19 | thanthtooaung-coding | Documented shared `filter` query array (`field:op:value`) on all list APIs. |
+| 2026-11-19 | thanthtooaung-coding | Documented multi-column `sortBy` / `sortOrder` query arrays on list APIs; kept legacy `sortDirection` as an alias. |
 | 2026-11-12 | LCN-Alvin | Initial Phase 0 and Phase 1 API contract draft. Limited ERD review to Platform & Shared Permissions and Organization Structure & Identity. |
 | 2026-11-13 | LCN-Alvin | Added a consolidated API endpoint summary table grouped by Control, Workspace, and operational endpoints. |
 | 2026-11-12 | LCN-Alvin | Simplified all API routes into `/api/v1/control/` for Platform Admin and `/api/v1/workspace/` for Organization and Employee APIs. |
@@ -1272,3 +1300,9 @@ The following items are not fully specified by the SRS or selected ERD area and 
 ---
 
 **HRGo — Better Workplace Together**
+
+## Changed Logs
+
+| Date | Time | Author | Change |
+|---|---|---|---|
+| 2026-11-19 | 15:26 | thanthtooaung-coding | Documented public `GET /api/v1/patch-version` and the `application_patch_versions` current row. |

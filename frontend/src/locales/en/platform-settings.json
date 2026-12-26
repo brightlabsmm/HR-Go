@@ -1,0 +1,38 @@
+{
+  "title": "Platform Settings",
+  "description": "Manage global platform-level configuration key/value settings (all changes are audit-logged)",
+  "actions": {
+    "add": "Add Setting",
+    "edit": "Edit setting",
+    "save": "Save Setting",
+    "cancel": "Cancel"
+  },
+  "filters": {
+    "search_placeholder": "Search setting key or description..."
+  },
+  "columns": {
+    "key": "Setting Key",
+    "value": "Value",
+    "description": "Description",
+    "updated_at": "Last Updated",
+    "actions": "Actions"
+  },
+  "empty": {
+    "title": "No platform settings configured",
+    "description": "Add a platform configuration key to control global behavior."
+  },
+  "dialog": {
+    "edit_title": "Edit Platform Setting",
+    "add_title": "Add Platform Setting",
+    "description": "Updates are persisted immediately and recorded in the platform audit log.",
+    "key": "Key",
+    "key_placeholder": "default_session_ttl_hours",
+    "value": "Value",
+    "value_placeholder": "24",
+    "desc_label": "Description",
+    "desc_placeholder": "Describe what this platform setting controls..."
+  },
+  "toast": {
+    "saved": "Platform setting saved."
+  }
+}

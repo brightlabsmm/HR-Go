@@ -3,13 +3,14 @@ package repository
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 
 	"gorm.io/gorm"
 
 	"hrgo/backend/internal/modules/workspace/position/models"
 	"hrgo/backend/internal/modules/workspace/position/request"
+	"hrgo/backend/internal/shared/filtering"
+	"hrgo/backend/internal/shared/sorting"
 )
 
 type Repository interface {
@@ -83,6 +84,19 @@ func (r *repository) List(ctx context.Context, orgID string, q request.ListPosit
 		db = db.Where("status = ?", status)
 	}
 
+	posFilterCols := map[string]string{
+		"name":          "name",
+		"code":          "code",
+		"status":        "status",
+		"departmentid":  "department_id",
+		"department_id": "department_id",
+		"createdat":     "created_at",
+		"created_at":    "created_at",
+		"updatedat":     "updated_at",
+		"updated_at":    "updated_at",
+	}
+	db = filtering.Apply(db, q.Filter, filtering.Options{Allowed: posFilterCols})
+
 	var total int64
 	if err := db.Count(&total).Error; err != nil {
 		return nil, 0, err
@@ -98,20 +112,18 @@ func (r *repository) List(ctx context.Context, orgID string, q request.ListPosit
 	}
 	offset := (page - 1) * pageSize
 
-	sortBy := "created_at"
-	if strings.EqualFold(q.SortBy, "name") {
-		sortBy = "name"
-	} else if strings.EqualFold(q.SortBy, "code") {
-		sortBy = "code"
-	}
-
-	orderDir := "DESC"
-	if strings.EqualFold(q.SortDirection, "ASC") {
-		orderDir = "ASC"
-	}
-
 	var list []models.Position
-	err := db.Order(fmt.Sprintf("%s %s", sortBy, orderDir)).
+	err := sorting.Apply(db, q.SortBy, q.Orders(), sorting.Options{
+		Allowed: map[string]string{
+			"name":       "name",
+			"code":       "code",
+			"status":     "status",
+			"createdat":  "created_at",
+			"created_at": "created_at",
+		},
+		Default:      "created_at DESC",
+		DefaultOrder: "DESC",
+	}).
 		Limit(pageSize).
 		Offset(offset).
 		Find(&list).Error

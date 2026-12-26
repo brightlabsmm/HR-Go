@@ -1,14 +1,23 @@
+import type { SortingState } from "@tanstack/react-table"
+import { ClockIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router"
 
-import { DataTable } from "@/components/common/data-table"
-import { DataTableActions } from "@/components/common/data-table-actions"
-import { createDataTableColumns } from "@/components/common/data-table-columns"
+import {
+  createDataTableColumns,
+  DataTable,
+  DataTableActions,
+} from "@/components/common/data-table"
 import { IdentityCell } from "@/components/common/identity-cell"
 import { StatusBadge } from "@/components/common/status-badge"
-import { OrganizationStatusMenu } from "@/features/organizations/components/organization-status-menu"
+import {
+  getAvailableStatusTransitions,
+  OrganizationStatusMenuItems,
+} from "@/features/organizations/components/organization-status-menu"
+import { getCountryLabel } from "@/constants/countries"
 import { usePermissions } from "@/shared/hooks/use-permissions"
-import { formatDate } from "@/util/format-date"
+import { formatDate, formatDateTime } from "@/util/format-date"
+import { isDeletableOrganization } from "@/features/organizations/util/organization-rules"
 
 import type {
   Organization,
@@ -19,76 +28,144 @@ const column = createDataTableColumns<Organization>()
 
 interface OrganizationTableProps {
   data: Organization[]
+  sorting: SortingState
+  onSortingChange: (sorting: SortingState) => void
   onChangeStatus?: (organization: Organization, status: OrganizationStatus) => void
+  onDelete?: (organization: Organization) => void
 }
 
-export function OrganizationTable({ data, onChangeStatus }: OrganizationTableProps) {
+export function OrganizationTable({
+  data,
+  sorting,
+  onSortingChange,
+  onChangeStatus,
+  onDelete,
+}: OrganizationTableProps) {
   const { t, i18n } = useTranslation("organizations")
   const navigate = useNavigate()
   const { can } = usePermissions()
+  const canUpdate = can("platform.organization.update")
   const canChangeStatus = can("platform.organization.status.update")
+  const canDelete = can("platform.organization.delete")
   const columns = column.columns([
     column.accessor("displayName", {
+      id: "displayName",
       header: t("columns.name"),
+      enableSorting: true,
+      meta: { cellClassName: "max-w-[12rem] sm:min-w-44 sm:max-w-[14rem] md:max-w-none" },
       cell: ({ row }) => (
-        <IdentityCell
-          name={row.original.displayName}
-          secondary={row.original.legalName}
-        />
+        <div className="flex flex-col items-start gap-1">
+          <IdentityCell
+            name={row.original.displayName}
+            secondary={row.original.legalName}
+          />
+          <span className="sm:hidden">
+            <StatusBadge status={row.original.status} />
+          </span>
+        </div>
       ),
     }),
     column.accessor("organizationCode", {
+      id: "code",
       header: t("columns.code"),
+      enableSorting: true,
+      meta: { hideBelow: "sm" },
       cell: ({ getValue }) => (
         <span className="font-mono text-small-2 text-muted-foreground">{getValue()}</span>
       ),
     }),
     column.accessor("contactEmail", {
       header: t("columns.email"),
+      enableSorting: false,
+      meta: { hideBelow: "xl" },
       cell: ({ getValue }) => getValue() || "—",
     }),
     column.accessor("country", {
       header: t("columns.country"),
-      cell: ({ getValue }) => getValue() || "—",
+      enableSorting: false,
+      meta: { hideBelow: "2xl" },
+      cell: ({ getValue }) => getCountryLabel(getValue()),
     }),
     column.accessor("status", {
       header: t("columns.status"),
-      cell: ({ getValue }) => <StatusBadge status={getValue()} />,
+      enableSorting: true,
+      meta: { hideBelow: "sm" },
+      cell: ({ row, getValue }) => (
+        <div className="flex flex-col items-start gap-1">
+          <StatusBadge status={getValue()} />
+          {row.original.scheduledSuspendAt ? (
+            <span
+              title={formatDateTime(row.original.scheduledSuspendAt, i18n.language)}
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400"
+            >
+              <ClockIcon className="size-3" />
+              {t("suspend_dialog.scheduled_badge", "Suspension scheduled")}
+            </span>
+          ) : null}
+        </div>
+      ),
     }),
     column.accessor("createdAt", {
       header: t("created_at"),
+      enableSorting: true,
+      meta: { hideBelow: "2xl" },
       cell: ({ getValue }) => (
         <span className="text-muted-foreground">{formatDate(getValue(), i18n.language)}</span>
       ),
     }),
     column.display({
       id: "actions",
-      header: () => <span className="sr-only">{t("columns.actions")}</span>,
-      meta: { align: "end" },
-      cell: ({ row }) => (
-        <div className="flex items-center justify-end gap-0.5">
+      header: t("columns.actions"),
+      enableSorting: false,
+      enableHiding: false,
+      meta: {
+        align: "end",
+        headerClassName: "sticky right-0 z-20",
+        cellClassName:
+          "sticky right-0 z-[1] bg-surface group-hover/table-row:bg-accent/40",
+      },
+      cell: ({ row }) => {
+        const organization = row.original
+        const statusItems =
+          canChangeStatus && onChangeStatus
+            ? getAvailableStatusTransitions(organization.status)
+            : []
+
+        return (
           <DataTableActions
-            onEdit={() =>
-              void navigate(`/organizations/${row.original.id}/edit`)
+            onEdit={
+              canUpdate
+                ? () => void navigate(`/organizations/${organization.id}/edit`)
+                : undefined
+            }
+            extraItems={
+              statusItems.length > 0 ? (
+                <OrganizationStatusMenuItems
+                  organization={organization}
+                  onSelect={(status) => onChangeStatus?.(organization, status)}
+                />
+              ) : undefined
+            }
+            onDelete={
+              isDeletableOrganization(organization, canDelete) && onDelete
+                ? () => onDelete(organization)
+                : undefined
             }
           />
-          {canChangeStatus && onChangeStatus ? (
-            <OrganizationStatusMenu
-              organization={row.original}
-              onSelect={(status) => onChangeStatus(row.original, status)}
-            />
-          ) : null}
-        </div>
-      ),
+        )
+      },
     }),
   ])
 
   return (
     <DataTable
+      tableId="organizations"
       columns={columns}
       data={data}
       getRowId={(organization) => organization.id}
       label={t("title")}
+      sorting={sorting}
+      onSortingChange={onSortingChange}
       onRowClick={(organization) => void navigate(`/organizations/${organization.id}`)}
     />
   )

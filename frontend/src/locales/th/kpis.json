@@ -1,0 +1,65 @@
+{
+  "title": "การประเมิน KPI",
+  "description": "ติดตามและจัดการคะแนนตัวชี้วัดผลงาน (KPI) และประวัติการประเมินของพนักงาน",
+  "actions": {
+    "record": "บันทึก KPI",
+    "save_changes": "บันทึกการเปลี่ยนแปลง"
+  },
+  "filters": {
+    "search_placeholder": "ค้นหาชื่อ KPI หรือพนักงาน...",
+    "all_employees": "พนักงานทั้งหมด"
+  },
+  "columns": {
+    "employee": "พนักงาน",
+    "employee_code": "รหัสพนักงาน",
+    "metric": "ตัวชี้วัด KPI",
+    "score": "คะแนน",
+    "evaluation_date": "วันที่ประเมิน",
+    "evaluator": "ผู้ประเมิน",
+    "notes": "หมายเหตุ",
+    "actions": "การทำงาน",
+    "created_at": "วันที่สร้าง",
+    "updated_at": "วันที่อัปเดต"
+  },
+  "empty": {
+    "title": "ไม่พบข้อมูล KPI",
+    "description": "บันทึกการประเมิน KPI ของพนักงานเพื่อติดตามผลงาน"
+  },
+  "form": {
+    "edit_title": "แก้ไขการประเมิน KPI",
+    "create_title": "บันทึกการประเมิน KPI",
+    "edit_subtitle": "อัปเดตรายละเอียดการประเมิน KPI ของพนักงาน",
+    "create_subtitle": "กรอกคะแนน วันที่ และหมายเหตุการประเมินสำหรับพนักงาน",
+    "section_legend": "ข้อมูลการประเมิน KPI",
+    "section_description": "เลือกพนักงานและระบุตัวชี้วัด คะแนน และวันที่ประเมิน",
+    "select_employee": "เลือกพนักงาน",
+    "metric_label": "ชื่อตัวชี้วัด KPI",
+    "metric_placeholder": "Q4 Delivery Quality",
+    "notes_placeholder": "หมายเหตุการประเมิน...",
+    "not_found": "ไม่พบข้อมูลการประเมิน KPI"
+  },
+  "detail": {
+    "fallback_title": "การประเมิน KPI",
+    "section_title": "รายละเอียดการประเมิน",
+    "score_badge": "คะแนน: {{score}}"
+  },
+  "validation": {
+    "employee_required": "กรุณาเลือกพนักงาน",
+    "metric_required": "กรุณาระบุชื่อตัวชี้วัด KPI",
+    "metric_max": "ชื่อตัวชี้วัด KPI ต้องไม่เกิน 200 ตัวอักษร",
+    "score_required": "กรุณาระบุคะแนน",
+    "score_range": "คะแนนต้องอยู่ระหว่าง 0 ถึง 1000",
+    "date_required": "กรุณาระบุวันที่ประเมิน",
+    "notes_max": "หมายเหตุต้องไม่เกิน 2000 ตัวอักษร"
+  },
+  "delete_dialog": {
+    "title": "ลบการประเมิน KPI?",
+    "description": "การดำเนินการนี้จะลบรายการประเมิน KPI นี้อย่างถาวร",
+    "description_item": "ต้องการลบ \"{{name}}\" สำหรับ {{employee}} อย่างถาวรหรือไม่?"
+  },
+  "toast": {
+    "created": "บันทึกการประเมิน KPI แล้ว",
+    "updated": "อัปเดตการประเมิน KPI แล้ว",
+    "deleted": "ลบรายการ KPI แล้ว"
+  }
+}

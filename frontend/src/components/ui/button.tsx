@@ -11,9 +11,9 @@ const buttonVariants = cva(
         default:
           "bg-primary text-primary-foreground hover:bg-primary/90 disabled:bg-primary disabled:text-primary-foreground disabled:opacity-45",
         secondary:
-          "border-border bg-surface text-foreground hover:bg-accent disabled:border-transparent disabled:bg-off-white disabled:text-grey",
+          "border-border bg-surface text-foreground hover:bg-accent disabled:border-transparent disabled:bg-off-white disabled:text-grey dark:disabled:bg-muted dark:disabled:text-muted-foreground",
         outline:
-          "border-border bg-surface text-foreground hover:bg-accent disabled:border-transparent disabled:bg-off-white disabled:text-grey",
+          "border-border bg-surface text-foreground hover:bg-accent disabled:border-transparent disabled:bg-off-white disabled:text-grey dark:disabled:bg-muted dark:disabled:text-muted-foreground",
         ghost:
           "bg-transparent text-primary hover:bg-accent disabled:bg-transparent disabled:text-primary/45",
         destructive:

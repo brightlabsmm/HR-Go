@@ -1,7 +1,9 @@
 {
   "title": "职位",
+  "not_found": "未找到职位。",
   "subtitle": "管理职位，可选关联部门。",
   "add": "添加职位",
+  "search_placeholder": "按代码或职位名称搜索",
   "all_status": "全部状态",
   "all_departments": "全部部门",
   "columns": {
@@ -14,6 +16,12 @@
     "title": "停用该职位？",
     "description": "将停用 {{name}}。",
     "confirm": "停用"
+  },
+  "delete": {
+    "title": "停用 {{name}}？",
+    "description": "将停用 {{name}}。",
+    "confirm": "停用",
+    "success": "已停用该职位。"
   },
   "form": {
     "create_title": "添加职位",
@@ -28,7 +36,9 @@
     "cancel": "取消",
     "errors": {
       "code": "请填写职位代码。",
-      "name": "请填写职位名称。"
+      "name": "请填写职位名称。",
+      "name_max": "职位名称不得超过 150 个字符。",
+      "code_max": "职位代码（含前缀）不得超过 50 个字符。"
     }
   },
   "empty": {
@@ -36,6 +46,10 @@
     "description": "添加职位以定义组织中的岗位。"
   },
   "sections": {
-    "details": "职位详情"
+    "details": "职位详情",
+    "employees": "该职位员工",
+    "empty_employees": "该职位暂无员工。",
+    "branch": "分支",
+    "view_all": "查看全部"
   }
 }

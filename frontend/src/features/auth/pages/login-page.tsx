@@ -61,12 +61,16 @@ export function LoginPage() {
     setAuthError(null)
 
     try {
-      await loginMutation.mutateAsync({
+      const session = await loginMutation.mutateAsync({
         password: values.password,
         ...("email" in values ? { email: values.email } : {}),
         ...("identifier" in values ? { identifier: values.identifier } : {}),
       })
-      void navigate("/")
+      if (session.user.mustChangePassword) {
+        void navigate("/change-password", { replace: true })
+      } else {
+        void navigate("/", { replace: true })
+      }
     } catch (error) {
       setAuthError(getAuthErrorAlert(error, t))
     }
@@ -80,7 +84,7 @@ export function LoginPage() {
       variants={slideUp}
     >
       <div className="flex flex-col">
-        <h1 className="text-title-1 font-semibold tracking-[-0.01em] text-secondary">
+        <h1 className="text-title-1 font-semibold tracking-[-0.01em] text-foreground">
           {t("login.title")}
         </h1>
         <p className="mt-1.5 mb-9 text-body-2 text-muted-foreground">
@@ -98,12 +102,13 @@ export function LoginPage() {
             description={authError.description}
           />
         ) : null}
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col">
           {isPlatform ? (
             <FormTextInput
               control={loginForm.control}
               name={"email" as never}
               type="email"
+              reserveErrorSpace
               autoComplete="username"
               label={t("login.email_label")}
               placeholder={t("login.email_placeholder")}
@@ -112,6 +117,7 @@ export function LoginPage() {
             <FormTextInput
               control={loginForm.control}
               name={"identifier" as never}
+              reserveErrorSpace
               autoComplete="username"
               label={t("login.identifier_label")}
               placeholder={t("login.identifier_placeholder")}
@@ -120,6 +126,7 @@ export function LoginPage() {
           <FormPasswordInput
             control={loginForm.control}
             name={"password" as never}
+            reserveErrorSpace
             autoComplete="current-password"
             label={t("login.password_label")}
             placeholder={t("login.password_placeholder")}
@@ -133,7 +140,7 @@ export function LoginPage() {
           {t("login.submit_button")}
         </Button>
       </form>
-      <div className="flex flex-col gap-5">
+      <div className="mt-6 flex flex-col gap-5">
         <div className="flex items-center gap-2">
           <div className="h-px flex-1 bg-grey" />
           <span className="text-body-2 text-grey">{t("login.or")}</span>

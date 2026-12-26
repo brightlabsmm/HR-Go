@@ -1,0 +1,65 @@
+{
+  "title": "KPI Evaluations",
+  "description": "Track and manage employee Key Performance Indicator scores and evaluation history",
+  "actions": {
+    "record": "Record KPI",
+    "save_changes": "Save Changes"
+  },
+  "filters": {
+    "search_placeholder": "Search KPI name or employee...",
+    "all_employees": "All employees"
+  },
+  "columns": {
+    "employee": "Employee",
+    "employee_code": "Employee Code",
+    "metric": "KPI Metric",
+    "score": "Score",
+    "evaluation_date": "Evaluation Date",
+    "evaluator": "Evaluator",
+    "notes": "Notes",
+    "actions": "Actions",
+    "created_at": "Created At",
+    "updated_at": "Updated At"
+  },
+  "empty": {
+    "title": "No KPI records found",
+    "description": "Record employee KPI evaluations to track performance over time."
+  },
+  "form": {
+    "edit_title": "Edit KPI Evaluation",
+    "create_title": "Record KPI Evaluation",
+    "edit_subtitle": "Update the employee's KPI evaluation details.",
+    "create_subtitle": "Enter the evaluation score, date, and remarks for the employee.",
+    "section_legend": "KPI Evaluation Information",
+    "section_description": "Select the employee and enter their KPI metric, score, and evaluation date.",
+    "select_employee": "Select employee",
+    "metric_label": "KPI Metric Name",
+    "metric_placeholder": "Q4 Delivery Quality",
+    "notes_placeholder": "Performance review notes...",
+    "not_found": "KPI evaluation record not found."
+  },
+  "detail": {
+    "fallback_title": "KPI Evaluation",
+    "section_title": "Evaluation Details",
+    "score_badge": "Score: {{score}}"
+  },
+  "validation": {
+    "employee_required": "Employee is required.",
+    "metric_required": "KPI metric name is required.",
+    "metric_max": "KPI metric name must not exceed 200 characters.",
+    "score_required": "Score is required.",
+    "score_range": "Score must be between 0 and 1000.",
+    "date_required": "Evaluation date is required.",
+    "notes_max": "Notes must not exceed 2000 characters."
+  },
+  "delete_dialog": {
+    "title": "Delete KPI Evaluation?",
+    "description": "This action permanently deletes this KPI evaluation record.",
+    "description_item": "This will permanently delete \"{{name}}\" for {{employee}}."
+  },
+  "toast": {
+    "created": "KPI evaluation recorded.",
+    "updated": "KPI evaluation updated.",
+    "deleted": "KPI record deleted."
+  }
+}

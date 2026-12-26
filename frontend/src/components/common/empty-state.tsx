@@ -5,7 +5,7 @@ import type { ReactNode } from "react"
 interface EmptyStateProps {
   illustration: ReactNode
   title: string
-  description: string
+  description?: string
   className?: string
   children?: ReactNode
 }
@@ -25,10 +25,12 @@ export function EmptyState({
       )}
     >
       {illustration}
-      <h2 className="mt-8 text-title-2 font-semibold text-secondary">{title}</h2>
-      <p className="mt-2 max-w-lg text-small-1 text-muted-foreground">
-        {description}
-      </p>
+      <h2 className="mt-8 text-title-2 font-semibold text-foreground">{title}</h2>
+      {description ? (
+        <p className="mt-2 max-w-lg text-small-1 text-muted-foreground">
+          {description}
+        </p>
+      ) : null}
       {children ? <div className="mt-6">{children}</div> : null}
     </div>
   )

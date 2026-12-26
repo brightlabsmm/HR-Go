@@ -13,7 +13,7 @@ Migrations are hand-written SQL in `backend/migrations/`. There is no GORM `Auto
    ```bash
    ls backend/migrations
    ```
-   Take the highest `NNN_` prefix, add one (zero-padded to 3 digits), and name it `NNN_<short_snake_description>.sql`. Today the files are `001_phase0_phase1_schema.sql` and `002_organization_settings.sql`, so the next is `003_...`.
+   Take the highest `NNN_` prefix, add one (zero-padded to 3 digits), and name it `NNN_<short_snake_description>.sql`. Check the current highest number with the `ls` above rather than assuming one.
 
 2. **Write idempotent statements** (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, `ON CONFLICT ... DO NOTHING`). The runner splits on `;` outside `$$ ... $$` blocks, so avoid stray semicolons in comments or strings, and keep DO blocks inside `$$`.
 

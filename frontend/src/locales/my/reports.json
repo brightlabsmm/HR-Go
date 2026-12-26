@@ -1,0 +1,117 @@
+{
+  "org": {
+    "title": "အဖွဲ့အစည်း အစီရင်ခံစာများ",
+    "description": "ဝန်ထမ်း၊ ဌာနခွဲ၊ ဌာန၊ ရုံးတက်ချိန်၊ အချိန်ပို၊ ခွင့်၊ အဆိုင်း၊ ရုံးပိတ်ရက်၊ အလုပ်ထွက်နှင့် KPI အစီရင်ခံစာများ ထုတ်ယူရန်",
+    "tabs": {
+      "core": "အဓိက အစီရင်ခံစာများ",
+      "definitions": "ပုံစံသတ်မှတ်ချက်နှင့် Form များ",
+      "runs": "ထုတ်ယူမှု မှတ်တမ်း"
+    }
+  },
+  "platform": {
+    "title": "Platform အစီရင်ခံစာများ",
+    "description": "အဖွဲ့အစည်းများနှင့် ဝန်ထမ်းစာရင်း အစီရင်ခံစာများ ကြည့်ရှုထုတ်ယူရန်နှင့် Form များ စီမံရန်",
+    "tabs": {
+      "overview": "အဖွဲ့အစည်း အနှစ်ချုပ်",
+      "employees": "ဝန်ထမ်းစာရင်း",
+      "definitions": "ပုံစံသတ်မှတ်ချက်နှင့် Form များ",
+      "runs": "ထုတ်ယူမှု မှတ်တမ်း"
+    },
+    "def_dialog_title": "Platform အစီရင်ခံစာ ပုံစံသစ် ဖန်တီးရန်",
+    "def_dialog_desc": "Platform အဆင့် စိတ်ကြိုက် အစီရင်ခံစာ ပုံစံသတ်မှတ်ချက် ဖန်တီးပါ။",
+    "forms_dialog_title": "Platform အစီရင်ခံစာ Form များ",
+    "source_organizations": "အဖွဲ့အစည်းများ",
+    "source_employees": "ဝန်ထမ်းများ"
+  },
+  "sources": {
+    "employees": "ဝန်ထမ်းများ",
+    "branches": "ဌာနခွဲများ",
+    "departments": "ဌာနများ",
+    "attendance": "ရုံးတက်ချိန်",
+    "overtime": "အချိန်ပို",
+    "leave": "ခွင့်",
+    "shifts": "အဆိုင်းများ",
+    "holidays": "ရုံးပိတ်ရက်များ",
+    "exits": "အလုပ်ထွက်စာရင်း",
+    "kpis": "KPI များ"
+  },
+  "actions": {
+    "export_csv": "CSV ထုတ်ယူရန်",
+    "export_excel": "Excel ထုတ်ယူရန်",
+    "new_definition": "ပုံစံသတ်မှတ်ချက်အသစ်",
+    "new_def_short": "ပုံစံအသစ်",
+    "forms": "Form များ",
+    "csv": "CSV",
+    "excel": "Excel",
+    "add_field": "Field ထည့်ရန်",
+    "remove": "ဖယ်ရှားရန်",
+    "save_form": "Form ဗားရှင်း သိမ်းရန်",
+    "save_form_short": "Form သိမ်းရန်",
+    "create_definition": "ပုံစံ ဖန်တီးရန်",
+    "cancel": "ပယ်ဖျက်ရန်",
+    "close": "ပိတ်ရန်"
+  },
+  "filters": {
+    "search_rows": "အစီရင်ခံစာ မှတ်တမ်း ရှာရန်...",
+    "search_defs": "အစီရင်ခံစာ ပုံစံ ရှာရန်...",
+    "search_org": "အဖွဲ့အစည်း ရှာရန်...",
+    "search_emp_org": "ဝန်ထမ်း သို့မဟုတ် အဖွဲ့အစည်း ရှာရန်...",
+    "all_branches": "ဌာနခွဲ အားလုံး",
+    "all_departments": "ဌာန အားလုံး",
+    "all_status": "အခြေအနေ အားလုံး",
+    "default_columns": "မူလ ကော်လံများ",
+    "status_active": "အသုံးပြုဆဲ",
+    "status_pending": "စောင့်ဆိုင်းဆဲ",
+    "status_suspended": "ဆိုင်းငံ့ထားသည်",
+    "status_inactive": "ပိတ်ထားသည်",
+    "status_resigned": "နှုတ်ထွက်ပြီး",
+    "status_terminated": "ရပ်စဲပြီး"
+  },
+  "columns": {
+    "code": "Code",
+    "report_name": "အစီရင်ခံစာ အမည်",
+    "data_source": "Data Source",
+    "source": "Source",
+    "status": "အခြေအနေ",
+    "actions": "လုပ်ဆောင်ချက်များ",
+    "report": "အစီရင်ခံစာ",
+    "rows": "အရေအတွက်",
+    "generated_at": "ထုတ်ယူသည့်အချိန်",
+    "export": "ထုတ်ယူရန်",
+    "system_default": "စနစ်မူလ"
+  },
+  "footer": {
+    "records_showing": "မှတ်တမ်း {{count}} ခု · {{name}}",
+    "records_included": "မှတ်တမ်း {{count}} ခု ပါဝင်သည်",
+    "generated": "ထုတ်ယူချိန် {{date}}"
+  },
+  "empty": {
+    "defs_title": "အစီရင်ခံစာ ပုံစံ မရှိသေးပါ",
+    "defs_desc": "စိတ်ကြိုက် အစီရင်ခံစာ Form များ ဖန်တီးပါ။",
+    "runs_title": "ထုတ်ယူထားသော မှတ်တမ်း မရှိသေးပါ",
+    "runs_desc": "ထုတ်ယူပြီးသော အစီရင်ခံစာများကို ဤနေရာတွင် ကြည့်ရှုပြန်လည်ထုတ်ယူနိုင်ပါသည်။"
+  },
+  "dialog": {
+    "org_def_title": "စိတ်ကြိုက် အစီရင်ခံစာ ပုံစံ ဖန်တီးရန်",
+    "org_def_desc": "HR data source နှင့် ချိတ်ဆက်မည့် စိတ်ကြိုက် အစီရင်ခံစာ ပုံစံ ဖန်တီးပါ။",
+    "report_code": "Report Code",
+    "report_name": "အစီရင်ခံစာ အမည်",
+    "source_type": "Source အမျိုးအစား",
+    "forms_title": "အစီရင်ခံစာ Form နှင့် Field များ",
+    "forms_desc": "ဤအစီရင်ခံစာအတွက် ဗားရှင်းအလိုက် Form ပုံစံများ စီမံပါ။",
+    "existing_forms": "ရှိပြီးသား Form များ",
+    "no_fields": "စိတ်ကြိုက် Field မရှိသေးပါ",
+    "add_form_version": "Form ဗားရှင်းအသစ် ထည့်ရန်",
+    "form_name": "Form အမည်",
+    "fields": "Field များ",
+    "field_key": "fieldKey",
+    "field_label": "ပြသမည့် အမည်"
+  },
+  "toast": {
+    "exported": "အစီရင်ခံစာကို {{format}} ဖြင့် ထုတ်ယူပြီးပါပြီ။",
+    "def_created": "အစီရင်ခံစာ ပုံစံ ဖန်တီးပြီးပါပြီ။",
+    "def_deleted": "အစီရင်ခံစာ ပုံစံ ဖျက်ပြီးပါပြီ။",
+    "form_saved": "Form သိမ်းဆည်းပြီးပါပြီ။",
+    "form_deleted": "Form ဖျက်ပြီးပါပြီ။"
+  }
+}

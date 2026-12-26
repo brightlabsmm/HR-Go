@@ -11,6 +11,7 @@ interface UserDetailHeaderProps {
   backLabel?: string
   description?: ReactNode
   actions?: ReactNode
+  leading?: ReactNode
 }
 
 export function UserDetailHeader({
@@ -19,6 +20,7 @@ export function UserDetailHeader({
   backLabel,
   description,
   actions,
+  leading,
 }: UserDetailHeaderProps) {
   const { t } = useTranslation("users")
   const { data: user } = useUserQuery(userId)
@@ -30,6 +32,7 @@ export function UserDetailHeader({
       title={user?.fullName ?? t("detail.title")}
       description={description}
       actions={actions}
+      leading={leading}
       meta={user ? <StatusBadge status={user.status} /> : null}
     />
   )

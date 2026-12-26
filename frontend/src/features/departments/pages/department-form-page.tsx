@@ -1,5 +1,6 @@
 import { useMemo } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { LayersIcon } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { useNavigate, useParams } from "react-router"
@@ -14,7 +15,9 @@ import { FormFieldGrid } from "@/components/common/form-field-grid"
 import { FormPageHeader } from "@/components/common/form-page-header"
 import { FormSection, formStackClassName } from "@/components/common/form-section"
 import { NotFoundState } from "@/components/common/not-found-state"
+import { StayAfterCreateCheckbox } from "@/components/common/stay-after-create-checkbox"
 import { Button } from "@/components/ui/button"
+import { useStayAfterCreate } from "@/shared/hooks/use-stay-after-create"
 import { useBranchesQuery } from "@/shared/queries/branch.query"
 import {
   useCreateDepartmentMutation,
@@ -31,19 +34,25 @@ export function DepartmentFormPage() {
   const branchesQuery = useBranchesQuery({ status: "active", limit: 100 })
   const createMutation = useCreateDepartmentMutation()
   const updateMutation = useUpdateDepartmentMutation()
+  const { stayAfterCreate, setStayAfterCreate, finishCreate } =
+    useStayAfterCreate("/departments")
   const isPending = createMutation.isPending || updateMutation.isPending
   const isLoading = isEdit && departmentQuery.isPending
   const schema = useMemo(
     () =>
       z.object({
-        departmentName: z.string().trim().min(1, t("form.errors.name")),
+        departmentName: z
+          .string()
+          .trim()
+          .min(1, t("form.errors.name"))
+          .max(150, t("form.errors.name_max")),
         branchId: z.string(),
       }),
     [t]
   )
   type FormValues = z.infer<typeof schema>
   const department = departmentQuery.data
-  const { control, handleSubmit, setError } = useForm<FormValues>({
+  const { control, handleSubmit, setError, reset } = useForm<FormValues>({
     resolver: zodResolver(schema),
     values: {
       departmentName: department?.departmentName ?? "",
@@ -63,7 +72,7 @@ export function DepartmentFormPage() {
   }
 
   return (
-    <section className="flex flex-col gap-8 pb-6">
+    <section className="flex min-h-full flex-1 flex-col gap-6">
       <FormPageHeader
         title={isEdit ? t("form.edit_title") : t("form.create_title")}
         subtitle={isEdit ? department?.departmentName : t("subtitle")}
@@ -86,6 +95,13 @@ export function DepartmentFormPage() {
                 departmentName: values.departmentName.trim(),
                 branchId,
               })
+              finishCreate(() =>
+                reset({
+                  departmentName: "",
+                  branchId: "none",
+                })
+              )
+              return
             }
             void navigate("/departments")
           } catch (error) {
@@ -93,7 +109,7 @@ export function DepartmentFormPage() {
           }
         })}
       >
-        <FormSection legend={t("sections.details")}>
+        <FormSection legend={t("sections.details")} icon={<LayersIcon />}>
           {isLoading ? (
             <FormSkeleton fields={2} columns={2} />
           ) : (
@@ -102,6 +118,7 @@ export function DepartmentFormPage() {
                 control={control}
                 name="departmentName"
                 required
+                maxLength={150}
                 label={t("form.name")}
                 disabled={isPending}
               />
@@ -115,7 +132,17 @@ export function DepartmentFormPage() {
             </FormFieldGrid>
           )}
         </FormSection>
-        <FormActions>
+        <FormActions
+          start={
+            isEdit ? undefined : (
+              <StayAfterCreateCheckbox
+                checked={stayAfterCreate}
+                onCheckedChange={setStayAfterCreate}
+                disabled={isPending}
+              />
+            )
+          }
+        >
           <Button
             type="button"
             variant="outline"

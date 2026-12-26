@@ -6,10 +6,11 @@
   "all_status": "အခြေအနေအားလုံး",
   "not_found": "User မတွေ့ပါ။",
   "columns": {
+    "name": "အမည်",
+    "email": "Email",
     "status": "အခြေအနေ",
     "role": "Role",
-    "actions": "လုပ်ဆောင်ချက်များ",
-    "name": "အမည်"
+    "actions": "လုပ်ဆောင်ချက်များ"
   },
   "create": {
     "title": "Platform user အသစ်",
@@ -25,6 +26,11 @@
     "title": "User ကို ပိတ်မလား?",
     "description": "ဤ platform user ကို inactive အဖြစ် သတ်မှတ်မည်။",
     "confirm": "ပိတ်ရန်"
+  },
+  "reactivate": {
+    "title": "User ကို ပြန်ဖွင့်မလား?",
+    "description": "ဤ platform user ကို active အဖြစ် ပြန်သတ်မှတ်မည်။",
+    "confirm": "ပြန်ဖွင့်ရန်"
   },
   "form": {
     "email": "Email",
