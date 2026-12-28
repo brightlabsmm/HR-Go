@@ -92,6 +92,13 @@ export function EmployeeLifecycleSections({
   const [contractEnd, setContractEnd] = useState("")
   const [contractNotes, setContractNotes] = useState("")
 
+  const [deleteContractTarget, setDeleteContractTarget] = useState<
+    (typeof contracts)[number] | null
+  >(null)
+  const [deleteDocTarget, setDeleteDocTarget] = useState<
+    (typeof documents)[number] | null
+  >(null)
+
   const [showDocDialog, setShowDocDialog] = useState(false)
   const [docType, setDocType] = useState("NRC")
   const [docName, setDocName] = useState("")
@@ -170,15 +177,7 @@ export function EmployeeLifecycleSections({
                           type="button"
                           variant="ghost"
                           size="icon-sm"
-                          onClick={() =>
-                            deleteContractMut.mutate(
-                              { employeeId, contractId: c.id },
-                              {
-                                onSuccess: () => toast.success("Contract deleted."),
-                                onError: (err) => notifyApiError(err),
-                              }
-                            )
-                          }
+                          onClick={() => setDeleteContractTarget(c)}
                         >
                           <Trash2Icon className="size-4 text-destructive" />
                         </Button>
@@ -249,15 +248,7 @@ export function EmployeeLifecycleSections({
                           type="button"
                           variant="ghost"
                           size="icon-sm"
-                          onClick={() =>
-                            deleteDocMut.mutate(
-                              { employeeId, documentId: doc.id },
-                              {
-                                onSuccess: () => toast.success("Document removed."),
-                                onError: (err) => notifyApiError(err),
-                              }
-                            )
-                          }
+                          onClick={() => setDeleteDocTarget(doc)}
                         >
                           <Trash2Icon className="size-4 text-destructive" />
                         </Button>
@@ -662,6 +653,49 @@ export function EmployeeLifecycleSections({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteContractTarget)}
+        title={t("delete_contract_dialog.title")}
+        description={t("delete_contract_dialog.description", {
+          date: formatDate(deleteContractTarget?.startDate, i18n.language),
+        })}
+        isPending={deleteContractMut.isPending}
+        onOpenChange={(open) => {
+          if (!open) setDeleteContractTarget(null)
+        }}
+        onConfirm={() => {
+          if (!deleteContractTarget) return
+          deleteContractMut.mutate({ employeeId, contractId: deleteContractTarget.id }, {
+            onSuccess: () => {
+              setDeleteContractTarget(null)
+              toast.success("Contract deleted.")
+            },
+            onError: (err) => notifyApiError(err),
+          })
+        }}
+      />
+      <ConfirmDialog
+        open={Boolean(deleteDocTarget)}
+        title={t("delete_document_dialog.title")}
+        description={t("delete_document_dialog.description", {
+          name: deleteDocTarget?.documentName ?? "",
+        })}
+        isPending={deleteDocMut.isPending}
+        onOpenChange={(open) => {
+          if (!open) setDeleteDocTarget(null)
+        }}
+        onConfirm={() => {
+          if (!deleteDocTarget) return
+          deleteDocMut.mutate({ employeeId, documentId: deleteDocTarget.id }, {
+            onSuccess: () => {
+              setDeleteDocTarget(null)
+              toast.success("Document removed.")
+            },
+            onError: (err) => notifyApiError(err),
+          })
+        }}
+      />
     </>
   )
 }

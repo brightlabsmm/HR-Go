@@ -1,5 +1,5 @@
 import { useId } from "react"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 import { motion } from "framer-motion"
 import type { LucideIcon } from "lucide-react"
 import { NavLink } from "react-router"

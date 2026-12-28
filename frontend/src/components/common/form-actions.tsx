@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 import { motion } from "framer-motion"
 
 import { useMotionVariants } from "@/shared/hooks/use-motion-variants"

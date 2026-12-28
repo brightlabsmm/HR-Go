@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next"
 import { useSearchParams } from "react-router"
 
 import { notifyApiError } from "@/app/api/feedback"
+import { ConfirmDialog } from "@/components/common/confirm-dialog"
 import {
   createDataTableColumns,
   DataTable,
@@ -79,7 +80,7 @@ import type {
   LeaveType,
 } from "@/shared/services/leave.service"
 import { toast } from "@/shared/stores/toast.store"
-import { formatDate } from "@/util/format-date"
+import { formatDate, formatLocalDateInput } from "@/util/format-date"
 import { parsePageParam, parsePageSizeParam } from "@/util/pagination"
 
 type TabKey = "requests" | "balances" | "types"
@@ -90,7 +91,7 @@ const adjCol = createDataTableColumns<LeaveAdjustmentItem>()
 const typeCol = createDataTableColumns<LeaveType>()
 
 export function LeaveListPage() {
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation("leave")
   const [searchParams, setSearchParams] = useSearchParams()
   const { can } = usePermissions()
   const canCreate = can("org.leave.create")
@@ -151,11 +152,11 @@ export function LeaveListPage() {
   )
   const [reqEmpId, setReqEmpId] = useState("")
   const [reqTypeId, setReqTypeId] = useState("")
-  const [reqStartDate, setReqStartDate] = useState(
-    new Date().toISOString().slice(0, 10)
+  const [reqStartDate, setReqStartDate] = useState(() =>
+    formatLocalDateInput(new Date())
   )
-  const [reqEndDate, setReqEndDate] = useState(
-    new Date().toISOString().slice(0, 10)
+  const [reqEndDate, setReqEndDate] = useState(() =>
+    formatLocalDateInput(new Date())
   )
   const [reqHalfDay, setReqHalfDay] = useState(false)
   const [reqReason, setReqReason] = useState("")
@@ -197,6 +198,9 @@ export function LeaveListPage() {
   const [showTypeDialog, setShowTypeDialog] = useState(false)
   const [editingType, setEditingType] = useState<LeaveType | null>(null)
   const [ruleType, setRuleType] = useState<LeaveType | null>(null)
+  const [deleteTypeTarget, setDeleteTypeTarget] = useState<LeaveType | null>(
+    null
+  )
 
   const employees = useMemo(
     () => employeesQuery.data?.items ?? [],
@@ -552,12 +556,7 @@ export function LeaveListPage() {
               variant="outline"
               title="Delete leave type"
               disabled={deleteTypeMut.isPending}
-              onClick={() =>
-                deleteTypeMut.mutate(row.original.id, {
-                  onSuccess: () => toast.success("Leave type deleted."),
-                  onError: (err) => notifyApiError(err),
-                })
-              }
+              onClick={() => setDeleteTypeTarget(row.original)}
             >
               <Trash2Icon className="size-4 text-destructive" />
             </Button>
@@ -1150,7 +1149,7 @@ export function LeaveListPage() {
         open={Boolean(detailId)}
         onOpenChange={(open) => !open && setDetailId("")}
       >
-        <DialogContent className="max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Leave Request Details</DialogTitle>
             <DialogDescription>
@@ -1462,6 +1461,29 @@ export function LeaveListPage() {
         existingRule={ruleType ? rulesByType.get(ruleType.id) : undefined}
         workflowItems={workflowItems}
         onClose={() => setRuleType(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTypeTarget)}
+        title={t("types.delete_dialog.title")}
+        description={t("types.delete_dialog.description", {
+          name: deleteTypeTarget?.name ?? "",
+          code: deleteTypeTarget?.code ?? "",
+        })}
+        isPending={deleteTypeMut.isPending}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTypeTarget(null)
+        }}
+        onConfirm={() => {
+          if (!deleteTypeTarget) return
+          deleteTypeMut.mutate(deleteTypeTarget.id, {
+            onSuccess: () => {
+              setDeleteTypeTarget(null)
+              toast.success("Leave type deleted.")
+            },
+            onError: (err) => notifyApiError(err),
+          })
+        }}
       />
     </MotionStack>
   )

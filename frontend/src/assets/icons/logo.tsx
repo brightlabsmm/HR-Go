@@ -1,5 +1,5 @@
 import { useId, type SVGProps } from "react"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 
 export function Logo({ className, ...props }: SVGProps<SVGSVGElement>) {
   const filterId = useId()

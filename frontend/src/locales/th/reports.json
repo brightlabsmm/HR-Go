@@ -113,5 +113,13 @@
     "def_deleted": "ลบคำนิยามรายงานแล้ว",
     "form_saved": "บันทึกแบบฟอร์มรายงานแล้ว",
     "form_deleted": "ลบแบบฟอร์มแล้ว"
+  },
+  "delete_def_dialog": {
+    "title": "ลบคำนิยามรายงาน?",
+    "description": "ต้องการลบ {{name}} หรือไม่?"
+  },
+  "delete_form_dialog": {
+    "title": "ลบแบบฟอร์ม?",
+    "description": "ต้องการลบ {{name}} หรือไม่?"
   }
 }

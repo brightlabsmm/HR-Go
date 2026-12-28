@@ -28,10 +28,7 @@ import {
   useUpdateKPIMutation,
 } from "@/shared/queries/kpi.query"
 import { toast } from "@/shared/stores/toast.store"
-
-function todayISO() {
-  return new Date().toISOString().slice(0, 10)
-}
+import { formatLocalDateInput } from "@/util/format-date"
 
 export function KPIFormPage() {
   const { t } = useTranslation("kpis")
@@ -105,7 +102,7 @@ export function KPIFormPage() {
       employeeId: record?.employeeId ?? "",
       kpiName: record?.kpiName ?? "",
       score: record ? String(record.score) : "85",
-      evaluationDate: record?.evaluationDate?.slice(0, 10) ?? todayISO(),
+      evaluationDate: record?.evaluationDate?.slice(0, 10) ?? formatLocalDateInput(new Date()),
       notes: record?.notes ?? "",
     },
   })
@@ -165,7 +162,7 @@ export function KPIFormPage() {
                   employeeId: "",
                   kpiName: "",
                   score: "85",
-                  evaluationDate: todayISO(),
+                  evaluationDate: formatLocalDateInput(new Date()),
                   notes: "",
                 })
               )

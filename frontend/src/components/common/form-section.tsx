@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { FileTextIcon, TriangleAlertIcon } from "lucide-react"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 
 import { FieldDescription, FieldLegend, FieldSet } from "@/components/ui/field"
 

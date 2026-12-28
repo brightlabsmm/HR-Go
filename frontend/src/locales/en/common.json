@@ -69,7 +69,15 @@
     "active": "Active",
     "inactive": "Inactive",
     "suspended": "Suspended",
-    "pending": "Pending"
+    "pending": "Pending",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "cancelled": "Cancelled",
+    "completed": "Completed",
+    "failed": "Failed",
+    "probation": "Probation",
+    "resigned": "Resigned",
+    "terminated": "Terminated"
   },
   "suspension_warning": {
     "title": "Important Notice: Organization Suspension Scheduled",

@@ -225,7 +225,7 @@ export function PlatformAuditLogListPage() {
         open={Boolean(selected)}
         onOpenChange={(open) => !open && setSelected(null)}
       >
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Audit Event Payload</DialogTitle>
             <DialogDescription>

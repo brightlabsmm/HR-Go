@@ -1,7 +1,7 @@
 import { createPortal } from "react-dom"
 import { cva } from "class-variance-authority"
 import { AnimatePresence, motion } from "framer-motion"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 import {
   CircleAlertIcon,
   CircleCheckIcon,

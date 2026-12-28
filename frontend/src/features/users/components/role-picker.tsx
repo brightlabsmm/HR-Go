@@ -1,6 +1,6 @@
 import { Controller, type Control, type FieldPath, type FieldValues } from "react-hook-form"
 import { useTranslation } from "react-i18next"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 
 import { FieldError } from "@/components/ui/field"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"

@@ -1,6 +1,6 @@
 import { useState } from "react"
 import type { ColumnDef, RowData, SortingState, Updater } from "@tanstack/react-table"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 import { useTranslation } from "react-i18next"
 
 import { DataTableColumnHeader } from "@/components/common/data-table/data-table-column-header"

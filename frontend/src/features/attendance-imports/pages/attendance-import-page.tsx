@@ -371,7 +371,7 @@ export function AttendanceImportPage() {
 
       {/* Import Dialog: template download + CSV file upload + preview */}
       <Dialog open={showImportDialog} onOpenChange={setShowImportDialog}>
-        <DialogContent className="max-w-xl">
+        <DialogContent className="sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>{t("imports.import_dialog.title")}</DialogTitle>
             <DialogDescription>
@@ -622,7 +622,7 @@ export function AttendanceImportPage() {
           if (!open) setErrorBatch(null)
         }}
       >
-        <DialogContent className="max-w-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{t("imports.errors_dialog.title")}</DialogTitle>
             <DialogDescription>

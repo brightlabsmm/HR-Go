@@ -10,6 +10,7 @@ import { useSearchParams } from "react-router"
 import { useTranslation } from "react-i18next"
 
 import { notifyApiError } from "@/app/api/feedback"
+import { ConfirmDialog } from "@/components/common/confirm-dialog"
 import {
   createDataTableColumns,
   DataTable,
@@ -95,6 +96,9 @@ export function WorkflowListPage() {
 
   const [showDialog, setShowDialog] = useState(false)
   const [editing, setEditing] = useState<ApprovalWorkflow | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<ApprovalWorkflow | null>(
+    null
+  )
   const [wfName, setWfName] = useState("")
   const [wfModule, setWfModule] = useState<WorkflowModuleType>("LEAVE")
   const [wfActive, setWfActive] = useState(true)
@@ -271,12 +275,7 @@ export function WorkflowListPage() {
               variant="outline"
               title={t("actions.delete")}
               disabled={deleteMut.isPending}
-              onClick={() =>
-                deleteMut.mutate(row.original.id, {
-                  onSuccess: () => toast.success(t("toast.deleted")),
-                  onError: (err) => notifyApiError(err),
-                })
-              }
+              onClick={() => setDeleteTarget(row.original)}
             >
               <Trash2Icon className="size-4 text-destructive" />
             </Button>
@@ -355,7 +354,7 @@ export function WorkflowListPage() {
       </ListCard>
 
       <Dialog open={showDialog} onOpenChange={setShowDialog}>
-        <DialogContent className="max-w-xl">
+        <DialogContent className="sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>
               {editing ? t("dialog.edit_title") : t("dialog.create_title")}
@@ -363,7 +362,7 @@ export function WorkflowListPage() {
             <DialogDescription>{t("dialog.description")}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4 py-2">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <Label>{t("dialog.workflow_name")}</Label>
                 <Input
@@ -419,12 +418,12 @@ export function WorkflowListPage() {
                 {steps.map((step, idx) => (
                   <div
                     key={idx}
-                    className="flex items-center gap-2 rounded-lg border p-2.5"
+                    className="flex flex-wrap items-center gap-2 rounded-lg border p-2.5"
                   >
                     <Badge variant="outline" className="shrink-0">
                       L{idx + 1}
                     </Badge>
-                    <div className="flex-1">
+                    <div className="min-w-48 flex-1">
                       <Select
                         items={roleItems}
                         value={step.approverRoleId}
@@ -565,6 +564,28 @@ export function WorkflowListPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={t("delete_dialog.title")}
+        description={t("delete_dialog.description", {
+          name: deleteTarget?.workflowName ?? "",
+        })}
+        isPending={deleteMut.isPending}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+        onConfirm={() => {
+          if (!deleteTarget) return
+          deleteMut.mutate(deleteTarget.id, {
+            onSuccess: () => {
+              setDeleteTarget(null)
+              toast.success(t("toast.deleted"))
+            },
+            onError: (err) => notifyApiError(err),
+          })
+        }}
+      />
     </MotionStack>
   )
 }

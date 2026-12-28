@@ -69,7 +69,15 @@
     "active": "ใช้งาน",
     "inactive": "ไม่ใช้งาน",
     "suspended": "ถูกระงับ",
-    "pending": "รอดำเนินการ"
+    "pending": "รอดำเนินการ",
+    "approved": "อนุมัติแล้ว",
+    "rejected": "ถูกปฏิเสธ",
+    "cancelled": "ยกเลิกแล้ว",
+    "completed": "เสร็จสิ้น",
+    "failed": "ล้มเหลว",
+    "probation": "ทดลองงาน",
+    "resigned": "ลาออกแล้ว",
+    "terminated": "เลิกจ้างแล้ว"
   },
   "suspension_warning": {
     "title": "ประกาศสำคัญ: กำหนดการระงับการใช้งานองค์กร",

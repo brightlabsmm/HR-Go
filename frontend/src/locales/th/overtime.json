@@ -129,5 +129,9 @@
     "cat_updated": "อัปเดตประเภท OT แล้ว",
     "cat_created": "สร้างประเภท OT แล้ว",
     "rule_saved": "บันทึกกฎ OT แล้ว"
+  },
+  "delete_dialog": {
+    "title": "ลบประเภท OT?",
+    "description": "ต้องการลบ {{name}} หรือไม่?"
   }
 }
