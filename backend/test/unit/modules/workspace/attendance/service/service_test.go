@@ -136,6 +136,10 @@ func (m *mockAttendanceRepo) ListPunchesForDay(ctx context.Context, orgID, emplo
 	return out, nil
 }
 
+func (m *mockAttendanceRepo) CanActorApproveStep(_ context.Context, _, _, _ string, _ int) (bool, string, error) {
+	return true, "", nil
+}
+
 func (m *mockAttendanceRepo) ListTargetEmployeesForRecalc(ctx context.Context, orgID string, employeeID, branchID *string, fromDate, toDate time.Time) ([]string, error) {
 	if employeeID != nil && *employeeID != "" {
 		return []string{*employeeID}, nil

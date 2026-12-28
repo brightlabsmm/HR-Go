@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"math"
 	"strings"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"hrgo/backend/internal/modules/workspace/lifecycle/response"
 	"hrgo/backend/internal/shared/audit"
 	apperrors "hrgo/backend/internal/shared/errors"
+	"hrgo/backend/internal/shared/workflowcheck"
 )
 
 type Service interface {
@@ -32,6 +34,7 @@ type Service interface {
 	ListExitRecords(ctx context.Context, orgID, employeeID string, q request.ListExitRecordsQuery) ([]response.ExitRecordResponse, int64, *apperrors.Error)
 	ListHistories(ctx context.Context, orgID, employeeID string, q request.ListHistoriesQuery) ([]response.EmployeeHistoryResponse, int64, *apperrors.Error)
 	RecordExit(ctx context.Context, orgID, employeeID, actorAccountID string, req request.RecordExitRequest, auditCtx audit.RecordInput) (*response.ExitRecordResponse, *apperrors.Error)
+	ReviewExit(ctx context.Context, orgID, employeeID, exitID string, req request.ReviewExitRequest, auditCtx audit.RecordInput) (*response.ExitRecordResponse, *apperrors.Error)
 }
 
 type svc struct {
@@ -407,6 +410,37 @@ func (s *svc) RecordExit(ctx context.Context, orgID, employeeID, actorAccountID 
 
 	res := toExitResp(*exit)
 	s.emitAudit(ctx, auditCtx, orgID, "RECORD_EMPLOYEE_EXIT", "employee_exit_records", exit.ID, map[string]any{"employmentStatus": src.Status}, res)
+	return &res, nil
+}
+
+// ReviewExit approves or rejects a resignation submitted from the mobile app. Approval only
+// records the decision: the employee keeps access until the exit is recorded with RecordExit.
+func (s *svc) ReviewExit(ctx context.Context, orgID, employeeID, exitID string, req request.ReviewExitRequest, auditCtx audit.RecordInput) (*response.ExitRecordResponse, *apperrors.Error) {
+	const notRequested = "Only REQUESTED exit records can be reviewed."
+	rec, err := s.repo.FindExitRecord(ctx, orgID, employeeID, exitID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, apperrors.NotFound("Exit record not found.")
+		}
+		return nil, apperrors.Internal()
+	}
+	if rec.DecisionStatus != "REQUESTED" {
+		return nil, apperrors.Conflict(notRequested)
+	}
+
+	now := time.Now().UTC()
+	if err := s.repo.DecideExitRequest(ctx, orgID, rec.ID, req.Decision, now); err != nil {
+		if errors.Is(err, workflowcheck.ErrStateChanged) {
+			return nil, apperrors.Conflict(notRequested)
+		}
+		return nil, apperrors.Internal()
+	}
+	before := rec.DecisionStatus
+	rec.DecisionStatus = req.Decision
+	rec.UpdatedAt = now
+
+	res := toExitResp(*rec)
+	s.emitAudit(ctx, auditCtx, orgID, "REVIEW_EMPLOYEE_EXIT", "employee_exit_records", rec.ID, map[string]any{"decisionStatus": before}, res)
 	return &res, nil
 }
 

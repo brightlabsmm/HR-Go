@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"time"
 
@@ -287,6 +288,13 @@ func (s *svc) ListBalances(ctx context.Context, orgID string, q request.ListLeav
 		q.Year = time.Now().UTC().Year()
 	}
 	if ensureSelf && q.EmployeeID != "" {
+		ok, err := s.repo.ValidateEmployee(ctx, orgID, q.EmployeeID)
+		if err != nil {
+			return nil, 0, apperrors.Internal()
+		}
+		if !ok {
+			return nil, 0, apperrors.NotFound("Employee not found in organization.")
+		}
 		if err := s.repo.EnsureEmployeeBalancesForYear(ctx, orgID, q.EmployeeID, q.Year); err != nil {
 			return nil, 0, apperrors.Internal()
 		}
@@ -639,6 +647,9 @@ func (s *svc) EditRejectedRequest(ctx context.Context, orgID, id, actorEmployeeI
 	lr.UpdatedAt = time.Now().UTC()
 
 	if err := s.repo.UpdateRejectedRequestTx(ctx, orgID, lr, reserveBalanceID); err != nil {
+		if errors.Is(err, workflowcheck.ErrStateChanged) {
+			return nil, apperrors.Conflict("Only REJECTED leave requests can be edited and resubmitted.")
+		}
 		return nil, apperrors.Internal()
 	}
 
@@ -718,6 +729,9 @@ func (s *svc) ReviewRequest(ctx context.Context, orgID, id, actorAccountID strin
 		DecidedAt:         time.Now().UTC(),
 	}
 	if err := s.repo.ReviewRequestTx(ctx, orgID, lr, approval, lr.StartDate.Year(), requiresBalance); err != nil {
+		if errors.Is(err, workflowcheck.ErrStateChanged) {
+			return nil, apperrors.Conflict("This leave request was changed by someone else. Reload it and try again.")
+		}
 		return nil, apperrors.Internal()
 	}
 	res := toReqResp(*lr)
@@ -743,6 +757,9 @@ func (s *svc) CancelOwnRequest(ctx context.Context, orgID, id, employeeID string
 	requiresBalance := err == nil && lt != nil && lt.RequiresBalance
 
 	if err := s.repo.CancelRequestTx(ctx, orgID, lr, lr.StartDate.Year(), requiresBalance); err != nil {
+		if errors.Is(err, workflowcheck.ErrStateChanged) {
+			return nil, apperrors.Conflict("Only PENDING leave requests can be cancelled.")
+		}
 		return nil, apperrors.Internal()
 	}
 	lr.RequestStatus = "CANCELLED"

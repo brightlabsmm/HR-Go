@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 
 	"gorm.io/gorm"
 
@@ -10,6 +11,9 @@ import (
 	"hrgo/backend/internal/shared/filtering"
 	"hrgo/backend/internal/shared/sorting"
 )
+
+// ErrSharedRole means the role is a system role that every organization uses.
+var ErrSharedRole = errors.New("role is shared by all organizations")
 
 type Repository interface {
 	ListRoles(ctx context.Context, orgID string, q request.ListRolesQuery) ([]models.OrgRole, error)
@@ -61,6 +65,12 @@ func (r *repository) AccountBelongsToOrg(ctx context.Context, orgID, accountID s
 
 func (r *repository) ReplaceAccountRoles(ctx context.Context, orgID, accountID string, assignments []request.RoleAssignmentInput) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		for _, a := range assignments {
+			if err := requireAssignable(tx, orgID, a); err != nil {
+				return err
+			}
+		}
+
 		if err := tx.Where("account_id = ?", accountID).Delete(&models.OrgUserRole{}).Error; err != nil {
 			return err
 		}
@@ -78,6 +88,32 @@ func (r *repository) ReplaceAccountRoles(ctx context.Context, orgID, accountID s
 		}
 		return nil
 	})
+}
+
+// requireAssignable returns gorm.ErrRecordNotFound unless the role is a system role or the
+// organization's own, and the branch and department belong to the organization.
+func requireAssignable(tx *gorm.DB, orgID string, a request.RoleAssignmentInput) error {
+	checks := []struct {
+		table, where string
+		id           *string
+	}{
+		{"org_roles", "id = ? AND (organization_id IS NULL OR organization_id = ?)", &a.RoleID},
+		{"branches", "id = ? AND organization_id = ?", a.BranchID},
+		{"departments", "id = ? AND organization_id = ?", a.DepartmentID},
+	}
+	for _, c := range checks {
+		if c.id == nil {
+			continue
+		}
+		var count int64
+		if err := tx.Table(c.table).Where(c.where, *c.id, orgID).Count(&count).Error; err != nil {
+			return err
+		}
+		if count == 0 {
+			return gorm.ErrRecordNotFound
+		}
+	}
+	return nil
 }
 
 func (r *repository) ListPermissions(ctx context.Context, q request.ListPermissionsQuery) ([]models.Permission, int64, error) {
@@ -135,6 +171,9 @@ func (r *repository) ReplaceRolePermissions(ctx context.Context, orgID string, r
 	var role models.OrgRole
 	if err := r.db.WithContext(ctx).Where("id = ? AND (organization_id IS NULL OR organization_id = ?)", roleID, orgID).First(&role).Error; err != nil {
 		return nil, err
+	}
+	if role.OrganizationID == nil {
+		return nil, ErrSharedRole
 	}
 
 	var permissions []models.Permission

@@ -72,13 +72,16 @@ export interface MobileReportSummaryResponse {
     presentDays?: number;
     lateDays?: number;
     absentDays?: number;
-    totalWorkedMinutes?: number;
-    totalLateMinutes?: number;
+    workedMinutes?: number;
+    lateMinutes?: number;
+    earlyLeaveMinutes?: number;
   };
   overtime: {
-    requestCount?: number;
-    approvedRequests?: number;
-    totalApprovedMinutes?: number;
+    totalRequests?: number;
+    approvedCount?: number;
+    pendingCount?: number;
+    rejectedCount?: number;
+    approvedMinutes?: number;
   };
   leaveBalances: {
     leaveTypeId?: string;

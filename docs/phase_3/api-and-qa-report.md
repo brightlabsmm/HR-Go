@@ -51,8 +51,20 @@ Executed against local PostgreSQL with `001`–`016` migrations applied cleanly 
 - **Frontend (`frontend/`):** `yarn typecheck` passed; `yarn lint` passed; `yarn test --run` passed (`27` test files, `103` tests, `0` failures); `yarn build:org` and `yarn build:platform` passed.
 - **Mobile (`mobile/`):** `npx tsc --noEmit` (after clearing stale `.expo/types/router.d.ts`) passed with `0` errors.
 
+## 4. Report Form Ownership and Mobile Summary Verification (2026-12-24)
+
+Run against a local PostgreSQL 17 database and a local API server.
+
+| Endpoint (under `/api/v1/workspace`) | Case | Result |
+|---|---|---|
+| `POST /reports/definitions/{id}/forms` | Shared system definition / own definition | `409` / `201` |
+| `GET /reports/employees?formId=` | Own form / form of another organization | Custom columns / default columns |
+| `DELETE /reports/forms/{formId}` | Form of another organization | `404` |
+| `GET /mobile/reports/summary` | Fields read by the mobile My Reports screen | All present in the response |
+
 ## Changed Logs
 
 | Date | Time | Author | Change |
 |---|---|---|---|
+| 2026-12-24 | 10:45 | thanthtooaung-coding | Recorded live results for report form ownership and the mobile report summary fields. |
 | 2026-12-16 | 21:35 | Win Naing Soe | Documented Phase 3 reporting completion, NFR-009 localization, OpenAPI sync, live PostgreSQL E2E smoke results, and build/test verification. |

@@ -87,6 +87,13 @@ func (f *fakeLifecycleRepo) ListExitRecords(_ context.Context, _, _ string, _ re
 func (f *fakeLifecycleRepo) ListHistories(_ context.Context, _, _ string, _ request.ListHistoriesQuery) ([]models.EmployeeHistory, int64, error) {
 	return f.histories, int64(len(f.histories)), nil
 }
+func (f *fakeLifecycleRepo) FindExitRecord(_ context.Context, _, _, _ string) (*models.EmployeeExitRecord, error) {
+	return &f.exits[0], nil
+}
+func (f *fakeLifecycleRepo) DecideExitRequest(_ context.Context, _, _, decision string, _ time.Time) error {
+	f.exits[0].DecisionStatus = decision
+	return nil
+}
 func (f *fakeLifecycleRepo) RecordExitWithSnapshot(_ context.Context, exit *models.EmployeeExitRecord, hist *models.EmployeeHistory, newStatus string) error {
 	exit.ID = "exit-1"
 	hist.ID = "hist-1"
@@ -139,5 +146,27 @@ func TestLifecycleServiceYearsAndExitSnapshot(t *testing.T) {
 	}
 	if rec.count != 2 {
 		t.Fatalf("expected 2 audit records, got %d", rec.count)
+	}
+}
+
+func TestReviewExitDecidesRequestedResignationOnce(t *testing.T) {
+	repo := &fakeLifecycleRepo{empValid: true, exits: []models.EmployeeExitRecord{{ID: "exit-1", ExitType: "RESIGNATION", DecisionStatus: "REQUESTED"}}}
+	rec := &stubRecorder{}
+	svc := service.New(repo, rec)
+	review := request.ReviewExitRequest{Decision: "APPROVED"}
+
+	res, appErr := svc.ReviewExit(context.Background(), "org-1", "emp-1", "exit-1", review, audit.RecordInput{ActorID: "acc-1"})
+	if appErr != nil {
+		t.Fatalf("unexpected error: %+v", appErr)
+	}
+	if res.DecisionStatus != "APPROVED" || rec.count != 1 {
+		t.Fatalf("status=%s audit entries=%d", res.DecisionStatus, rec.count)
+	}
+	if repo.deactivatedStatus != "" {
+		t.Fatalf("approval changed the employment status to %s", repo.deactivatedStatus)
+	}
+
+	if _, appErr := svc.ReviewExit(context.Background(), "org-1", "emp-1", "exit-1", review, audit.RecordInput{}); appErr == nil || appErr.Status != 409 {
+		t.Fatalf("expected 409 for a second review, got %+v", appErr)
 	}
 }

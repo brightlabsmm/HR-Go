@@ -257,6 +257,26 @@ func (h *Handler) RecordExit(c *gin.Context) {
 	responses.Created(c, res)
 }
 
+func (h *Handler) ReviewExit(c *gin.Context) {
+	claims := security.GetClaims(c)
+	if claims == nil || claims.OrganizationID == "" {
+		responses.Fail(c, apperrors.Unauthorized("Unauthorized"))
+		return
+	}
+	var req request.ReviewExitRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		responses.Fail(c, apperrors.BindError(err))
+		return
+	}
+	res, appErr := h.svc.ReviewExit(c.Request.Context(), claims.OrganizationID, c.Param("id"), c.Param("exitId"), req, auditFromGin(c))
+	if appErr != nil {
+		responses.Fail(c, appErr)
+		return
+	}
+	audit.MarkRecorded(c)
+	responses.OK(c, res)
+}
+
 func (h *Handler) ListHistories(c *gin.Context) {
 	claims := security.GetClaims(c)
 	if claims == nil || claims.OrganizationID == "" {

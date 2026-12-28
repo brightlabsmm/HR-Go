@@ -183,6 +183,22 @@
     "less_than_month": "< 1 mo",
     "zero": "0 mos"
   },
+  "exit_review": {
+    "approve": "Approve",
+    "reject": "Reject",
+    "status": {
+      "REQUESTED": "Requested",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected",
+      "RECORDED": "Recorded"
+    },
+    "approve_title": "Approve resignation",
+    "approve_description": "The resignation for {{date}} will be marked as approved. The employee keeps access until you record the exit.",
+    "reject_title": "Reject resignation",
+    "reject_description": "The resignation for {{date}} will be marked as rejected.",
+    "approved": "Resignation approved.",
+    "rejected": "Resignation rejected."
+  },
   "delete": {
     "title": "Delete Employee",
     "description": "Are you sure you want to remove {{name}}? This will deactivate their account and delete their employee record.",

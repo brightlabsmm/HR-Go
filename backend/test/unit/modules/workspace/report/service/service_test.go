@@ -44,6 +44,9 @@ func (f *fakeWSReportRepo) ListFormsByDefinition(_ context.Context, _ string) ([
 func (f *fakeWSReportRepo) ListFieldsByForm(_ context.Context, _ string) ([]models.ReportFormField, error) {
 	return f.fields, nil
 }
+func (f *fakeWSReportRepo) ListFieldsByVisibleForm(_ context.Context, _, _ string) ([]models.ReportFormField, error) {
+	return f.fields, nil
+}
 func (f *fakeWSReportRepo) FindFormByID(_ context.Context, _, _ string) (*models.ReportForm, *models.ReportDefinition, error) {
 	return nil, nil, nil
 }

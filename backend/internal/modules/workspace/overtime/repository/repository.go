@@ -385,9 +385,9 @@ func (r *repo) CreateRequest(ctx context.Context, req *models.OvertimeRequest) e
 }
 
 func (r *repo) UpdateRequest(ctx context.Context, req *models.OvertimeRequest) error {
-	return r.db.WithContext(ctx).
+	return workflowcheck.RequireUpdated(r.db.WithContext(ctx).
 		Table("overtime_requests").
-		Where("id = ? AND organization_id = ?", req.ID, req.OrganizationID).
+		Where("id = ? AND organization_id = ? AND request_status = 'REJECTED'", req.ID, req.OrganizationID).
 		Updates(map[string]any{
 			"overtime_category_id": req.OvertimeCategoryID,
 			"work_date":            req.WorkDate,
@@ -399,29 +399,31 @@ func (r *repo) UpdateRequest(ctx context.Context, req *models.OvertimeRequest) e
 			"revision_count":       req.RevisionCount,
 			"current_step_order":   req.CurrentStepOrder,
 			"updated_at":           req.UpdatedAt,
-		}).Error
+		}))
 }
 
 func (r *repo) CancelRequest(ctx context.Context, orgID, id string) error {
-	return r.db.WithContext(ctx).
+	return workflowcheck.RequireUpdated(r.db.WithContext(ctx).
 		Table("overtime_requests").
-		Where("id = ? AND organization_id = ?", id, orgID).
+		Where("id = ? AND organization_id = ? AND request_status = 'PENDING'", id, orgID).
 		Updates(map[string]any{
 			"request_status": "CANCELLED",
 			"updated_at":     time.Now().UTC(),
-		}).Error
+		}))
 }
 
 func (r *repo) ReviewRequestTx(ctx context.Context, orgID string, ot *models.OvertimeRequest, approval *models.OvertimeApproval, entry *models.OvertimeEntry) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		now := time.Now().UTC()
-		if err := tx.Table("overtime_requests").
-			Where("id = ? AND organization_id = ?", ot.ID, orgID).
+		// The status, step and revision must still be the ones the decision was made on.
+		if err := workflowcheck.RequireUpdated(tx.Table("overtime_requests").
+			Where("id = ? AND organization_id = ? AND request_status = 'PENDING' AND GREATEST(current_step_order, 1) = ? AND revision_count = ?",
+				ot.ID, orgID, approval.ApprovalLevel, ot.RevisionCount).
 			Updates(map[string]any{
 				"request_status":     ot.RequestStatus,
 				"current_step_order": ot.CurrentStepOrder,
 				"updated_at":         now,
-			}).Error; err != nil {
+			})); err != nil {
 			return err
 		}
 		if err := tx.Create(approval).Error; err != nil {

@@ -736,6 +736,22 @@ func (r *repo) CreateManualApprovedRequestTx(ctx context.Context, orgID string, 
 func (r *repo) UpdateRejectedRequestTx(ctx context.Context, orgID string, lr *models.LeaveRequest, reserveBalanceID *string) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		now := time.Now().UTC()
+		if err := workflowcheck.RequireUpdated(tx.Table("leave_requests").
+			Where("id = ? AND organization_id = ? AND request_status = 'REJECTED'", lr.ID, orgID).
+			Updates(map[string]any{
+				"leave_type_id":      lr.LeaveTypeID,
+				"start_date":         lr.StartDate,
+				"end_date":           lr.EndDate,
+				"is_half_day":        lr.IsHalfDay,
+				"requested_days":     lr.RequestedDays,
+				"reason":             lr.Reason,
+				"request_status":     lr.RequestStatus,
+				"revision_count":     lr.RevisionCount,
+				"current_step_order": lr.CurrentStepOrder,
+				"updated_at":         now,
+			})); err != nil {
+			return err
+		}
 		if reserveBalanceID != nil {
 			var bal models.LeaveBalance
 			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
@@ -750,33 +766,22 @@ func (r *repo) UpdateRejectedRequestTx(ctx context.Context, orgID string, lr *mo
 				return err
 			}
 		}
-		return tx.Table("leave_requests").
-			Where("id = ? AND organization_id = ?", lr.ID, orgID).
-			Updates(map[string]any{
-				"leave_type_id":      lr.LeaveTypeID,
-				"start_date":         lr.StartDate,
-				"end_date":           lr.EndDate,
-				"is_half_day":        lr.IsHalfDay,
-				"requested_days":     lr.RequestedDays,
-				"reason":             lr.Reason,
-				"request_status":     lr.RequestStatus,
-				"revision_count":     lr.RevisionCount,
-				"current_step_order": lr.CurrentStepOrder,
-				"updated_at":         now,
-			}).Error
+		return nil
 	})
 }
 
 func (r *repo) ReviewRequestTx(ctx context.Context, orgID string, lr *models.LeaveRequest, approval *models.LeaveApproval, balanceYear int, requiresBalance bool) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		now := time.Now().UTC()
-		if err := tx.Table("leave_requests").
-			Where("id = ? AND organization_id = ?", lr.ID, orgID).
+		// The status, step and revision must still be the ones the decision was made on.
+		if err := workflowcheck.RequireUpdated(tx.Table("leave_requests").
+			Where("id = ? AND organization_id = ? AND request_status = 'PENDING' AND GREATEST(current_step_order, 1) = ? AND revision_count = ?",
+				lr.ID, orgID, approval.ApprovalLevel, lr.RevisionCount).
 			Updates(map[string]any{
 				"request_status":     lr.RequestStatus,
 				"current_step_order": lr.CurrentStepOrder,
 				"updated_at":         now,
-			}).Error; err != nil {
+			})); err != nil {
 			return err
 		}
 
@@ -810,12 +815,12 @@ func (r *repo) ReviewRequestTx(ctx context.Context, orgID string, lr *models.Lea
 func (r *repo) CancelRequestTx(ctx context.Context, orgID string, lr *models.LeaveRequest, balanceYear int, requiresBalance bool) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		now := time.Now().UTC()
-		if err := tx.Table("leave_requests").
-			Where("id = ? AND organization_id = ?", lr.ID, orgID).
+		if err := workflowcheck.RequireUpdated(tx.Table("leave_requests").
+			Where("id = ? AND organization_id = ? AND request_status = 'PENDING' AND revision_count = ?", lr.ID, orgID, lr.RevisionCount).
 			Updates(map[string]any{
 				"request_status": "CANCELLED",
 				"updated_at":     now,
-			}).Error; err != nil {
+			})); err != nil {
 			return err
 		}
 

@@ -21,6 +21,7 @@ import {
   resolvePermissionGrouping,
 } from "@/features/roles/group-permissions"
 import { usePermissionLabels } from "@/features/roles/use-permission-labels"
+import { usePermissions } from "@/shared/hooks/use-permissions"
 import { useUpdateRolePermissionsMutation } from "@/shared/queries/role.query"
 import { toast } from "@/shared/stores/toast.store"
 
@@ -71,6 +72,8 @@ export function RolePermissionGrantEditor({
   const { groupingLabel, permissionLabel } = usePermissionLabels()
   const updateMutation = useUpdateRolePermissionsMutation()
   const isPlatform = isPlatformPortal()
+  const { can } = usePermissions()
+  const canManage = isPlatform && can("platform.role.assign")
 
   const [activeTab, setActiveTab] = useState<"overview" | "manage">("overview")
   const [activeScope, setActiveScope] = useState<"PLATFORM" | "ORG">(
@@ -223,12 +226,12 @@ export function RolePermissionGrantEditor({
     }
   }
 
-  const currentTab = isPlatform ? activeTab : "overview"
+  const currentTab = canManage ? activeTab : "overview"
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Tabs Bar (Platform Portal only) */}
-      {isPlatform && (
+      {/* Tabs Bar (Platform Portal, only with permission to assign) */}
+      {canManage && (
         <div
           role="tablist"
           className="flex items-center gap-6 rounded-xl border border-border bg-surface px-5 shadow-sm"
@@ -640,8 +643,8 @@ export function RolePermissionGrantEditor({
         )}
       </div>
 
-      {/* Bottom Action Bar (Platform Portal only) */}
-      {isPlatform && (
+      {/* Bottom Action Bar (Platform Portal, only with permission to assign) */}
+      {canManage && (
         <div className="flex items-center justify-end gap-3">
           <Button
             type="button"

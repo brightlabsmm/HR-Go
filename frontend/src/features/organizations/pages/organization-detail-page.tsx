@@ -201,16 +201,18 @@ export function OrganizationDetailPage() {
                   <h2 className="text-body-2 font-semibold text-foreground">
                     {t("sections.administrators")}
                   </h2>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="w-full sm:w-auto"
-                    onClick={() => void navigate(`/organizations/${id}/create-admin`)}
-                  >
-                    <UserPlusIcon className="size-4" />
-                    {t("actions.create_admin", "Create Admin Account")}
-                  </Button>
+                  {canUpdate ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="w-full sm:w-auto"
+                      onClick={() => void navigate(`/organizations/${id}/create-admin`)}
+                    >
+                      <UserPlusIcon className="size-4" />
+                      {t("actions.create_admin", "Create Admin Account")}
+                    </Button>
+                  ) : null}
                 </div>
                 {adminAccountsQuery.isLoading ? (
                   <p className="text-sm text-muted-foreground">{tCommon("loading", "Loading...")}</p>
@@ -219,14 +221,16 @@ export function OrganizationDetailPage() {
                     <p className="text-sm text-muted-foreground">
                       {t("sections.no_administrators")}
                     </p>
-                    <Button
-                      type="button"
-                      variant="link"
-                      className="mt-2"
-                      onClick={() => void navigate(`/organizations/${id}/create-admin`)}
-                    >
-                      {t("actions.create_admin", "Create Admin Account")}
-                    </Button>
+                    {canUpdate ? (
+                      <Button
+                        type="button"
+                        variant="link"
+                        className="mt-2"
+                        onClick={() => void navigate(`/organizations/${id}/create-admin`)}
+                      >
+                        {t("actions.create_admin", "Create Admin Account")}
+                      </Button>
+                    ) : null}
                   </div>
                 ) : (
                   <div className="divide-y divide-hair rounded-lg border border-hair">

@@ -14,6 +14,7 @@ import (
 	shiftmodels "hrgo/backend/internal/modules/workspace/shift/models"
 	"hrgo/backend/internal/shared/filtering"
 	"hrgo/backend/internal/shared/sorting"
+	"hrgo/backend/internal/shared/workflowcheck"
 )
 
 type SummaryAggregate struct {
@@ -63,6 +64,7 @@ type Repository interface {
 
 	ListTargetEmployeesForRecalc(ctx context.Context, orgID string, employeeID, branchID *string, fromDate, toDate time.Time) ([]string, error)
 
+	CanActorApproveStep(ctx context.Context, orgID, workflowID, actorAccountID string, stepOrder int) (bool, string, error)
 	GetActiveCorrectionWorkflow(ctx context.Context, orgID string) (*WorkflowSpec, error)
 	CreateCorrection(ctx context.Context, corr *models.AttendanceCorrection, approval *models.ApprovalRequest) error
 	FindCorrectionByID(ctx context.Context, orgID, id string) (*models.AttendanceCorrection, error)
@@ -639,6 +641,10 @@ func (r *repository) ListTargetEmployeesForRecalc(ctx context.Context, orgID str
 	return ids, nil
 }
 
+func (r *repository) CanActorApproveStep(ctx context.Context, orgID, workflowID, actorAccountID string, stepOrder int) (bool, string, error) {
+	return workflowcheck.CheckStepApprover(ctx, r.db, orgID, workflowID, actorAccountID, stepOrder)
+}
+
 func (r *repository) GetActiveCorrectionWorkflow(ctx context.Context, orgID string) (*WorkflowSpec, error) {
 	var wfID string
 	err := r.db.WithContext(ctx).
@@ -816,19 +822,22 @@ func (r *repository) AdvanceCorrectionStep(ctx context.Context, orgID, corrID st
 		if notes != nil {
 			updates["decision_notes"] = notes
 		}
-		if err := tx.Table("approval_requests").
-			Where("organization_id = ? AND module_type = 'ATTENDANCE_CORRECTION' AND entity_id = ?", orgID, corrID).
-			Updates(updates).Error; err != nil {
+		if err := workflowcheck.RequireUpdated(tx.Table("attendance_corrections").
+			Where("organization_id = ? AND id = ? AND status = 'PENDING'", orgID, corrID).
+			Update("updated_at", now)); err != nil {
 			return err
 		}
-		return tx.Table("attendance_corrections").
-			Where("organization_id = ? AND id = ?", orgID, corrID).
-			Update("updated_at", now).Error
+		return workflowcheck.RequireUpdated(tx.Table("approval_requests").
+			Where("organization_id = ? AND module_type = 'ATTENDANCE_CORRECTION' AND entity_id = ? AND current_step_order = ?", orgID, corrID, nextStep-1).
+			Updates(updates))
 	})
 }
 
 func (r *repository) ApproveCorrection(ctx context.Context, corr *models.AttendanceCorrection, day *models.AttendanceDay) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := decideCorrection(tx, corr); err != nil {
+			return err
+		}
 		dateOnly := day.WorkDate.Format("2006-01-02")
 
 		// Save/upsert attendance_days row
@@ -897,52 +906,42 @@ func (r *repository) ApproveCorrection(ctx context.Context, corr *models.Attenda
 		}
 
 		corr.AttendanceDayID = &day.ID
-		if err := tx.Table("attendance_corrections").
+		return tx.Table("attendance_corrections").
 			Where("id = ? AND organization_id = ?", corr.ID, corr.OrganizationID).
-			Updates(map[string]any{
-				"attendance_day_id":      day.ID,
-				"status":                 corr.Status,
-				"reviewed_by_account_id": corr.ReviewedByAccountID,
-				"reviewed_at":            corr.ReviewedAt,
-				"review_notes":           corr.ReviewNotes,
-				"updated_at":             corr.UpdatedAt,
-			}).Error; err != nil {
-			return err
-		}
-
-		return tx.Table("approval_requests").
-			Where("organization_id = ? AND module_type = 'ATTENDANCE_CORRECTION' AND entity_id = ?", corr.OrganizationID, corr.ID).
-			Updates(map[string]any{
-				"status":         corr.Status,
-				"decided_by":     corr.ReviewedByAccountID,
-				"decided_at":     corr.ReviewedAt,
-				"decision_notes": corr.ReviewNotes,
-				"updated_at":     corr.UpdatedAt,
-			}).Error
+			Update("attendance_day_id", day.ID).Error
 	})
+}
+
+// decideCorrection records the final decision. It returns workflowcheck.ErrStateChanged unless
+// the correction is still PENDING at the workflow step the decision was made on.
+func decideCorrection(tx *gorm.DB, corr *models.AttendanceCorrection) error {
+	if err := workflowcheck.RequireUpdated(tx.Table("attendance_corrections").
+		Where("id = ? AND organization_id = ? AND status = 'PENDING'", corr.ID, corr.OrganizationID).
+		Updates(map[string]any{
+			"status":                 corr.Status,
+			"reviewed_by_account_id": corr.ReviewedByAccountID,
+			"reviewed_at":            corr.ReviewedAt,
+			"review_notes":           corr.ReviewNotes,
+			"updated_at":             corr.UpdatedAt,
+		})); err != nil {
+		return err
+	}
+	if corr.ApprovalRequestID == nil {
+		return nil
+	}
+	return workflowcheck.RequireUpdated(tx.Table("approval_requests").
+		Where("id = ? AND organization_id = ? AND current_step_order = ?", *corr.ApprovalRequestID, corr.OrganizationID, corr.CurrentStepOrder).
+		Updates(map[string]any{
+			"status":         corr.Status,
+			"decided_by":     corr.ReviewedByAccountID,
+			"decided_at":     corr.ReviewedAt,
+			"decision_notes": corr.ReviewNotes,
+			"updated_at":     corr.UpdatedAt,
+		}))
 }
 
 func (r *repository) RejectCorrection(ctx context.Context, corr *models.AttendanceCorrection) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Table("attendance_corrections").
-			Where("id = ? AND organization_id = ?", corr.ID, corr.OrganizationID).
-			Updates(map[string]any{
-				"status":                 corr.Status,
-				"reviewed_by_account_id": corr.ReviewedByAccountID,
-				"reviewed_at":            corr.ReviewedAt,
-				"review_notes":           corr.ReviewNotes,
-				"updated_at":             corr.UpdatedAt,
-			}).Error; err != nil {
-			return err
-		}
-		return tx.Table("approval_requests").
-			Where("organization_id = ? AND module_type = 'ATTENDANCE_CORRECTION' AND entity_id = ?", corr.OrganizationID, corr.ID).
-			Updates(map[string]any{
-				"status":         corr.Status,
-				"decided_by":     corr.ReviewedByAccountID,
-				"decided_at":     corr.ReviewedAt,
-				"decision_notes": corr.ReviewNotes,
-				"updated_at":     corr.UpdatedAt,
-			}).Error
+		return decideCorrection(tx, corr)
 	})
 }

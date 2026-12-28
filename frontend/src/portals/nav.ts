@@ -71,9 +71,36 @@ export function canAccessNavItem(
   return required.every((code) => can(code))
 }
 
+export function canAccessPath(
+  items: PortalNavItem[],
+  pathname: string,
+  can: (code: string) => boolean,
+  hasUser: boolean
+) {
+  const item = findActiveNavItemForList(items, pathname)
+  if (!item) {
+    return true
+  }
+
+  const action = pathname.split("/").filter(Boolean).at(-1) ?? ""
+  const actionPermission = item.actionPermissions?.[action]
+  return (
+    canAccessNavItem(item, can, hasUser) &&
+    (!actionPermission || can(actionPermission))
+  )
+}
+
+export function visibleNavItems(
+  items: PortalNavItem[],
+  can: (code: string) => boolean,
+  hasUser: boolean
+) {
+  return items.filter((item) => canAccessNavItem(item, can, hasUser))
+}
+
 export function visiblePortalNav(
   can: (code: string) => boolean,
   hasUser: boolean
 ) {
-  return PORTAL_NAV.filter((item) => canAccessNavItem(item, can, hasUser))
+  return visibleNavItems(PORTAL_NAV, can, hasUser)
 }

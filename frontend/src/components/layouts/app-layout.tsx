@@ -7,11 +7,7 @@ import { Navigate, Outlet, useLocation } from "react-router"
 import { NoPermissionCard } from "@/components/common/no-permission-card"
 import { Header } from "@/components/core/header"
 import { Sidebar } from "@/components/core/sidebar"
-import {
-  canAccessNavItem,
-  findActiveNavItem,
-  visiblePortalNav,
-} from "@/portals/nav"
+import { canAccessPath, PORTAL_NAV, visiblePortalNav } from "@/portals/nav"
 import { useMotionVariants } from "@/shared/hooks/use-motion-variants"
 import { useScrollToTop } from "@/shared/hooks/use-scroll-to-top"
 import { usePermissions } from "@/shared/hooks/use-permissions"
@@ -37,14 +33,12 @@ export function AppLayout() {
     return <Navigate to="/change-password" replace />
   }
 
-  const activeItem = findActiveNavItem(location.pathname)
   const allowedItems = visiblePortalNav(can, Boolean(user))
   const fallbackItem = allowedItems[0]
   const isModuleBlocked =
     !isPending &&
     Boolean(user) &&
-    activeItem !== undefined &&
-    !canAccessNavItem(activeItem, can, true)
+    !canAccessPath(PORTAL_NAV, location.pathname, can, true)
 
   return (
     <div className="flex h-svh overflow-hidden bg-background">

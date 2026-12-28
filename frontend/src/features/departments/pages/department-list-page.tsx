@@ -21,6 +21,7 @@ import { TableSkeleton } from "@/components/common/table-skeleton"
 import { Button } from "@/components/ui/button"
 import { PAGE_PARAM, PAGE_SIZE_PARAM } from "@/constants/pagination"
 import { useListTableParams } from "@/shared/hooks/use-list-table-params"
+import { usePermissions } from "@/shared/hooks/use-permissions"
 import { useBranchesQuery } from "@/shared/queries/branch.query"
 import {
   useDeactivateDepartmentMutation,
@@ -39,6 +40,9 @@ export function DepartmentListPage() {
   const { t } = useTranslation("departments")
   const { t: tCommon } = useTranslation("common")
   const navigate = useNavigate()
+  const { can } = usePermissions()
+  const canUpdate = can("org.department.update")
+  const canDeactivate = can("org.department.deactivate")
   const [searchParams, setSearchParams] = useSearchParams()
   const {
     sorting,
@@ -166,10 +170,14 @@ export function DepartmentListPage() {
       meta: { align: "end" },
       cell: ({ row }) => (
         <DataTableActions
-          onEdit={() => void navigate(`/departments/${row.original.id}/edit`)}
+          onEdit={
+            canUpdate
+              ? () => void navigate(`/departments/${row.original.id}/edit`)
+              : undefined
+          }
           deleteLabel={tCommon("actions.deactivate")}
           onDelete={
-            row.original.status === "ACTIVE"
+            canDeactivate && row.original.status === "ACTIVE"
               ? () => window.setTimeout(() => setTarget(row.original), 0)
               : undefined
           }
@@ -178,12 +186,12 @@ export function DepartmentListPage() {
     }),
   ])
 
-  const addButton = (
+  const addButton = can("org.department.create") ? (
     <Button type="button" onClick={() => void navigate("/departments/new")}>
       <PlusIcon className="size-4" />
       {t("add")}
     </Button>
-  )
+  ) : null
 
   function renderBody() {
     if (departmentsQuery.isPending) {

@@ -23,6 +23,7 @@ type Repository interface {
 
 	ListFormsByDefinition(ctx context.Context, defID string) ([]models.ReportForm, error)
 	ListFieldsByForm(ctx context.Context, formID string) ([]models.ReportFormField, error)
+	ListFieldsByVisibleForm(ctx context.Context, orgID, formID string) ([]models.ReportFormField, error)
 	FindFormByID(ctx context.Context, orgID, formID string) (*models.ReportForm, *models.ReportDefinition, error)
 	CreateFormWithFields(ctx context.Context, form *models.ReportForm, fields []models.ReportFormField) error
 	UpdateFormWithFields(ctx context.Context, form *models.ReportForm, fields []models.ReportFormField, replaceFields bool) error
@@ -168,6 +169,21 @@ func (r *repo) ListFieldsByForm(ctx context.Context, formID string) ([]models.Re
 	err := r.db.WithContext(ctx).
 		Where("report_form_id = ?", formID).
 		Order("display_order ASC, field_name ASC").
+		Find(&fields).Error
+	return fields, err
+}
+
+// ListFieldsByVisibleForm returns no fields when the form belongs to another organization.
+// Deleted forms are included so that an earlier run can still be exported with its columns.
+func (r *repo) ListFieldsByVisibleForm(ctx context.Context, orgID, formID string) ([]models.ReportFormField, error) {
+	var fields []models.ReportFormField
+	err := r.db.WithContext(ctx).
+		Table("report_form_fields f").
+		Select("f.*").
+		Joins("JOIN report_forms rf ON rf.id = f.report_form_id").
+		Joins("JOIN report_definitions d ON d.id = rf.report_definition_id").
+		Where("f.report_form_id = ? AND (d.organization_id = ? OR (d.organization_id IS NULL AND d.is_system_default = TRUE))", formID, orgID).
+		Order("f.display_order ASC, f.field_name ASC").
 		Find(&fields).Error
 	return fields, err
 }

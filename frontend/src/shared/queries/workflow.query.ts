@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
+import { usePermissions } from "@/shared/hooks/use-permissions"
 import {
   createWorkflow,
   deleteWorkflow,
@@ -23,11 +24,12 @@ export function useWorkflowsQuery(params?: {
   isActive?: boolean
   q?: string
 }) {
+  const { can } = usePermissions()
   const accessToken = useAuthStore((s) => s.accessToken)
   return useQuery({
     queryKey: workflowKeys.list(params),
     queryFn: () => listWorkflows(params),
-    enabled: Boolean(accessToken),
+    enabled: Boolean(accessToken) && can("org.workflow.read"),
     placeholderData: keepPreviousData,
   })
 }

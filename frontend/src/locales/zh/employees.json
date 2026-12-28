@@ -183,6 +183,22 @@
     "less_than_month": "< 1 个月",
     "zero": "0 个月"
   },
+  "exit_review": {
+    "approve": "批准",
+    "reject": "拒绝",
+    "status": {
+      "REQUESTED": "已申请",
+      "APPROVED": "已批准",
+      "REJECTED": "已拒绝",
+      "RECORDED": "已记录"
+    },
+    "approve_title": "批准离职",
+    "approve_description": "日期为 {{date}} 的离职申请将标记为已批准。在您记录离职之前，员工仍可使用系统。",
+    "reject_title": "拒绝离职",
+    "reject_description": "日期为 {{date}} 的离职申请将标记为已拒绝。",
+    "approved": "离职申请已批准。",
+    "rejected": "离职申请已拒绝。"
+  },
   "delete": {
     "title": "删除员工",
     "description": "确定要移除 {{name}} 吗？此操作将停用其账号并删除员工记录。",
